@@ -62706,6 +62706,16 @@ The `env create` commands (`application`, `container`, `cronjob`, `environment`,
 qovery application env create --key DATABASE_URL --value "postgres://..." --override-if-exists
 ```
 
+## Automatic Deploy and Preview Settings
+
+`qovery container update` accepts `--auto-deploy` and `--auto-preview`; `qovery application update` accepts `--auto-preview` (it already supported `--auto-deploy`). These control, from the CLI, the same deploy-on-push and pull-request preview settings available in the Console and Terraform provider:
+
+```bash
+qovery container update --container "my-worker" --auto-deploy --auto-preview
+```
+
+`--auto-preview` adds the service to pull-request preview environments; previews build pull-request code with the environment's secrets. Omitting a flag keeps its current stored value.
+
 ## Key Features
 
 <CardGroup cols={2}>
@@ -76333,6 +76343,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76425,6 +76442,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -78353,6 +78376,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

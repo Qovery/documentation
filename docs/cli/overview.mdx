@@ -134,6 +134,16 @@ The `env create` commands (`application`, `container`, `cronjob`, `environment`,
 qovery application env create --key DATABASE_URL --value "postgres://..." --override-if-exists
 ```
 
+## Automatic Deploy and Preview Settings
+
+`qovery container update` accepts `--auto-deploy` and `--auto-preview`; `qovery application update` accepts `--auto-preview` (it already supported `--auto-deploy`). These control, from the CLI, the same deploy-on-push and pull-request preview settings available in the Console and Terraform provider:
+
+```bash
+qovery container update --container "my-worker" --auto-deploy --auto-preview
+```
+
+`--auto-preview` adds the service to pull-request preview environments; previews build pull-request code with the environment's secrets. Omitting a flag keeps its current stored value.
+
 ## Key Features
 
 <CardGroup cols={2}>

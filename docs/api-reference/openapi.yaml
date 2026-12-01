@@ -3709,6 +3709,66 @@ paths:
           $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
+  '/organization/{organizationId}/customDomain/check':
+    get:
+      summary: Check the DNS of the organization's custom domains
+      description: |
+        Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+        The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+        There is one result per domain name of one environment, and one check per service the domain routes to.
+        A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
+      operationId: checkOrganizationCustomDomains
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - in: query
+          name: projectId
+          description: Only check the domains of this project. A project of another organization gives an empty list.
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: environmentId
+          description: Only check the domains of this environment. An environment of another organization gives an empty list.
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: search
+          description: Only check the domains whose name contains this text, ignoring case. The text is trimmed and matched literally, with no wildcard. A blank value does not filter.
+          schema:
+            type: string
+        - in: query
+          name: page
+          description: The page to check, starting at 1. A page after the last one has no results.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: pageSize
+          description: The number of domains per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      tags:
+        - Organization Custom Domain
+      responses:
+        '200':
+          description: DNS checks of the organization custom domains
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationCustomDomainCheckListResponse'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
   '/organization/{organizationId}/customDomain/bulkDelete':
     post:
       summary: Delete custom domains of several environments
@@ -12903,6 +12963,12 @@ paths:
           $ref: '#/components/responses/404'
     post:
       summary: Create a job
+      description: |
+        Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+        Returns 400 when:
+        - `source` has both `image` and `docker`;
+        - `source.image.image_name` with `source.image.tag` is not found in the registry.
       operationId: createJob
       parameters:
         - $ref: '#/components/parameters/environmentId'
@@ -12977,6 +13043,13 @@ paths:
       summary: Edit job
       description: |
         - To edit the job you must have the admin permission.
+        - `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+        Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+        Returns 400 when:
+        - `source` has both `image` and `docker`;
+        - `source.image.image_name` with `source.image.tag` is not found in the registry.
       operationId: editJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -28804,6 +28877,23 @@ components:
               nullable: true
             source:
               type: object
+              description: |
+                Where the job image comes from:
+                - `image`: an image from a container registry;
+                - `docker`: an image that Qovery builds from a Git repository, with a Dockerfile read from the repository (`dockerfile_path`) or sent in the request (`dockerfile_raw`).
+
+                Send `image` or `docker`, not both: a body with both returns 400, on create and on update. A `null` key counts as not sent.
+
+                On update (`PUT /job/{jobId}`), sending the other key switches the source in place. The job keeps its id, schedule, lifecycle events and variables. The switch does not deploy: a cron job keeps running its current image on schedule until the next deployment, which uses the new source.
+                - A switch from `docker` to `image` removes the job's Git repository link and its Dockerfile settings (`dockerfile_path`, `dockerfile_raw`, `docker_target_build_stage`). When `build_settings` is not sent, it resets the job's build settings to the cluster defaults. When `build_settings` is sent, they are saved, as on any edit of an image job.
+                - A switch to `docker` sends `git_repository` and a Dockerfile, as on create. When `build_settings` is not sent, the job keeps its stored build settings, or the cluster defaults when none are stored.
+                - When not sent, `auto_deploy` and `auto_preview` are set to false on any switch, from `image` to `docker` or from `docker` to `image`: a switch never turns a trigger on by itself.
+                - The job gets the missing built-in variables of its new source: `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for `docker`, `QOVERY_JOB_<ID>_TAG` for `image`. Those of the previous source are kept, with empty values.
+                - `<ID>` is the job's engine id, the identifier its other built-in variables use, as in `QOVERY_JOB_<ID>_ENVIRONMENT_NAME`: `Z` followed by the first 8 characters of the job id, in upper case. It is not the full job id.
+
+                With `image`, on create and on update:
+                - a `registry_id` of a registry in another organization returns 404, as for an unknown registry. The response does not name the registry;
+                - an `image_name` with a `tag` not found in the registry returns 400.
               properties:
                 image:
                   type: object
@@ -28822,7 +28912,7 @@ components:
                       description: tag of the image container
                     registry_id:
                       type: string
-                      description: tag of the image container
+                      description: id of the container registry that holds the image
                 docker:
                   type: object
                   nullable: true
@@ -30130,6 +30220,63 @@ components:
       allOf:
         - $ref: '#/components/schemas/CurrentCost'
         - type: object
+    OrganizationCustomDomainCheckListResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          description: One result per domain name of one environment of the page, in the order of `listOrganizationCustomDomain`.
+          items:
+            $ref: '#/components/schemas/OrganizationCustomDomainCheckResponse'
+    OrganizationCustomDomainCheckResponse:
+      type: object
+      description: The DNS checks of one domain name of one environment. `environment_id` and `domain` identify it, as in `OrganizationCustomDomainResponse`.
+      required:
+        - environment_id
+        - domain
+        - checks
+      properties:
+        environment_id:
+          type: string
+          format: uuid
+          description: Id of the environment of the domain.
+        domain:
+          type: string
+          description: The domain name as `listOrganizationCustomDomain` returns it. A wildcard domain keeps its `*.` prefix.
+          example: my.domain.tld
+        checks:
+          type: array
+          description: One check per service the domain routes to. Empty when no service of the domain can be checked.
+          items:
+            $ref: '#/components/schemas/OrganizationCustomDomainServiceCheck'
+    OrganizationCustomDomainServiceCheck:
+      type: object
+      description: The DNS check of a domain for one service it routes to.
+      required:
+        - service_id
+        - service_type
+        - status
+        - error_details
+      properties:
+        service_id:
+          type: string
+          format: uuid
+          description: Id of the service.
+        service_type:
+          allOf:
+            - $ref: '#/components/schemas/ServiceTypeEnum'
+          description: Type of the service. Only `APPLICATION`, `CONTAINER` and `HELM` services have custom domains.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/CheckedCustomDomainStatus'
+          nullable: true
+          description: The result of the check. `null` when the check could not run (cluster unreachable, timeout, service never deployed); `error_details` then gives the reason.
+        error_details:
+          type: string
+          nullable: true
+          description: Why the check failed or could not run. `null` when the check succeeded.
     OrganizationCustomDomainPaginatedResponseList:
       allOf:
         - $ref: '#/components/schemas/PaginationData'
@@ -30747,6 +30894,8 @@ components:
           description: |
             Make sure you receive a payload to sign the Qovery request with your secret.
             Qovery will add a HTTP header `Qovery-Signature: <Your Secret>` to every webhook requests sent to your target URL.
+            When editing a webhook, send `SECRET_VALUE_UNCHANGED` to keep the existing secret.
+            Only accepted when `target_url` and `kind` are unchanged. Not accepted when creating a webhook.
         description:
           type: string
         enabled:
@@ -33812,6 +33961,26 @@ components:
           description: 'Time to wait before consolidating empty or underutilized nodes (e.g., 1m, 10m, 1h). Maximum: 24h'
           example: '30s'
           pattern: '^\d+(s|m|h)$'
+        capacity_reservation_ids:
+          type: array
+          nullable: true
+          maxItems: 30
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^cr-[0-9a-z]+$'
+            maxLength: 64
+          example: ['cr-0123456789abcdef0']
+          description: >-
+            EC2 On-Demand Capacity Reservation ids the GPU node pool launches its nodes into.
+            AWS EKS clusters only, and `spot_enabled` must be false when the list is not empty.
+            On update, leaving the field out or sending `null` keeps the saved ids; an empty list
+            clears them. The setting applies at the next cluster update. Adding ids moves no running
+            node: GPU nodes launched afterwards go into the reservation. Removing or changing ids
+            replaces the GPU nodes running in a reservation that is no longer listed, each new node
+            starting before the old one is drained. A reservation that matches no launch (other zone,
+            other instance type, expired) is skipped silently and the nodes fall back to on-demand
+            capacity. The server enforces these rules and rejects a request that breaks them.
     KarpenterCronjobNodePoolOverride:
       title: KarpenterCronjobNodePoolOverride
       type: object

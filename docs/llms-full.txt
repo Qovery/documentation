@@ -58822,6 +58822,8 @@ The Qovery MCP Server is accessible at `https://mcp.qovery.com/mcp`. You can fin
 The Qovery MCP Server is also available through the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Qovery).
 </Info>
 
+[![Qovery MCP connector](https://glama.ai/mcp/connectors/io.github.Qovery/mcp-server/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.Qovery/mcp-server)
+
 ## Access Modes
 
 | Mode | Default | Description |
@@ -75475,7 +75477,8 @@ Source: https://www.qovery.com/docs/api-reference/application-actions/deploy-app
 
 POST /application/{applicationId}/deploy
 
-You must provide a git commit id
+- For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
+- For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
@@ -76333,6 +76336,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76425,6 +76435,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -77714,6 +77730,22 @@ POST /environment/{environmentId}/clone
 
 You must provide a name. This will create a new environment, with the same configuration, and same applications and databases. Database data is not cloned.
 
+# Migrate the environment routing mode
+Source: https://www.qovery.com/docs/api-reference/environment-actions/migrate-the-environment-routing-mode
+
+POST /environment/{environmentId}/routingMode/migrate
+
+Move the environment from `PER_ROUTER_LISTENER_SET` (one router per service) to `PER_HOSTNAME_LISTENER_SET` (one router for the environment), so several services can share a custom domain by path.
+
+Beta: only organizations enabled by Qovery support can migrate. For the others, the response lists the `BETA_FEATURE_NOT_ENABLED` blocker.
+Needs the same permission as deploying the environment.
+
+With `dryRun=true`, nothing changes: the response lists the blockers and what the migration would change. Call it first.
+
+Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
+The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
+Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
+
 # Deploy services
 Source: https://www.qovery.com/docs/api-reference/environment-actions/deploy-services
 
@@ -78076,7 +78108,7 @@ Source: https://www.qovery.com/docs/api-reference/members/edit-an-organization-m
 
 PUT /organization/{organizationId}/member
 
-Edit an organization member role
+Set the roles of a member of the organization with `role_ids`. The list replaces every role the member had in the organization. The organization owner cannot be given roles: ownership only changes through the transfer of ownership endpoint. The rules of the body (exactly one of `role_id` and `role_ids`, number of roles, unknown roles) are described on `MemberRoleUpdateRequest`.
 
 # Remove a member
 Source: https://www.qovery.com/docs/api-reference/members/remove-a-member
@@ -78353,6 +78385,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

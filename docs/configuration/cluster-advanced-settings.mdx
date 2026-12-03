@@ -1872,7 +1872,12 @@ It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy
 
 **When it applies:**
 - On the next cluster deploy.
-- Services with several custom domains using a Qovery-generated certificate (or a wildcard domain) have their own TLS policy: redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. Turning the setting off follows the same steps.
+- Plus an environment redeploy for services that have their own TLS policy. That is a service with a Qovery-generated certificate and one of:
+  - several custom domains,
+  - a wildcard domain,
+  - more than one public HTTP or gRPC port.
+
+  Redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. Turning the setting off follows the same steps.
 
 <Warning>
 Turning this setting on or off closes long-lived connections (WebSocket, gRPC streams, SSE) on the affected hostnames within about 60 seconds, and clients have to reconnect. Apply it in a quiet window.

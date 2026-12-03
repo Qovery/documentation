@@ -11896,7 +11896,7 @@ Now that you've set up database seeding, you can:
 # Framework Guides
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/overview
 
-> Step-by-step guides to deploy Django, Ruby on Rails, Node.js with Express, Next.js, FastAPI, Go, Spring Boot and Laravel applications with PostgreSQL on Kubernetes in your own cloud account with Qovery.
+> Guides to deploy Django, Rails, Express, Next.js, FastAPI, Go, Spring Boot and Laravel apps with PostgreSQL on Kubernetes in your own cloud with Qovery.
 
 Each guide takes one framework from a Git repository to a running application on a Kubernetes cluster in your own cloud account. It covers a production Dockerfile, the port and health check, a PostgreSQL database wired through `DATABASE_URL`, migrations in a lifecycle job, the deployment from the Console or with a coding agent, and the errors people hit most.
 
@@ -11936,7 +11936,7 @@ All guides follow the same path as [Deploy Your First Application](https://www.q
 # Deploy a Django Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/django
 
-> Deploy a Django application with PostgreSQL on Kubernetes in your own cloud account with Qovery: production Dockerfile, Gunicorn, health check, migrations as a lifecycle job, static files with WhiteNoise.
+> Deploy a Django app with PostgreSQL on Kubernetes with Qovery: Dockerfile, Gunicorn, health check, migrations as a lifecycle job, WhiteNoise static files.
 
 This guide deploys a Django project served by Gunicorn, with a PostgreSQL database and migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -12185,7 +12185,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a Ruby on Rails Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/ruby-on-rails
 
-> Deploy a Ruby on Rails application with PostgreSQL on Kubernetes in your own cloud account with Qovery: production Dockerfile, Puma, the /up health check, migrations as a lifecycle job, precompiled assets.
+> Deploy a Ruby on Rails app with PostgreSQL on Kubernetes with Qovery: Dockerfile, Puma, the /up health check, migrations as a lifecycle job, assets.
 
 This guide deploys a Rails application served by Puma, with a PostgreSQL database and migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -12412,7 +12412,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a Node.js Express Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/nodejs-express
 
-> Deploy a Node.js Express API with PostgreSQL on Kubernetes in your own cloud account with Qovery: production Dockerfile, port and health check, migrations as a lifecycle job, static files.
+> Deploy a Node.js Express API with PostgreSQL on Kubernetes with Qovery: Dockerfile, port and health check, migrations as a lifecycle job, static files.
 
 This guide deploys a Node.js application built with Express, with a PostgreSQL database and migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -12641,7 +12641,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a Next.js Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/nextjs
 
-> Deploy a Next.js application with PostgreSQL on Kubernetes in your own cloud account with Qovery: standalone output, production Dockerfile, port and health check, build-time variables, migrations as a lifecycle job.
+> Deploy a Next.js app with PostgreSQL on Kubernetes with Qovery: standalone output, Dockerfile, health check, build-time variables and migration job.
 
 This guide deploys a Next.js application as a Node.js server, with a PostgreSQL database and migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account. Server components, API routes and server actions all work, because the full Next.js server runs in the container.
 
@@ -12877,7 +12877,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a FastAPI Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/fastapi
 
-> Deploy a FastAPI application with PostgreSQL on Kubernetes in your own cloud account with Qovery: production Dockerfile, Uvicorn, health check, Alembic migrations as a lifecycle job, static files.
+> Deploy a FastAPI app with PostgreSQL on Kubernetes with Qovery: Dockerfile, Uvicorn, health check, Alembic migrations as a lifecycle job, static files.
 
 This guide deploys a FastAPI application served by Uvicorn, with a PostgreSQL database and Alembic migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -13118,7 +13118,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a Go Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/go
 
-> Deploy a Go web service with PostgreSQL on Kubernetes in your own cloud account with Qovery: multi-stage Dockerfile with a distroless image, port and health check, golang-migrate migrations as a lifecycle job.
+> Deploy a Go web service with PostgreSQL on Kubernetes with Qovery: distroless multi-stage Dockerfile, health check, golang-migrate as a lifecycle job.
 
 This guide deploys a Go web service built with `net/http`, with a PostgreSQL database and migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -13398,7 +13398,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a Spring Boot Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/spring-boot
 
-> Deploy a Spring Boot application with PostgreSQL on Kubernetes in your own cloud account with Qovery: multi-stage Dockerfile with Eclipse Temurin, Actuator health checks, Flyway migrations as a lifecycle job.
+> Deploy a Spring Boot app with PostgreSQL on Kubernetes with Qovery: Eclipse Temurin Dockerfile, Actuator health checks, Flyway migration job.
 
 This guide deploys a Spring Boot web application built with Maven, with a PostgreSQL database and Flyway migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -13667,7 +13667,7 @@ For other errors, see [Diagnose a Failed Build or Deployment](https://www.qovery
 # Deploy a Laravel Application
 Source: https://www.qovery.com/docs/getting-started/guides/frameworks/laravel
 
-> Deploy a Laravel application with PostgreSQL on Kubernetes in your own cloud account with Qovery: production Dockerfile with PHP and Apache, the /up health check, artisan migrations as a lifecycle job.
+> Deploy a Laravel app with PostgreSQL on Kubernetes with Qovery: PHP and Apache Dockerfile, the /up health check, artisan migrations as a lifecycle job.
 
 This guide deploys a Laravel application served by Apache with PHP, with a PostgreSQL database and migrations that run before each release. Qovery builds the image from your Dockerfile and runs it on a Kubernetes cluster in your own cloud account.
 
@@ -19972,7 +19972,7 @@ If you don't find what you need in this troubleshooting guide, we're here to hel
 # 502 Bad Gateway: recv() failed (104: Connection reset by peer)
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/nginx-502-connection-reset
 
-> Fix random 502 errors from the NGINX ingress when your service resets the connection: keep-alive timeouts, single instances, restarts and load balancer health checks.
+> Fix random 502 errors from the NGINX ingress when your service resets the connection: keep-alive timeouts, single instances, restarts and health checks.
 
 Clients get a `502 Bad Gateway` from time to time, and the NGINX logs of the service show this line at the same moment:
 
@@ -20064,7 +20064,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # NGINX timeout: increase the 60 second limit
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/nginx-timeout
 
-> Slow requests fail with 504 or 502 when the NGINX ingress gets no response data for 60 seconds. Raise the proxy read, send and connect timeouts of the service, or set the Gateway API request timeout.
+> Requests fail with 504 or 502 when NGINX gets no response for 60 seconds. Raise the proxy read, send and connect timeouts, or the Gateway API timeout.
 
 A slow request fails when your service sends no response data for 60 seconds, even though the same call works when you run the application locally. The client gets a `504 Gateway Time-out` (sometimes a `502`), and the NGINX logs of the service show:
 
@@ -20132,7 +20132,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # default backend - 404
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/default-backend-404
 
-> Your domain answers default backend - 404 or a plain 404 from NGINX. The request reached the cluster but matched no route: check the domain, the public port and the last deployment.
+> Your domain answers default backend - 404 from NGINX: the request matched no route. Check the domain, the public port and the last deployment.
 
 Opening the URL of your service returns a bare page with:
 
@@ -20189,7 +20189,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # Image pull errors: 401 Unauthorized from ECR, 429 Too Many Requests from Docker Hub
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/image-pull-errors
 
-> Fix builds and deployments that cannot pull an image: 401 Unauthorized from a private AWS ECR registry, and the Docker Hub pull rate limit (429 toomanyrequests).
+> Fix image pulls that fail with 401 Unauthorized from a private AWS ECR registry or with the Docker Hub rate limit (429 toomanyrequests).
 
 This page covers the two most common errors when Qovery pulls a container image, either for the `FROM` line of your Dockerfile during the build, or for a service deployed from a container registry.
 
@@ -20276,7 +20276,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # BackoffLimitExceeded: Job has reached the specified backoff limit
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/job-backoff-limit-exceeded
 
-> A Qovery cron job or lifecycle job fails with BackoffLimitExceeded, often with no error in the logs. Find why the container exited and set the number of restarts and max duration.
+> A Qovery cron job or lifecycle job fails with BackoffLimitExceeded. Find why the container exited, then set the number of restarts and the max duration.
 
 A cron job or a lifecycle job is marked as failed, and its events or deployment logs show:
 
@@ -20361,7 +20361,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # 0/1 nodes are available: 1 Insufficient cpu. No preemption victims found
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/insufficient-cpu
 
-> Pods stay Pending with Insufficient cpu or Insufficient memory on Qovery. Learn how Kubernetes places pods on nodes, then size your services and node pools to fit.
+> Pods stay Pending with Insufficient cpu or memory on Qovery. Learn how Kubernetes places pods on nodes, then size your services and node pools to fit.
 
 A deployment fails or hangs, and the deployment logs show a scheduling error like this one, sometimes repeated many times (`x44`):
 
@@ -20432,7 +20432,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # Deployment stuck on Queued
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/deployment-stuck-queued
 
-> A Qovery deployment stays in the Queued status and never starts building. Find what it waits for in the deployment history, cancel what blocks it, and avoid long queues.
+> A Qovery deployment stays Queued and never starts building. Find what it waits for in the deployment history, cancel what blocks it, and avoid long queues.
 
 You deploy a service, and its deployment status stays on:
 
@@ -20498,7 +20498,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # Helm upgrade failed: context deadline exceeded
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/helm-timed-out
 
-> A cluster update or a Helm service fails with Helm timed out, UPGRADE FAILED or context deadline exceeded. Find the resource that never became ready, then fix it or raise the timeout.
+> A cluster update or Helm service fails with context deadline exceeded. Find the resource that never became ready, then fix it or raise the Helm timeout.
 
 A cluster update or the deployment of a Helm service fails with an error like:
 
@@ -20573,7 +20573,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # VpcLimitExceeded: The maximum number of VPCs has been reached
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/vpc-limit-exceeded
 
-> Creating an AWS cluster on Qovery fails because the region has reached its VPC quota. Raise the quota, delete unused VPCs, or deploy the cluster on an existing VPC.
+> Creating an AWS cluster on Qovery fails when the region hits its VPC quota. Raise the quota, delete unused VPCs, or deploy the cluster on an existing VPC.
 
 Creating a cluster on AWS fails, and the cluster logs show:
 
@@ -20621,7 +20621,7 @@ Contact Qovery support from the Console: click the help button at the bottom rig
 # Environment variable is undefined in a React, Vite or Next.js frontend
 Source: https://www.qovery.com/docs/getting-started/troubleshoot/frontend-env-vars-undefined
 
-> process.env.REACT_APP_API_URL is undefined in the browser after deploying on Qovery. Frontend variables are read at build time: declare them as Dockerfile build arguments.
+> process.env.REACT_APP_API_URL is undefined in the browser after a Qovery deploy. Frontend variables are read at build time: pass them as build arguments.
 
 You set a variable such as `REACT_APP_BACKEND_URL` in Qovery, but in the browser your frontend reads:
 
@@ -21472,7 +21472,7 @@ Connect Qovery with your existing tools and cloud services.
 # User Account
 Source: https://www.qovery.com/docs/configuration/user-account
 
-> Manage your personal account settings and preferences
+> Change your name, theme, communication email and timezone in Qovery, so notifications reach you and timestamps show in your local time.
 
 Your user account settings allow you to manage your personal information and communication preferences in Qovery.
 
@@ -23223,7 +23223,7 @@ A denied request tells you only that it was denied, so it is worth evaluating a 
 # Agent policy examples
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/overview
 
-> Ready-to-use API Policy Tokens for autonomous infrastructure agents: each example gives the use case, the full policy, the prompt, and what the agent can and cannot do.
+> Browse API Policy Token examples for agents that run on a schedule or event, each with the use case, full policy, prompts and what the agent can do.
 
 These examples show AI agents doing real DevOps work on their own, each with an [API Policy Token](https://www.qovery.com/docs/configuration/organization/api-policy-token) (Preview) that allows exactly that job and nothing else. Qovery checks the policy on every API request the agent makes, through the CLI or the API. So the agent does not need a human to approve each action, and anything outside the job is refused.
 
@@ -23488,7 +23488,7 @@ Every call the agent makes appears in the [audit logs](https://www.qovery.com/do
 # Fix a bug and verify it in a preview environment
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/fix-in-preview-environment
 
-> An API Policy Token example for an agent that reads production to find a bug, then deploys and checks its fix in preview environments, and cannot touch production or staging.
+> API Policy Token example for an agent that reads production to find a bug, then deploys and checks its fix in a preview, never in production or staging.
 
 A triage agent that reads production to find a bug, pushes a fix on a branch, and checks it in the preview environment Qovery creates for the pull request. It can deploy, redeploy and stop previews. Production and staging are read only.
 
@@ -23643,7 +23643,7 @@ Every call the agent makes appears in the [audit logs](https://www.qovery.com/do
 # Stop idle environments
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/stop-idle-environments
 
-> An API Policy Token example for an agent that stops development environments when nobody uses them and starts them again in the morning, and cannot touch anything else.
+> API Policy Token example for an agent that stops idle development and QA environments and starts them again later, and cannot touch any other environment.
 
 A cost agent that stops development and QA environments when nobody uses them, for example at night and on weekends, and starts them again when the team needs them. It can only stop and start the environments you list.
 
@@ -23946,7 +23946,7 @@ Every call the agent makes appears in the [audit logs](https://www.qovery.com/do
 # Right-size applications
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/right-size-applications
 
-> An API Policy Token example for an agent that sets CPU and memory from real usage within bounds you choose, and cannot change instances, branch or anything else.
+> API Policy Token example for an agent that sets CPU and memory from real usage within bounds you choose, and cannot change instances or the Git branch.
 
 A cost agent that sets the CPU and memory of applications from their real usage over the last 30 days. It can change CPU and memory within bounds you choose, then redeploy. The number of instances and the Git branch must stay as they are.
 
@@ -24124,7 +24124,7 @@ Every call the agent makes appears in the [audit logs](https://www.qovery.com/do
 # Scale before a traffic peak
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/scale-before-traffic-peak
 
-> An API Policy Token example for an agent that adds instances before a known traffic peak and removes them after, within a floor and a ceiling, and cannot change anything else.
+> API Policy Token example for an agent that adds instances before a known traffic peak and removes them after, between a floor and a ceiling you set.
 
 A reliability agent that adds instances before a known traffic peak, such as a launch, a sale or a marketing email, and removes them after. It can change the number of instances of listed production applications between a floor and a ceiling. CPU, memory and branch stay as they are.
 
@@ -24298,7 +24298,7 @@ Every call the agent makes appears in the [audit logs](https://www.qovery.com/do
 # Roll back a bad release
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/roll-back-bad-release
 
-> An API Policy Token example for an agent that reads errors after a deploy and rolls production services back to the last healthy version, and cannot change configuration or delete anything.
+> API Policy Token example for an agent that reads errors after a release and redeploys the last healthy version, and cannot change configuration or delete.
 
 A reliability agent that watches production after a release. If error rates go up, it finds the last healthy version of the service and deploys it again. It can deploy a given version of the listed services, and nothing else.
 
@@ -24637,7 +24637,7 @@ Every call the agent makes appears in the [audit logs](https://www.qovery.com/do
 # Patch a security issue
 Source: https://www.qovery.com/docs/configuration/organization/policy-examples/patch-security-issue
 
-> An API Policy Token example for an agent that tests a security fix on a copy of production, then deploys the patched commit, and cannot change production configuration or secrets.
+> API Policy Token example for an agent that tests a security fix on a copy of production, then deploys the patched commit without changing configuration.
 
 A security agent that fixes a vulnerable dependency or base image, tests the fix on a copy of production, and then deploys the patched commit to production. In production it can only deploy a named commit of the listed applications.
 
@@ -28780,7 +28780,7 @@ kubectl run -ti --rm debug --image=busybox --restart=Never -- nslookup kubernete
 # Cloud Credentials
 Source: https://www.qovery.com/docs/configuration/organization/cloud-credentials
 
-> Manage cloud provider credentials for your organization
+> See every cloud provider credential in your Qovery organization and the clusters that use it, then update or delete credentials from one place.
 
 ## Overview
 
@@ -30482,7 +30482,7 @@ If any check has a **FAIL** status, deployment will not proceed. You must fix th
 # AWS EKS Anywhere
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/eks-anywhere
 
-> Deploy EKS on your own infrastructure with Qovery
+> Create and manage AWS EKS Anywhere clusters from the Qovery Console to run EKS on-premise, at the edge or in private data centers. Available on request.
 
 <Info>
 **Contact Us for Access**
@@ -30576,7 +30576,7 @@ Need help planning your EKS Anywhere deployment? Our team can help you assess yo
 # Google GKE Integration
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/gke/overview
 
-> Deploy on Google Kubernetes Engine with Qovery
+> Run Qovery on Google Kubernetes Engine with a Qovery-managed GKE cluster or your own cluster (BYOK), with autoscaling, preemptible VMs and Autopilot.
 
 ## Overview
 
@@ -31594,7 +31594,7 @@ Check [this link](https://www.qovery.com/docs/configuration/deployment/image-mir
 # Scaleway Kapsule Integration
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/scaleway/overview
 
-> Deploy on Scaleway Kubernetes Kapsule with Qovery
+> Run Qovery on Scaleway Kubernetes Kapsule with a Qovery-managed cluster or your own (BYOK), with a free control plane and data centers in Europe.
 
 ## Overview
 
@@ -33791,7 +33791,7 @@ The legacy Qovery GitHub App provided GitHub repository access through an OAuth 
 # Container Registry
 Source: https://www.qovery.com/docs/configuration/organization/container-registry
 
-> Manage container registries for your organization
+> Add the container registries your clusters may deploy images from, set up AWS ECR with an STS assume role, and edit or delete registries.
 
 ## Overview
 
@@ -34128,7 +34128,7 @@ Examples:
 # AWS ECR
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/aws-ecr
 
-> Connect Amazon Elastic Container Registry with Qovery
+> Use the ECR registry Qovery creates with each AWS cluster, or add your own Amazon ECR registry with its URL, region and access credentials.
 
 ## Overview
 
@@ -34214,7 +34214,7 @@ To connect your own AWS ECR repository to Qovery:
 # GCP Artifact Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/gcp-artifact-registry
 
-> Connect Google Cloud Artifact Registry with Qovery
+> Use the Artifact Registry Qovery creates with each GCP cluster, or add your own with its regional pkg.dev URL, GCP project ID and repository name.
 
 ## Overview
 
@@ -34296,7 +34296,7 @@ To connect your own GCP Artifact Registry to Qovery:
 # Azure Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/azure-acr
 
-> Connect Azure Container Registry (ACR) with Qovery
+> Use the ACR registry Qovery creates with each Azure cluster, or add your own Azure Container Registry with its azurecr.io URL and a service principal.
 
 ## Overview
 
@@ -34374,7 +34374,7 @@ To connect your own Azure Container Registry to Qovery:
 # Scaleway Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/scaleway-cr
 
-> Connect Scaleway Container Registry with Qovery
+> Use the registry Qovery creates with each Scaleway cluster, or add your own Scaleway Container Registry namespace with its rg.scw.cloud URL.
 
 ## Overview
 
@@ -34456,7 +34456,7 @@ To connect your own Scaleway Container Registry to Qovery:
 # GitHub Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/github-cr
 
-> Connect GitHub Container Registry (GHCR) with Qovery
+> Pull images from ghcr.io in Qovery with a GitHub personal access token, see which scopes it needs for private packages, and push from GitHub Actions.
 
 ## Overview
 
@@ -34579,7 +34579,7 @@ GHCR integrates seamlessly with GitHub Actions for CI/CD workflows:
 # GitLab Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/gitlab-cr
 
-> Connect GitLab Container Registry with Qovery
+> Pull images from GitLab.com or a self-hosted GitLab registry in Qovery with a personal access token or a deploy token, and push from GitLab CI/CD.
 
 ## Overview
 
@@ -34734,7 +34734,7 @@ docker-build:
 # Generic Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/generic
 
-> Connect any Docker-compatible container registry with Qovery
+> Connect Harbor, Nexus, JFrog Artifactory, Quay.io or a self-hosted registry to Qovery as a generic registry, if it supports the standard docker login.
 
 ## Overview
 
@@ -34937,7 +34937,7 @@ Use robot accounts or service accounts instead of personal credentials for produ
 # Helm Repository
 Source: https://www.qovery.com/docs/configuration/organization/helm-repository
 
-> Manage Helm chart repositories for your organization
+> Add HTTP or OCI Helm repositories such as ECR, Scaleway and Docker Hub at the organization level, so every project can deploy their charts.
 
 ## Overview
 
@@ -38974,7 +38974,7 @@ If you need to minimize downtime during an RDS upgrade, check out our tutorial: 
 # Object Storage
 Source: https://www.qovery.com/docs/configuration/object-storage
 
-> Use cloud object storage for persistent data in your applications
+> Store files that must survive deploys and restarts in AWS S3, DigitalOcean Spaces or Scaleway Object Storage, and learn when object storage fits.
 
 <Warning>
 **Object Storage is not a native Qovery service type.** You will not find an "Object Storage" option in the "New service" creation flow. This page explains how to connect your Qovery-deployed applications to external object storage providers (AWS S3, DigitalOcean Spaces, Scaleway Object Storage) using environment variables and compatible SDKs.
@@ -39192,7 +39192,7 @@ Once you've set up object storage:
 # Terraform
 Source: https://www.qovery.com/docs/configuration/terraform
 
-> Deploy and manage Terraform modules natively on Qovery
+> Deploy Terraform or OpenTofu code as a Qovery service: run plan and apply, set Terraform arguments, use an AWS ARN role and a custom build image.
 
 ## Introduction
 
@@ -51671,7 +51671,7 @@ If you're using Terraform to manage your infrastructure, you can integrate it wi
 # ArgoCD Integration
 Source: https://www.qovery.com/docs/configuration/integrations/argocd
 
-> Monitor and access ArgoCD-managed applications directly from Qovery
+> Connect an ArgoCD instance to see ArgoCD applications as Qovery environments, with pod metrics and log streaming, while deployments stay in ArgoCD.
 
 <Warning>
   Behavior and configuration options may change in future releases.
@@ -52710,10 +52710,10 @@ Once configured, Doppler provides immediate and continuous syncing of secrets fr
   </Card>
 </CardGroup>
 
-# Overview
+# Secret Manager Access with External Secrets Operator
 Source: https://www.qovery.com/docs/configuration/integrations/secret-managers/secret-manager-access
 
-> Configure external secrets providers within your Qovery cluster
+> Sync secrets from AWS Secrets Manager, AWS Parameter Store or GCP Secret Manager into your cluster with External Secrets Operator, set up by Qovery.
 
 <Info>
   This feature is available on:
@@ -54448,7 +54448,7 @@ Use the **Main condition query** preview to verify your alert configuration befo
 # Datadog Integration
 Source: https://www.qovery.com/docs/configuration/integrations/observability/datadog
 
-> Deploying Datadog on Qovery: The Complete Guide
+> Install the Datadog Agent on a Qovery cluster with its Helm chart, store the API key as a secret, and set up log collection, APM and service tagging.
 
 ## Overview
 
@@ -55310,7 +55310,7 @@ Kubecost is now part of IBM, which is why the official documentation is hosted o
 # Webhooks
 Source: https://www.qovery.com/docs/configuration/integrations/webhooks
 
-> Get notified about deployment events via webhooks
+> Send deployment start, success, cancellation and failure events to an external URL or a Slack channel with organization webhooks in Qovery.
 
 ## Overview
 
@@ -56237,7 +56237,7 @@ Forks created before November 20, 2026 run NGINX 1.21.5. Update them to 1.30.7 o
 # Labels & Annotations
 Source: https://www.qovery.com/docs/configuration/organization/labels-annotations
 
-> Manage Kubernetes labels and annotations for your organization
+> Create label and annotation groups in organization settings, then assign them to services to apply Kubernetes labels and annotations consistently.
 
 ## Overview
 
@@ -56659,7 +56659,7 @@ Qovery's environment clone feature and Terraform-based approach make it easy to 
 # Infrastructure as Code
 Source: https://www.qovery.com/docs/configuration/integrations/iac/overview
 
-> Manage infrastructure through popular IaC frameworks
+> Deploy Terraform, CloudFormation or other IaC code from a Git repository as a Qovery job, and inject the outputs of created resources as variables.
 
 ## Purpose
 
@@ -57144,7 +57144,7 @@ We're continuously improving Qovery AI Copilot with:
 # What is Agentic AI?
 Source: https://www.qovery.com/docs/copilot/what-is-agentic-ai
 
-> Understanding the technology behind Qovery AI Copilot
+> Learn how agentic AI differs from chatbots by planning, using tools and recovering from errors, and how Qovery AI Copilot applies these behaviors.
 
 ## From Chatbots to Agents
 
@@ -57432,7 +57432,7 @@ Agentic AI is transforming how we interact with infrastructure:
 # Getting Started with Qovery AI Copilot
 Source: https://www.qovery.com/docs/copilot/getting-started
 
-> Start automating your infrastructure with agentic AI
+> Activate Qovery AI Copilot for your organization, choose an authentication and operating mode, and start with the Console, Slack Bot or MCP Server.
 
 ## Overview
 
@@ -58391,7 +58391,7 @@ Your feedback helps us make the Copilot more helpful!
 # Qovery Slack Bot
 Source: https://www.qovery.com/docs/copilot/slack-bot
 
-> Use AI Copilot directly in Slack to manage your infrastructure
+> Set up the Qovery Slack Bot to query your infrastructure in read-only mode from Slack channels, check status and get guidance with AI Copilot.
 
 ## Overview
 
@@ -59459,7 +59459,7 @@ In the Console, open **Agents** from your organization's tabs. It opens on the *
 # Skill Presets (Preview)
 Source: https://www.qovery.com/docs/copilot/skill-presets
 
-> Control how your members' coding agents use Qovery: choose which Qovery skills apply, add team instructions and your own skills, and assign them by role or member. Content is checked by rules and a model review, and every edit and load is audited.
+> Choose which Qovery skills your members' coding agents load, add team instructions and your own skills, and assign presets by organization, role or member.
 
 The [Qovery agent skills](https://www.qovery.com/docs/getting-started/quickstart/agent-skills) are written for every team, so they are long and load a lot of guidance as soon as they trigger. Your team also has conventions they cannot know: a production cluster shared by several projects, naming rules, a release checklist. A **skill preset** lets an organization admin define, in one place, which Qovery skills your members' agents load, what team instructions come with them, and which of your own skills are available.
 
@@ -59913,7 +59913,7 @@ Owners and Admins see the whole organization, members and policy tokens. Every m
 # Manage Skill Presets with the API (Preview)
 Source: https://www.qovery.com/docs/copilot/skill-presets-api
 
-> Create, edit, assign and delete skill presets, read the manifest and skills a member's agent receives, and read revision history, skill usage and agent activity with the Qovery API.
+> Create, edit, assign and delete skill presets with the Qovery API, and read the manifest a member receives, revisions, skill usage and agent activity.
 
 This page shows how to manage [skill presets](https://www.qovery.com/docs/copilot/skill-presets) with the Qovery API. Read that page first for the concepts: base, skill modes, team context, assignments and resolution order.
 
@@ -60545,7 +60545,7 @@ qovery api "organization/$ORGANIZATION_ID/events?eventType=SKILL_PRESET_REJECTED
 # Infrastructure Management
 Source: https://www.qovery.com/docs/copilot/capabilities/infrastructure-management
 
-> Manage environments, projects, and clusters with Qovery AI Copilot
+> Create, clone, update and delete environments, query projects, and check cluster status by asking Qovery AI Copilot in natural language.
 
 ## Overview
 
@@ -60684,7 +60684,7 @@ Qovery AI Copilot can manage your entire infrastructure through natural language
 # Deployment Automation
 Source: https://www.qovery.com/docs/copilot/capabilities/deployment-automation
 
-> Deploy, manage, and scale applications with Qovery AI Copilot
+> Deploy, redeploy, stop and scale applications, databases, containers, jobs and Helm charts by asking Qovery AI Copilot in natural language.
 
 ## Overview
 
@@ -61052,7 +61052,7 @@ To find why the latest build of a service is slow and how to fix it, use the [Bu
 # Build Optimizer
 Source: https://www.qovery.com/docs/copilot/capabilities/build-optimizer
 
-> Analyze the latest build of a service with AI to find why it is slow, mostly Docker layer cache misses, and get fixes, a reworked Dockerfile when one applies, and a prompt for your coding agent.
+> Analyze the latest Docker build of a service with AI to find the cache misses that slow it down, and get suggested fixes and a prompt for a coding agent.
 
 ## Overview
 
@@ -61312,7 +61312,7 @@ When there is no improvement, the confidence says how sure the analysis is that 
 # Troubleshooting
 Source: https://www.qovery.com/docs/copilot/capabilities/troubleshooting
 
-> Debug and resolve infrastructure issues with Qovery AI Copilot
+> Ask Qovery AI Copilot to investigate failed deployments, analyze logs, find root causes of runtime, network or build issues and suggest remediation.
 
 ## Overview
 
@@ -61582,7 +61582,7 @@ Qovery AI Copilot can investigate issues, analyze logs, and provide remediation 
 # Common Tasks
 Source: https://www.qovery.com/docs/copilot/examples/common-tasks
 
-> Practical examples of everyday operations with Qovery AI Copilot
+> Example Copilot prompts for everyday work: check environment status, deploy and roll back, scale services, clean up environments and review costs.
 
 ## Daily Operations
 
@@ -61905,7 +61905,7 @@ Copilot: Displays application settings, environment variables, resources, and ne
 # Advanced Workflows
 Source: https://www.qovery.com/docs/copilot/examples/advanced-workflows
 
-> Complex multi-step automation scenarios with Qovery AI Copilot
+> Example Copilot prompts for multi-step work: progressive, blue-green and canary deployments, scheduled tasks, disaster recovery and batch operations.
 
 ## Multi-Step Deployments
 
@@ -63853,7 +63853,7 @@ qovery application update [flags]
 # qovery audit-log
 Source: https://www.qovery.com/docs/cli/commands/audit-log
 
-> Export your organization's audit logs for a date range to a CSV file
+> Export an organization's audit logs for a date range to a CSV file with qovery audit-log export, using ISO-8601 dates for --from-date and --to-date.
 
 ## Overview
 
@@ -69302,7 +69302,7 @@ No command-specific flags.
 # qovery list-pods
 Source: https://www.qovery.com/docs/cli/commands/list-pods
 
-> List the running pods of a service and the ports each pod exposes
+> List the pods a service runs and the ports each pod exposes with qovery list-pods, to pick a pod for qovery port-forward or qovery shell.
 
 ## Overview
 
@@ -71050,7 +71050,7 @@ No command-specific flags.
 # qovery version
 Source: https://www.qovery.com/docs/cli/commands/version
 
-> Print the version of the Qovery CLI installed on your machine
+> Check which version of the Qovery CLI is installed with qovery version, before reporting an issue or to compare it with the latest CLI release.
 
 ## Overview
 
@@ -75475,7 +75475,8 @@ Source: https://www.qovery.com/docs/api-reference/application-actions/deploy-app
 
 POST /application/{applicationId}/deploy
 
-You must provide a git commit id
+- For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
+- For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
@@ -76333,6 +76334,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76425,6 +76433,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -77714,6 +77728,22 @@ POST /environment/{environmentId}/clone
 
 You must provide a name. This will create a new environment, with the same configuration, and same applications and databases. Database data is not cloned.
 
+# Migrate the environment routing mode
+Source: https://www.qovery.com/docs/api-reference/environment-actions/migrate-the-environment-routing-mode
+
+POST /environment/{environmentId}/routingMode/migrate
+
+Move the environment from `PER_ROUTER_LISTENER_SET` (one router per service) to `PER_HOSTNAME_LISTENER_SET` (one router for the environment), so several services can share a custom domain by path.
+
+Beta: only organizations enabled by Qovery support can migrate. For the others, the response lists the `BETA_FEATURE_NOT_ENABLED` blocker.
+Needs the same permission as deploying the environment.
+
+With `dryRun=true`, nothing changes: the response lists the blockers and what the migration would change. Call it first.
+
+Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
+The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
+Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
+
 # Deploy services
 Source: https://www.qovery.com/docs/api-reference/environment-actions/deploy-services
 
@@ -78076,7 +78106,7 @@ Source: https://www.qovery.com/docs/api-reference/members/edit-an-organization-m
 
 PUT /organization/{organizationId}/member
 
-Edit an organization member role
+Set the roles of a member of the organization with `role_ids`. The list replaces every role the member had in the organization. The organization owner cannot be given roles: ownership only changes through the transfer of ownership endpoint. The rules of the body (exactly one of `role_id` and `role_ids`, number of roles, unknown roles) are described on `MemberRoleUpdateRequest`.
 
 # Remove a member
 Source: https://www.qovery.com/docs/api-reference/members/remove-a-member
@@ -78353,6 +78383,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

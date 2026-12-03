@@ -9812,7 +9812,7 @@ Use Qovery when each pull request needs the whole stack (backend, database, conf
           | qovery api "environment/$ENV_ID/deploymentRule/$RULE_ID" --method PUT --input -
         ```
 
-        Each service takes the environment value unless its own `auto_preview` is set, except containers built from a Git repository: they follow only their own `auto_preview`, `false` unless you set it, and this command does not change it. In the Console, **Settings** > **Preview environments** > **Activate preview environment for all apps** turns it on for every service except those containers. To set it on a Git container, see [Enable Preview Environment](#enable-preview-environment). To create a preview only when someone comments `/qovery preview` on the pull request, see [Preview Environment Workflows](https://www.qovery.com/docs/configuration/environment#preview-environment-workflows).
+        Each service, containers built from a Git repository included, takes the environment value unless its own `auto_preview` is set; `auto_preview` on a service is `false` unless you set it, and this command does not change it. In the Console, the environment's **Preview environments** settings turn previews on for every service, containers built from a Git repository included, with one toggle per service. To create a preview only when someone comments `/qovery preview` on the pull request, see [Preview Environment Workflows](https://www.qovery.com/docs/configuration/environment#preview-environment-workflows).
       </Step>
 
       <Step title="Open a pull request against the base branch">
@@ -9923,9 +9923,9 @@ Now, you can go to turn on Preview Environments by:
   </Tab>
 </Tabs>
 
-A preview environment copies every service of the blueprint, containers built from a Git repository included. For such a container, its own `auto_preview` decides what the copy runs: on, the copy builds the pull request's branch and commit; off, the copy stays unchanged on its base branch. `auto_preview` is `false` unless you set it, and the Console does not set it for these containers yet: use Terraform, or `PUT /container/{containerId}` as shown for `auto_deploy` in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation).
+A preview environment copies every service of the blueprint, containers built from a Git repository included. For such a container, its own `auto_preview` decides what the copy runs: on, the copy builds the pull request's branch and commit; off, the copy stays unchanged on its base branch. `auto_preview` is `false` unless you set it, from the container's toggle in the environment's **Preview environments** settings, with Terraform, or with `qovery container update --auto-preview` using the [Qovery CLI](https://www.qovery.com/docs/cli/overview).
 
-The preview's copy takes `auto_deploy` from the blueprint container, so it follows later pushes to the pull request only when the blueprint container has `auto_deploy` on. The steps in [Validate your Blueprint Environment](#validate-your-blueprint-environment) turn auto-deploy off for applications only. To turn it off on such a container, set `auto_deploy = false` on its `qovery_container`, or send the body of `GET /container/{containerId}` back with `PUT /container/{containerId}` and `auto_deploy` set to `false`, as shown in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation). Its previews then no longer follow later pushes to the pull request.
+The preview's copy takes `auto_deploy` from the blueprint container, so it follows later pushes to the pull request only when the blueprint container has `auto_deploy` on. The steps in [Validate your Blueprint Environment](#validate-your-blueprint-environment) turn auto-deploy off for applications only. To turn it off on such a container, use the container's general settings in the Console, set `auto_deploy = false` on its `qovery_container`, or run `qovery container update --auto-deploy=false`, as shown in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation). Its previews then no longer follow later pushes to the pull request.
 
 <Warning>
 A preview environment builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets, so that code can read and expose them. If people you do not trust can open pull requests on the repository, keep secrets out of the blueprint environment.
@@ -49667,7 +49667,7 @@ You can activate the auto-deploy flag either within the application settings or 
 
 ![Auto-Deploy Creation Flow](https://www.qovery.com/docs/images/deployment/auto-deploy-creation-flow.png)
 
-The Console does not offer auto-deploy for containers built from Git yet: use the API or Terraform.
+For a container built from Git, the general settings also show the auto-deploy toggle, with its webhook status.
   </Tab>
 
   <Tab title="CLI and API">
@@ -49679,19 +49679,13 @@ The Console does not offer auto-deploy for containers built from Git yet: use th
     qovery application update -n my-app --auto-deploy
     ```
 
-    Pass `--auto-deploy=false` to turn it off. The command uses the organization, project and environment of your CLI context (`qovery context set`), or the `--organization`, `--project` and `--environment` flags.
-
-    For a container built from Git, set `auto_deploy` with `PUT /container/{containerId}`. The request replaces the container's settings (ports and storage left out are deleted), so send the body that `GET /container/{containerId}` returns, with `auto_deploy` changed:
+    For a container built from Git:
 
     ```bash
-    CONTAINER_ID="REPLACE_WITH_CONTAINER_ID"  # from qovery container list --json
-
-    qovery api "container/$CONTAINER_ID" \
-      | jq '.auto_deploy = true' \
-      | qovery api "container/$CONTAINER_ID" --method PUT --input -
+    qovery container update -n my-container --auto-deploy
     ```
 
-    If a deployment of the container finishes between the `GET` and the `PUT`, the `PUT` returns 400: run the command again.
+    Pass `--auto-deploy=false` to turn it off. The command uses the organization, project and environment of your CLI context (`qovery context set`), or the `--organization`, `--project` and `--environment` flags. A flag left out keeps the setting unchanged.
   </Tab>
 
   <Tab title="Terraform">
@@ -49764,7 +49758,7 @@ qovery api "service/$SERVICE_ID/deploymentRestriction" \
 
 `GET /service/{serviceId}/deploymentRestriction` lists the restrictions of the service. `PUT` and `DELETE /service/{serviceId}/deploymentRestriction/{deploymentRestrictionId}` edit and delete one. The per-kind endpoints (`/application/{applicationId}/deploymentRestriction`, `/job/{jobId}/deploymentRestriction`, `/helm/{helmId}/deploymentRestriction` and `/terraform/{terraformId}/deploymentRestriction`) are deprecated but keep working.
 
-A container's restrictions take effect only while it builds from a Git repository, and the Console does not show them yet: use the API or Terraform.
+A container's restrictions take effect only while it builds from a Git repository. The Console shows and manages them on the container's **Deployment Restrictions** settings page, like for applications, jobs, Helm charts and Terraform services.
 
 With Terraform, use the `deployment_restrictions` attribute of `qovery_application`, `qovery_job`, `qovery_helm` or `qovery_container`, with the same `mode`, `type` and `value` fields. `qovery_container` accepts it from provider 1.11.0, on a container built from Git: remove the attribute before switching the container to a registry image.
 
@@ -76333,6 +76327,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76425,6 +76426,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -78353,6 +78360,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

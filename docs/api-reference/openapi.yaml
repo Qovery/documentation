@@ -899,7 +899,13 @@ paths:
           $ref: '#/components/responses/404'
     put:
       summary: Edit an organization member role
-      description: Edit an organization member role
+      description: >-
+        Set the roles of a member of the organization with `role_ids`. The list replaces
+        every role the member had in the organization.
+        The organization owner cannot be given roles: ownership only changes through the
+        transfer of ownership endpoint.
+        The rules of the body (exactly one of `role_id` and `role_ids`, number of roles,
+        unknown roles) are described on `MemberRoleUpdateRequest`.
       operationId: editOrganizationMemberRole
       parameters:
         - $ref: '#/components/parameters/organizationId'
@@ -3701,6 +3707,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrganizationCustomDomainPaginatedResponseList'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+  '/organization/{organizationId}/customDomain/check':
+    get:
+      summary: Check the DNS of the organization's custom domains
+      description: |
+        Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+        The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+        There is one result per domain name of one environment, and one check per service the domain routes to.
+        A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
+      operationId: checkOrganizationCustomDomains
+      parameters:
+        - $ref: '#/components/parameters/organizationId'
+        - in: query
+          name: projectId
+          description: Only check the domains of this project. A project of another organization gives an empty list.
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: environmentId
+          description: Only check the domains of this environment. An environment of another organization gives an empty list.
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: search
+          description: Only check the domains whose name contains this text, ignoring case. The text is trimmed and matched literally, with no wildcard. A blank value does not filter.
+          schema:
+            type: string
+        - in: query
+          name: page
+          description: The page to check, starting at 1. A page after the last one has no results.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: pageSize
+          description: The number of domains per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      tags:
+        - Organization Custom Domain
+      responses:
+        '200':
+          description: DNS checks of the organization custom domains
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationCustomDomainCheckListResponse'
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -7959,6 +8025,61 @@ paths:
           $ref: '#/components/responses/404'
         '409':
           description: Operation is in progress
+  '/environment/{environmentId}/routingMode/migrate':
+    post:
+      summary: Migrate the environment routing mode
+      description: |
+        Move the environment from `PER_ROUTER_LISTENER_SET` (one router per service) to `PER_HOSTNAME_LISTENER_SET` (one router for the environment), so several services can share a custom domain by path.
+
+        Beta: only organizations enabled by Qovery support can migrate. For the others, the response lists the `BETA_FEATURE_NOT_ENABLED` blocker.
+        Needs the same permission as deploying the environment.
+
+        With `dryRun=true`, nothing changes: the response lists the blockers and what the migration would change. Call it first.
+
+        Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
+        The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
+        Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
+      operationId: migrateEnvironmentRoutingMode
+      parameters:
+        - $ref: '#/components/parameters/environmentId'
+        - in: query
+          name: dryRun
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: When `true`, change nothing and return what the migration would do, with its blockers.
+      tags:
+        - Environment Actions
+      responses:
+        '200':
+          description: The migration plan. Without `dryRun`, the migration is committed and its deploy is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingModeMigrationResponse'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          description: The environment or its cluster is not found.
+        '409':
+          description: |
+            Without `dryRun` only. The environment cannot be migrated now: at least one blocker applies (the message lists them, read them with a dry run), or the environment cannot be deployed now.
+            Nothing was changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RoutingModeMigrationProblemResponse'
+        '500':
+          description: |
+            The deployment status could not be read or the host variables could not be updated: nothing was changed.
+            Or the migration is committed but its deploy could not be queued, and `detail` says so: the old routing keeps serving. Deploy the environment to finish the migration; calling this endpoint again returns `ALREADY_MIGRATED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RoutingModeMigrationProblemResponse'
   '/environment/{environmentId}/customDomain':
     get:
       summary: List environment custom domains
@@ -9386,7 +9507,9 @@ paths:
   '/application/{applicationId}/deploy':
     post:
       summary: Deploy application
-      description: You must provide a git commit id
+      description: |
+        - For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
+        - For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
       operationId: deployApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -12903,6 +13026,12 @@ paths:
           $ref: '#/components/responses/404'
     post:
       summary: Create a job
+      description: |
+        Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+        Returns 400 when:
+        - `source` has both `image` and `docker`;
+        - `source.image.image_name` with `source.image.tag` is not found in the registry.
       operationId: createJob
       parameters:
         - $ref: '#/components/parameters/environmentId'
@@ -12977,6 +13106,13 @@ paths:
       summary: Edit job
       description: |
         - To edit the job you must have the admin permission.
+        - `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+        Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+        Returns 400 when:
+        - `source` has both `image` and `docker`;
+        - `source.image.image_name` with `source.image.tag` is not found in the registry.
       operationId: editJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -20315,6 +20451,8 @@ components:
           description: |
             Mounts the container's root filesystem as read-only
     Application:
+      description: |
+        `source` says where the application image comes from. `git_repository`, `build_mode`, `dockerfile_path`, `docker_target_build_stage` and `build_settings` are returned only for an application with a Git repository source.
       allOf:
         - $ref: '#/components/schemas/Base'
         - $ref: '#/components/schemas/ServiceStorage'
@@ -20331,6 +20469,8 @@ components:
               $ref: '#/components/schemas/ReferenceObject'
             git_repository:
               $ref: '#/components/schemas/ApplicationGitRepository'
+            source:
+              $ref: '#/components/schemas/ContainerSourceResponse'
             build_settings:
               $ref: '#/components/schemas/BuildSettings'
             maximum_cpu:
@@ -20464,6 +20604,8 @@ components:
           items:
             $ref: '#/components/schemas/ApplicationDeploymentRestriction'
     ApplicationEditRequest:
+      description: |
+        `source` switches the application between an image and a Git repository; the flat fields never do. See `source` for the rules.
       allOf:
         - $ref: '#/components/schemas/ServiceStorageRequest'
         - type: object
@@ -20478,6 +20620,8 @@ components:
               description: give a description to this application
             git_repository:
               $ref: '#/components/schemas/ApplicationGitRepositoryRequest'
+            source:
+              $ref: '#/components/schemas/ContainerSourceRequest'
             build_mode:
               $ref: '#/components/schemas/BuildModeEnum'
             dockerfile_path:
@@ -20539,7 +20683,9 @@ components:
               description: optional entrypoint when launching container
             auto_deploy:
               type: boolean
-              description: Specify if the application will be automatically updated after receiving a new commit.
+              description: |
+                Specify if the application will be automatically updated after receiving a new commit.
+                With an image source, `true` returns 400, unless it equals the stored value: see `source`.
               nullable: true
             annotations_groups:
               $ref: '#/components/schemas/ServiceAnnotationsRequestList'
@@ -20775,13 +20921,14 @@ components:
           type: string
           format: uuid
     ApplicationRequest:
+      description: |
+        Send either `git_repository` or `source`: neither, or both, returns 400. See `source` for the rules.
       allOf:
         - $ref: '#/components/schemas/ServiceStorageRequest'
         - $ref: '#/components/schemas/ServicePortRequest'
         - type: object
           required:
             - name
-            - git_repository
             - healthchecks
           properties:
             name:
@@ -20793,6 +20940,8 @@ components:
               default: ''
             git_repository:
               $ref: '#/components/schemas/ApplicationGitRepositoryRequest'
+            source:
+              $ref: '#/components/schemas/ContainerSourceRequest'
             build_mode:
               $ref: '#/components/schemas/BuildModeEnum'
             dockerfile_path:
@@ -20852,7 +21001,9 @@ components:
               description: optional entrypoint when launching container
             auto_deploy:
               type: boolean
-              description: Specify if the application will be automatically updated after receiving a new commit.
+              description: |
+                Specify if the application will be automatically updated after receiving a new commit.
+                With an image source, `true` returns 400, unless it equals the stored value: see `source`.
               nullable: true
             annotations_groups:
               $ref: '#/components/schemas/ServiceAnnotationsRequestList'
@@ -23404,6 +23555,18 @@ components:
         load_balancer.size:
           type: string
           description: Select the size of the main load_balancer (only effective for Scaleway)
+        cluster.zones_count:
+          type: integer
+          minimum: 1
+          maximum: 3
+          default: 3
+          description: |
+            Number of availability zones the cluster nodes run in. A value below 3 is only accepted on non-production
+            AWS EKS clusters with Karpenter, Azure AKS clusters and Scaleway Kapsule clusters.
+            AWS: nodes and NAT gateways run in the first zones of the region. The VPC keeps all its subnets in every zone, so managed databases are not affected; the private subnets of the other zones route through the first zone's NAT gateway.
+            Azure: subnets, NAT gateways and node pools are created in the first zones of the region.
+            Scaleway: node pools are created in the cluster zone first, where the public gateway runs.
+            It can only be set before the first deployment of the cluster. When absent, it defaults to 3, which keeps the current zone layout.
         database.postgresql.deny_any_access:
           type: boolean
           description: Deny public access to any PostgreSQL database
@@ -25887,11 +26050,11 @@ components:
           $ref: '#/components/schemas/ContainerRegistryProviderDetailsResponse'
     ContainerSourceRequest:
       description: |
-        Where the container image comes from. Send exactly one of `image` or `git_repository`; both, or neither, returns 400. A `null` `image` or `git_repository` counts as not sent.
-        - `image`: an image from a container registry, like the flat `registry_id`, `image_name` and `tag` fields.
-        - `git_repository`: a Git repository with a Dockerfile. Qovery builds the image from the deployed commit. Accepted on create (`POST /environment/{environmentId}/container`) and on update (`PUT /container/{containerId}`). Building from Git needs Qovery engine v1.417.0 or later on the cluster: on an older engine, the deployment fails.
+        Where the image of a container or an application comes from. Send exactly one of `image` or `git_repository`; both, or neither, returns 400. A `null` `image` or `git_repository` counts as not sent.
+        - `image`: an image from a container registry. For a container, like the flat `registry_id`, `image_name` and `tag` fields.
+        - `git_repository`: a Git repository with a Dockerfile. Qovery builds the image from the deployed commit. For a container, accepted on create (`POST /environment/{environmentId}/container`) and on update (`PUT /container/{containerId}`); building a container from Git needs Qovery engine v1.417.0 or later on the cluster: on an older engine, the deployment fails.
 
-        Switching the source keeps the same container: its id, Kubernetes names, volumes and built-in variables. The switch does not deploy; the next deployment uses the new source.
+        Switching the source keeps the same service, of the same kind: its id, Kubernetes names, volumes and built-in variables. The switch does not deploy; the next deployment uses the new source.
 
         A container with a Git repository source has three more built-in variables. `<ID>` is the identifier its other built-in variables use, as in `QOVERY_CONTAINER_<ID>_HOST_INTERNAL`:
         - `QOVERY_CONTAINER_<ID>_GIT_COMMIT_ID`: the deployed commit;
@@ -25900,7 +26063,7 @@ components:
 
         They are added when missing, when the container is created from, or switched to, a Git repository. A switch back to an image keeps them, with empty values.
 
-        Rules:
+        Rules for a container:
         - On update (`PUT /container/{containerId}`), `source` is ignored when it repeats the stored source, and the flat `registry_id`, `image_name` and `tag` fields are ignored when every one sent equals the image the container runs (the `registry.id`, `image_name` and `tag` that GET returns). A body built from the GET response is accepted as is; only the side the client changed is applied.
         - On update, `source` and the flat fields both asking for a change returns 400, unless both name the same image. This includes a `source.git_repository` change sent with changed flat fields. On create, sending `source` together with the flat fields still returns 400.
         - On update of a container with an image source, `source.image.registry_id` may be omitted: the stored registry is kept. Switching a container with a Git repository source back to an image, and create, require it.
@@ -25909,6 +26072,20 @@ components:
         - `auto_deploy` and `auto_preview` are accepted with a `git_repository` source. When not sent, they are set to false on a create from, or a switch to, `git_repository`, and keep their stored values on an update that keeps `git_repository`. A switch from `git_repository` to an image without `auto_preview` sets it to false.
         - With `auto_deploy` true, a push to the source branch deploys the container: anyone who can push to that branch can deploy it. Deployment restrictions (`/service/{serviceId}/deploymentRestriction`) limit which changed paths trigger it.
         - With `auto_preview` true, a pull request starts a preview environment that builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the preview's copy of the container only when that copy has `auto_deploy` true, as for applications.
+
+        Rules for an application:
+        - Accepted on create (`POST /environment/{environmentId}/application`) and on update (`PUT /application/{applicationId}`). On create, send either `source` or the flat `git_repository`: neither, or both, returns 400.
+        - `source.image` makes the application run that image as is: Qovery builds nothing. `source.git_repository` builds it from Git with its Dockerfile, as the flat `git_repository`, `dockerfile_path` and `docker_target_build_stage` fields with `build_mode` `DOCKER` do.
+        - `source.image.registry_id` must name a container registry of the application's organization. A registry of another organization returns 404, without its name.
+        - Running an application from an image source needs Qovery engine v1.425.0 or later on the cluster. Create, switch and clone accept an image source whatever the engine version. On an older engine, the deployment fails and the application does not change in the cluster; other services in the same deployment may not be deployed either.
+        - On update, when `source` is not sent, the stored source is kept, and `source` is ignored when it repeats the stored source. On an application with an image source, `source.image.registry_id` may be omitted: the stored registry is kept. Flat fields never switch the source. A body built from the GET response is accepted as is, with either source.
+        - When the application keeps an image source, or `source.image` is sent, the flat `git_repository`, `dockerfile_path`, `docker_target_build_stage` or `build_settings` returns 400 naming `source`, and `build_mode` is ignored. A `null` value counts as not sent.
+        - On update, when the application keeps, or switches to, a Git repository source, the flat `git_repository`, `build_mode`, `dockerfile_path`, `docker_target_build_stage` and `build_settings` are accepted. `source` and the flat fields both asking for a change returns 400, unless both name the same repository and Dockerfile. On create, `build_settings` is accepted with `source.git_repository`, as for containers.
+        - A switch never turns a trigger on by itself. When left out, `auto_preview` is set to false on any switch, and `auto_deploy` is set to false on a switch to `git_repository`. On a switch, a flag sent equal to its stored value counts as left out, so a body built from the GET response turns nothing on. A different value sent with the switch is applied: `auto_preview: true`, or `auto_deploy: true` on a switch to `git_repository`.
+        - With an image source, `auto_deploy` is stored as false: nothing redeploys the application on a new tag. Sending `auto_deploy: true` with an image source returns 400 naming `auto_deploy`, on create and on update, before any registry or Git call. A value equal to the stored one counts as left out.
+        - `/organization/{organizationId}/container/deploy` does not redeploy applications. `/organization/{organizationId}/container/preview` clones the environments its containers select; in each clone, an application with an image source running the pushed `image_name` gets the new tag, as a container does.
+        - A switch to an image deletes the Git repository link and the build settings. `QOVERY_APPLICATION_<ID>_GIT_COMMIT_ID` and `QOVERY_APPLICATION_<ID>_GIT_BRANCH` exist on either source, with empty values on an image source.
+        - Deploy an application with an image source by tag: `image_tag` in `POST /application/{applicationId}/deploy` or in `POST /environment/{environmentId}/service/deploy`.
       oneOf:
         - type: object
           required:
@@ -25943,13 +26120,13 @@ components:
               $ref: '#/components/schemas/ContainerGitRepositorySourceRequest'
     ContainerSourceResponse:
       description: |
-        Where the container image comes from:
+        Where the image of a container or an application comes from:
         - `image`: an image from a container registry;
         - `git_repository`: a Git repository with a Dockerfile, that Qovery builds.
 
         Only the key of the current source is returned. The other key is omitted, never sent as `null`.
 
-        Always returned by API servers that support container sources; absent on older servers.
+        Always returned by API servers that support sources for that kind of service; absent on older servers.
       oneOf:
         - type: object
           required:
@@ -25965,7 +26142,7 @@ components:
               $ref: '#/components/schemas/ContainerGitRepositorySourceResponse'
     ContainerGitRepositorySourceRequest:
       description: |
-        The Git repository and the Dockerfile that Qovery builds into the container image.
+        The Git repository and the Dockerfile that Qovery builds into the service image.
         `owner` and `name` are not needed: the repository is read from `url`. They are still accepted, and ignored.
       allOf:
         - type: object
@@ -26006,7 +26183,7 @@ components:
               description: The target build stage in the Dockerfile to build. If null, the last stage of the Dockerfile is built.
               nullable: true
     ContainerGitRepositorySourceResponse:
-      description: The Git repository and the Dockerfile that Qovery builds into the container image.
+      description: The Git repository and the Dockerfile that Qovery builds into the service image.
       allOf:
         - $ref: '#/components/schemas/ApplicationGitRepository'
         - type: object
@@ -26949,7 +27126,14 @@ components:
                 description: id of the application to be deployed.
               git_commit_id:
                 type: string
-                description: Commit ID to deploy. Can be empty only if the service has been already deployed (in this case the service version won't be changed)
+                description: |
+                  Commit ID to deploy. Can be empty only if the service has been already deployed (in this case the service version won't be changed).
+                  Ignored for an application with an image source. An empty value counts as not sent.
+              image_tag:
+                type: string
+                description: |
+                  Image tag to deploy, for an application with an image source. When not sent, the stored tag is deployed.
+                  Sending it for an application with a Git repository source returns 400. An empty value counts as not sent.
         databases:
           type: array
           items:
@@ -27023,12 +27207,17 @@ components:
             format: uuid
     DeployRequest:
       type: object
-      required:
-        - git_commit_id
       properties:
         git_commit_id:
           type: string
-          description: Commit ID to deploy
+          description: |
+            Commit ID to deploy, for an application with a Git repository source. When not sent, the stored commit is deployed.
+            Sending it for an application with an image source returns 400. An empty value counts as not sent.
+        image_tag:
+          type: string
+          description: |
+            Image tag to deploy, for an application with an image source. When not sent, the stored tag is deployed.
+            Sending it for an application with a Git repository source returns 400. An empty value counts as not sent.
     DeploymentHistory:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -27834,6 +28023,169 @@ components:
         can_share:
           type: boolean
           description: Whether several services can route the same custom domain. `false` on a `PER_ROUTER_LISTENER_SET` environment, where a domain belongs to one service.
+    RoutingModeMigrationBlocker:
+      type: string
+      description: |
+        Why the environment cannot move to `PER_HOSTNAME_LISTENER_SET` now.
+        * `BETA_FEATURE_NOT_ENABLED`: the organization is not enabled for the beta. Ask Qovery support.
+        * `ALREADY_MIGRATED`: the environment already uses `PER_HOSTNAME_LISTENER_SET`.
+        * `CLUSTER_WITHOUT_GATEWAY_API`: the cluster does not deploy and use the Gateway API.
+        * `CLUSTER_NOT_READY`: the cluster is not ready for a deployment.
+        * `ENVIRONMENT_STOPPED`: the environment is stopped, uninstalled or deleted. Start it first.
+        * `DEPLOYMENT_IN_PROGRESS`: a deployment is queued or running.
+        * `PUBLIC_REGEX_HTTP_PATH`: a public HTTP port uses a regex path. The environment router matches path prefixes only.
+        * `SEVERAL_PUBLIC_PORTS_NOT_SUPPORTED_YET`: a service has more than one public port.
+        * `EXPOSED_HELM_NOT_SUPPORTED_YET`: a Helm service has a public port.
+        * `PUBLIC_PORT_NOT_DEFAULT_NOT_SUPPORTED_YET`: a service with a public HTTP or gRPC port has a private port marked as default. Make the public port the default one. A service with no default port is not blocked: the deploy marks its public port as default.
+
+        The `NOT_SUPPORTED_YET` values are no longer returned once support widens. More values may be added: treat an unknown value as a blocker.
+      enum:
+        - BETA_FEATURE_NOT_ENABLED
+        - ALREADY_MIGRATED
+        - CLUSTER_WITHOUT_GATEWAY_API
+        - CLUSTER_NOT_READY
+        - ENVIRONMENT_STOPPED
+        - DEPLOYMENT_IN_PROGRESS
+        - PUBLIC_REGEX_HTTP_PATH
+        - SEVERAL_PUBLIC_PORTS_NOT_SUPPORTED_YET
+        - EXPOSED_HELM_NOT_SUPPORTED_YET
+        - PUBLIC_PORT_NOT_DEFAULT_NOT_SUPPORTED_YET
+      example: BETA_FEATURE_NOT_ENABLED
+    RoutingModeMigrationProblemResponse:
+      type: object
+      description: A problem detail (RFC 9457).
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+          example: Conflict
+        status:
+          type: integer
+          example: 409
+        detail:
+          type: string
+          description: Why the request failed. On a 409 for blockers, lists them.
+          example: 'The environment cannot be migrated: ENVIRONMENT_STOPPED'
+        instance:
+          type: string
+          description: The request path.
+    RoutingModeMigrationServiceType:
+      type: string
+      description: Type of a service that has its own router.
+      enum:
+        - APPLICATION
+        - CONTAINER
+        - HELM
+      example: APPLICATION
+    RoutingModeMigrationResponse:
+      type: object
+      description: What the routing mode migration changes, or would change on a dry run.
+      required:
+        - dry_run
+        - blockers
+        - services
+        - unrouted_services
+        - services_with_pending_changes
+      properties:
+        dry_run:
+          type: boolean
+          description: '`true` when nothing was changed. `false` when the migration is committed and its deploy is queued.'
+        blockers:
+          type: array
+          description: Why the migration cannot run now. The migration runs only when this is empty. Always empty when `dry_run` is `false`.
+          items:
+            $ref: '#/components/schemas/RoutingModeMigrationBlocker'
+        services:
+          type: array
+          description: The services with a public HTTP or gRPC port, which move to the environment router. Sorted by `service_id`.
+          items:
+            $ref: '#/components/schemas/RoutingModeMigrationServiceChange'
+        unrouted_services:
+          type: array
+          description: The services with a router but no public HTTP or gRPC port. They do not join the environment router and lose their host variables. Sorted by `service_id`.
+          items:
+            $ref: '#/components/schemas/RoutingModeMigrationUnroutedService'
+        services_with_pending_changes:
+          type: array
+          description: IDs of the services not up to date (out of date or never deployed). The migration redeploys the whole environment, so their pending changes are deployed with it. Services skipped from deployment are left out. Sorted.
+          items:
+            type: string
+            format: uuid
+    RoutingModeMigrationServiceChange:
+      type: object
+      description: The Qovery hostname a service gets, and the ones it keeps serving.
+      required:
+        - service_id
+        - service_type
+        - legacy_hostname
+        - legacy_hostnames
+        - new_hostname
+        - variables
+      properties:
+        service_id:
+          type: string
+          format: uuid
+        service_type:
+          $ref: '#/components/schemas/RoutingModeMigrationServiceType'
+        legacy_hostname:
+          type: string
+          description: Current Qovery hostname of the service's default port. Kept served until the service is deleted.
+        legacy_hostnames:
+          type: array
+          description: |
+            Every current Qovery hostname of the service, kept served until the service is deleted. `legacy_hostname` first, then one `<portName>-<legacy_hostname>` per public HTTP or gRPC port.
+            Computed from the saved port configuration: a port renamed since the last deploy is listed under its new name, and the alias of its old name is not kept.
+          items:
+            type: string
+        new_hostname:
+          type: string
+          description: The Qovery hostname the environment router serves for the service.
+        variables:
+          type: array
+          description: The service's `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables, moved to the new hostname.
+          items:
+            $ref: '#/components/schemas/RoutingModeMigrationVariableChange'
+    RoutingModeMigrationUnroutedService:
+      type: object
+      description: A service with a router but no public HTTP or gRPC port. Its host variables pointed to a hostname no router served.
+      required:
+        - service_id
+        - service_type
+        - removed_variables
+      properties:
+        service_id:
+          type: string
+          format: uuid
+        service_type:
+          $ref: '#/components/schemas/RoutingModeMigrationServiceType'
+        removed_variables:
+          type: array
+          description: Names of the host variables the migration removes. Each is removed only if it exists, so a name listed here may not exist on the service. The environment router creates them again if the service gets a public port later.
+          items:
+            type: string
+    RoutingModeMigrationVariableChange:
+      type: object
+      description: A built-in host variable, with its value resolved on the legacy and on the new hostname. The migration updates the variable, or creates it when it does not exist.
+      required:
+        - name
+        - old_value
+        - new_value
+      properties:
+        name:
+          type: string
+          description: Name of the variable.
+        old_value:
+          type: string
+          description: Value built from the legacy hostname. Computed, so it does not prove the variable exists.
+        new_value:
+          type: string
+          description: Value pointing to the new hostname.
     CreateEnvironmentModeEnum:
       type: string
       enum:
@@ -28804,6 +29156,23 @@ components:
               nullable: true
             source:
               type: object
+              description: |
+                Where the job image comes from:
+                - `image`: an image from a container registry;
+                - `docker`: an image that Qovery builds from a Git repository, with a Dockerfile read from the repository (`dockerfile_path`) or sent in the request (`dockerfile_raw`).
+
+                Send `image` or `docker`, not both: a body with both returns 400, on create and on update. A `null` key counts as not sent.
+
+                On update (`PUT /job/{jobId}`), sending the other key switches the source in place. The job keeps its id, schedule, lifecycle events and variables. The switch does not deploy: a cron job keeps running its current image on schedule until the next deployment, which uses the new source.
+                - A switch from `docker` to `image` removes the job's Git repository link and its Dockerfile settings (`dockerfile_path`, `dockerfile_raw`, `docker_target_build_stage`). When `build_settings` is not sent, it resets the job's build settings to the cluster defaults. When `build_settings` is sent, they are saved, as on any edit of an image job.
+                - A switch to `docker` sends `git_repository` and a Dockerfile, as on create. When `build_settings` is not sent, the job keeps its stored build settings, or the cluster defaults when none are stored.
+                - When not sent, `auto_deploy` and `auto_preview` are set to false on any switch, from `image` to `docker` or from `docker` to `image`: a switch never turns a trigger on by itself.
+                - The job gets the missing built-in variables of its new source: `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for `docker`, `QOVERY_JOB_<ID>_TAG` for `image`. Those of the previous source are kept, with empty values.
+                - `<ID>` is the job's engine id, the identifier its other built-in variables use, as in `QOVERY_JOB_<ID>_ENVIRONMENT_NAME`: `Z` followed by the first 8 characters of the job id, in upper case. It is not the full job id.
+
+                With `image`, on create and on update:
+                - a `registry_id` of a registry in another organization returns 404, as for an unknown registry. The response does not name the registry;
+                - an `image_name` with a `tag` not found in the registry returns 400.
               properties:
                 image:
                   type: object
@@ -28822,7 +29191,7 @@ components:
                       description: tag of the image container
                     registry_id:
                       type: string
-                      description: tag of the image container
+                      description: id of the container registry that holds the image
                 docker:
                   type: object
                   nullable: true
@@ -29846,10 +30215,22 @@ components:
               $ref: '#/components/schemas/InviteMemberRoleEnum'
             role_name:
               type: string
-              description: the role linked to the user
+              description: >-
+                the role linked to the user. It is the name of the first of `roles`,
+                kept for clients that know a single role per member
             role_id:
               type: string
               format: uuid
+              description: >-
+                the id of the role linked to the user. It is the id of the first of `roles`,
+                kept for clients that know a single role per member
+            roles:
+              type: array
+              description: >-
+                Every role of the member in the organization, the first one first.
+                The organization owner is listed with the owner role alone.
+              items:
+                $ref: '#/components/schemas/MemberRole'
     MemberResponseList:
       type: object
       properties:
@@ -29857,11 +30238,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Member'
+    MemberRole:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: the name of the role, a default role such as `Admin` or the name of a custom role
     MemberRoleUpdateRequest:
       type: object
       required:
         - user_id
-        - role_id
       properties:
         user_id:
           type: string
@@ -29869,6 +30261,23 @@ components:
         role_id:
           type: string
           format: uuid
+          deprecated: true
+          description: >-
+            Deprecated, use `role_ids`. Gives the member this single role, as `role_ids` does with one item.
+            Send exactly one of `role_id` and `role_ids`.
+        role_ids:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            The roles the member holds in the organization from now on. They replace every role the member had.
+            Send exactly one of `role_id` and `role_ids`: sending both or none is a 400.
+            Between 1 and 10 roles, each at most once, an unknown role is a 404.
+            The organization owner cannot be given roles: that is a 400.
     Organization:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -30130,6 +30539,63 @@ components:
       allOf:
         - $ref: '#/components/schemas/CurrentCost'
         - type: object
+    OrganizationCustomDomainCheckListResponse:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          description: One result per domain name of one environment of the page, in the order of `listOrganizationCustomDomain`.
+          items:
+            $ref: '#/components/schemas/OrganizationCustomDomainCheckResponse'
+    OrganizationCustomDomainCheckResponse:
+      type: object
+      description: The DNS checks of one domain name of one environment. `environment_id` and `domain` identify it, as in `OrganizationCustomDomainResponse`.
+      required:
+        - environment_id
+        - domain
+        - checks
+      properties:
+        environment_id:
+          type: string
+          format: uuid
+          description: Id of the environment of the domain.
+        domain:
+          type: string
+          description: The domain name as `listOrganizationCustomDomain` returns it. A wildcard domain keeps its `*.` prefix.
+          example: my.domain.tld
+        checks:
+          type: array
+          description: One check per service the domain routes to. Empty when no service of the domain can be checked.
+          items:
+            $ref: '#/components/schemas/OrganizationCustomDomainServiceCheck'
+    OrganizationCustomDomainServiceCheck:
+      type: object
+      description: The DNS check of a domain for one service it routes to.
+      required:
+        - service_id
+        - service_type
+        - status
+        - error_details
+      properties:
+        service_id:
+          type: string
+          format: uuid
+          description: Id of the service.
+        service_type:
+          allOf:
+            - $ref: '#/components/schemas/ServiceTypeEnum'
+          description: Type of the service. Only `APPLICATION`, `CONTAINER` and `HELM` services have custom domains.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/CheckedCustomDomainStatus'
+          nullable: true
+          description: The result of the check. `null` when the check could not run (cluster unreachable, timeout, service never deployed); `error_details` then gives the reason.
+        error_details:
+          type: string
+          nullable: true
+          description: Why the check failed or could not run. `null` when the check succeeded.
     OrganizationCustomDomainPaginatedResponseList:
       allOf:
         - $ref: '#/components/schemas/PaginationData'
@@ -30747,6 +31213,8 @@ components:
           description: |
             Make sure you receive a payload to sign the Qovery request with your secret.
             Qovery will add a HTTP header `Qovery-Signature: <Your Secret>` to every webhook requests sent to your target URL.
+            When editing a webhook, send `SECRET_VALUE_UNCHANGED` to keep the existing secret.
+            Only accepted when `target_url` and `kind` are unchanged. Not accepted when creating a webhook.
         description:
           type: string
         enabled:
@@ -33812,6 +34280,26 @@ components:
           description: 'Time to wait before consolidating empty or underutilized nodes (e.g., 1m, 10m, 1h). Maximum: 24h'
           example: '30s'
           pattern: '^\d+(s|m|h)$'
+        capacity_reservation_ids:
+          type: array
+          nullable: true
+          maxItems: 30
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^cr-[0-9a-z]+$'
+            maxLength: 64
+          example: ['cr-0123456789abcdef0']
+          description: >-
+            EC2 On-Demand Capacity Reservation ids the GPU node pool launches its nodes into.
+            AWS EKS clusters only, and `spot_enabled` must be false when the list is not empty.
+            On update, leaving the field out or sending `null` keeps the saved ids; an empty list
+            clears them. The setting applies at the next cluster update. Adding ids moves no running
+            node: GPU nodes launched afterwards go into the reservation. Removing or changing ids
+            replaces the GPU nodes running in a reservation that is no longer listed, each new node
+            starting before the old one is drained. A reservation that matches no launch (other zone,
+            other instance type, expired) is skipped silently and the nodes fall back to on-demand
+            capacity. The server enforces these rules and rejects a request that breaks them.
     KarpenterCronjobNodePoolOverride:
       title: KarpenterCronjobNodePoolOverride
       type: object

@@ -9812,7 +9812,7 @@ Use Qovery when each pull request needs the whole stack (backend, database, conf
           | qovery api "environment/$ENV_ID/deploymentRule/$RULE_ID" --method PUT --input -
         ```
 
-        Each service takes the environment value unless its own `auto_preview` is set. In the Console, **Settings** > **Preview environments** > **Activate preview environment for all apps** turns it on for every service. To create a preview only when someone comments `/qovery preview` on the pull request, see [Preview Environment Workflows](https://www.qovery.com/docs/configuration/environment#preview-environment-workflows).
+        Each service takes the environment value unless its own `auto_preview` is set, except containers built from a Git repository: they follow only their own `auto_preview`, `false` unless you set it, and this command does not change it. In the Console, **Settings** > **Preview environments** > **Activate preview environment for all apps** turns it on for every service except those containers. To set it on a Git container, see [Enable Preview Environment](#enable-preview-environment). To create a preview only when someone comments `/qovery preview` on the pull request, see [Preview Environment Workflows](https://www.qovery.com/docs/configuration/environment#preview-environment-workflows).
       </Step>
 
       <Step title="Open a pull request against the base branch">
@@ -9919,9 +9919,17 @@ Now, you can go to turn on Preview Environments by:
   </Tab>
 
   <Tab title="Terraform">
-    Set `auto_preview = true` on each `qovery_application` of the blueprint environment, then run `terraform apply`.
+    Set `auto_preview = true` on each `qovery_application` of the blueprint environment, and on each `qovery_container` built from Git (`source.git_repository`, provider 1.11.0 and later), then run `terraform apply`.
   </Tab>
 </Tabs>
+
+A preview environment copies every service of the blueprint, containers built from a Git repository included. For such a container, its own `auto_preview` decides what the copy runs: on, the copy builds the pull request's branch and commit; off, the copy stays unchanged on its base branch. `auto_preview` is `false` unless you set it, and the Console does not set it for these containers yet: use Terraform, or `PUT /container/{containerId}` as shown for `auto_deploy` in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation).
+
+The preview's copy takes `auto_deploy` from the blueprint container, so it follows later pushes to the pull request only when the blueprint container has `auto_deploy` on. The steps in [Validate your Blueprint Environment](#validate-your-blueprint-environment) turn auto-deploy off for applications only. To turn it off on such a container, set `auto_deploy = false` on its `qovery_container`, or send the body of `GET /container/{containerId}` back with `PUT /container/{containerId}` and `auto_deploy` set to `false`, as shown in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation). Its previews then no longer follow later pushes to the pull request.
+
+<Warning>
+A preview environment builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets, so that code can read and expose them. If people you do not trust can open pull requests on the repository, keep secrets out of the blueprint environment.
+</Warning>
 
 <div className="video-container">
   <iframe src="https://www.loom.com/embed/55b9d99a59524e1cb7875f7db7691fbe" width="100%" height="400px" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
@@ -21464,7 +21472,7 @@ Connect Qovery with your existing tools and cloud services.
 # User Account
 Source: https://www.qovery.com/docs/configuration/user-account
 
-> Manage your personal account settings and preferences
+> Change your name, theme, communication email and timezone in Qovery, so notifications reach you and timestamps show in your local time.
 
 Your user account settings allow you to manage your personal information and communication preferences in Qovery.
 
@@ -28772,7 +28780,7 @@ kubectl run -ti --rm debug --image=busybox --restart=Never -- nslookup kubernete
 # Cloud Credentials
 Source: https://www.qovery.com/docs/configuration/organization/cloud-credentials
 
-> Manage cloud provider credentials for your organization
+> See every cloud provider credential in your Qovery organization and the clusters that use it, then update or delete credentials from one place.
 
 ## Overview
 
@@ -30165,6 +30173,12 @@ Once Restricted Credentials is enabled for your organization, the **Use restrict
   </Tab>
 </Tabs>
 
+<Warning>
+  Do not change the cluster credentials while a cluster deployment is in progress. Wait for the running deployment to finish before you turn **Use restrictive permissions** on or off.
+
+  Changing the credentials will block the next application deployments until the cluster deployment has re-applied the new credentials access to your cluster (less than 5 minutes after a cluster deployment is launched).
+</Warning>
+
 You can also configure Restricted Credentials with the [`qovery_cluster`](https://registry.terraform.io/providers/qovery/qovery/latest/docs/resources/cluster) resource of the Qovery Terraform provider.
 
 #### Turn off Restricted Credentials
@@ -30468,7 +30482,7 @@ If any check has a **FAIL** status, deployment will not proceed. You must fix th
 # AWS EKS Anywhere
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/eks-anywhere
 
-> Deploy EKS on your own infrastructure with Qovery
+> Create and manage AWS EKS Anywhere clusters from the Qovery Console to run EKS on-premise, at the edge or in private data centers. Available on request.
 
 <Info>
 **Contact Us for Access**
@@ -30562,7 +30576,7 @@ Need help planning your EKS Anywhere deployment? Our team can help you assess yo
 # Google GKE Integration
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/gke/overview
 
-> Deploy on Google Kubernetes Engine with Qovery
+> Run Qovery on Google Kubernetes Engine with a Qovery-managed GKE cluster or your own cluster (BYOK), with autoscaling, preemptible VMs and Autopilot.
 
 ## Overview
 
@@ -31580,7 +31594,7 @@ Check [this link](https://www.qovery.com/docs/configuration/deployment/image-mir
 # Scaleway Kapsule Integration
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/scaleway/overview
 
-> Deploy on Scaleway Kubernetes Kapsule with Qovery
+> Run Qovery on Scaleway Kubernetes Kapsule with a Qovery-managed cluster or your own (BYOK), with a free control plane and data centers in Europe.
 
 ## Overview
 
@@ -33777,7 +33791,7 @@ The legacy Qovery GitHub App provided GitHub repository access through an OAuth 
 # Container Registry
 Source: https://www.qovery.com/docs/configuration/organization/container-registry
 
-> Manage container registries for your organization
+> Add the container registries your clusters may deploy images from, set up AWS ECR with an STS assume role, and edit or delete registries.
 
 ## Overview
 
@@ -34114,7 +34128,7 @@ Examples:
 # AWS ECR
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/aws-ecr
 
-> Connect Amazon Elastic Container Registry with Qovery
+> Use the ECR registry Qovery creates with each AWS cluster, or add your own Amazon ECR registry with its URL, region and access credentials.
 
 ## Overview
 
@@ -34200,7 +34214,7 @@ To connect your own AWS ECR repository to Qovery:
 # GCP Artifact Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/gcp-artifact-registry
 
-> Connect Google Cloud Artifact Registry with Qovery
+> Use the Artifact Registry Qovery creates with each GCP cluster, or add your own with its regional pkg.dev URL, GCP project ID and repository name.
 
 ## Overview
 
@@ -34282,7 +34296,7 @@ To connect your own GCP Artifact Registry to Qovery:
 # Azure Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/azure-acr
 
-> Connect Azure Container Registry (ACR) with Qovery
+> Use the ACR registry Qovery creates with each Azure cluster, or add your own Azure Container Registry with its azurecr.io URL and a service principal.
 
 ## Overview
 
@@ -34360,7 +34374,7 @@ To connect your own Azure Container Registry to Qovery:
 # Scaleway Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/scaleway-cr
 
-> Connect Scaleway Container Registry with Qovery
+> Use the registry Qovery creates with each Scaleway cluster, or add your own Scaleway Container Registry namespace with its rg.scw.cloud URL.
 
 ## Overview
 
@@ -34442,7 +34456,7 @@ To connect your own Scaleway Container Registry to Qovery:
 # GitHub Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/github-cr
 
-> Connect GitHub Container Registry (GHCR) with Qovery
+> Pull images from ghcr.io in Qovery with a GitHub personal access token, see which scopes it needs for private packages, and push from GitHub Actions.
 
 ## Overview
 
@@ -34565,7 +34579,7 @@ GHCR integrates seamlessly with GitHub Actions for CI/CD workflows:
 # GitLab Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/gitlab-cr
 
-> Connect GitLab Container Registry with Qovery
+> Pull images from GitLab.com or a self-hosted GitLab registry in Qovery with a personal access token or a deploy token, and push from GitLab CI/CD.
 
 ## Overview
 
@@ -34720,7 +34734,7 @@ docker-build:
 # Generic Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/generic
 
-> Connect any Docker-compatible container registry with Qovery
+> Connect Harbor, Nexus, JFrog Artifactory, Quay.io or a self-hosted registry to Qovery as a generic registry, if it supports the standard docker login.
 
 ## Overview
 
@@ -34923,7 +34937,7 @@ Use robot accounts or service accounts instead of personal credentials for produ
 # Helm Repository
 Source: https://www.qovery.com/docs/configuration/organization/helm-repository
 
-> Manage Helm chart repositories for your organization
+> Add HTTP or OCI Helm repositories such as ECR, Scaleway and Docker Hub at the organization level, so every project can deploy their charts.
 
 ## Overview
 
@@ -35842,6 +35856,17 @@ Qovery pulls a pre-built container image from your configured registry and deplo
   administrators. See [Container Registry
   Management](https://www.qovery.com/docs/configuration/organization/container-registry).
 </Note>
+
+## Build a Container from Git
+
+A container service can also take its image from a Git repository with a Dockerfile: Qovery builds the image from the deployed commit. Set `source.git_repository` with the API (`POST /environment/{environmentId}/container` or `PUT /container/{containerId}`), or on the Terraform `qovery_container` resource (provider 1.10.0 or later, 1.11.0 for `auto_deploy`, `auto_preview` and deployment restrictions). The environment's cluster needs a build registry, or the API returns 400, and Qovery engine v1.417.0 or later, or the deployment fails. Two settings start at `false` when you create the container from Git or switch it to Git without them. With the API, an update that keeps the Git source and leaves them out keeps their values:
+
+- `auto_deploy`: each push to the branch deploys the container. See [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy).
+- `auto_preview`: in a pull request's preview environment, the container's copy builds the pull request's branch and commit. Off, the copy stays unchanged on the container's branch. On, the preview builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the copy only when the container's `auto_deploy` is on: see [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment).
+
+Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform.
+
+With Terraform, leaving `deployment_restrictions` out of a `qovery_container` deletes the restrictions Qovery holds for it, rules added through the API included. To keep rules managed outside Terraform, add `lifecycle { ignore_changes = [deployment_restrictions] }`: see [Filtering Commits](https://www.qovery.com/docs/configuration/deployment/auto-deploy#filtering-commits).
 
 ## Creating an Application
 
@@ -38949,7 +38974,7 @@ If you need to minimize downtime during an RDS upgrade, check out our tutorial: 
 # Object Storage
 Source: https://www.qovery.com/docs/configuration/object-storage
 
-> Use cloud object storage for persistent data in your applications
+> Store files that must survive deploys and restarts in AWS S3, DigitalOcean Spaces or Scaleway Object Storage, and learn when object storage fits.
 
 <Warning>
 **Object Storage is not a native Qovery service type.** You will not find an "Object Storage" option in the "New service" creation flow. This page explains how to connect your Qovery-deployed applications to external object storage providers (AWS S3, DigitalOcean Spaces, Scaleway Object Storage) using environment variables and compatible SDKs.
@@ -49630,7 +49655,7 @@ Source: https://www.qovery.com/docs/configuration/deployment/auto-deploy
 
 > Turn on auto-deploy so each Git commit redeploys your service, filter which commits trigger it, and call the Qovery API to deploy new container image tags.
 
-Qovery can automatically update your applications to the latest version of your Git branch. Each time a commit is done on your Git repository, Qovery will receive a webhook call with the commit information and will determine which applications should be automatically re-deployed.
+Qovery can automatically update the services that deploy from a Git repository (applications, jobs, Helm charts, Terraform services, and containers built from Git) to the latest version of their Git branch. Each time a commit is done on your Git repository, Qovery will receive a webhook call with the commit information and will determine which services should be automatically re-deployed. With auto-deploy on, anyone who can push to the branch can deploy the service.
 
 ## Activation
 
@@ -49641,6 +49666,8 @@ You can activate the auto-deploy flag either within the application settings or 
 ![Auto-Deploy Settings](https://www.qovery.com/docs/images/deployment/auto-deploy-settings.png)
 
 ![Auto-Deploy Creation Flow](https://www.qovery.com/docs/images/deployment/auto-deploy-creation-flow.png)
+
+The Console does not offer auto-deploy for containers built from Git yet: use the API or Terraform.
   </Tab>
 
   <Tab title="CLI and API">
@@ -49653,6 +49680,18 @@ You can activate the auto-deploy flag either within the application settings or 
     ```
 
     Pass `--auto-deploy=false` to turn it off. The command uses the organization, project and environment of your CLI context (`qovery context set`), or the `--organization`, `--project` and `--environment` flags.
+
+    For a container built from Git, set `auto_deploy` with `PUT /container/{containerId}`. The request replaces the container's settings (ports and storage left out are deleted), so send the body that `GET /container/{containerId}` returns, with `auto_deploy` changed:
+
+    ```bash
+    CONTAINER_ID="REPLACE_WITH_CONTAINER_ID"  # from qovery container list --json
+
+    qovery api "container/$CONTAINER_ID" \
+      | jq '.auto_deploy = true' \
+      | qovery api "container/$CONTAINER_ID" --method PUT --input -
+    ```
+
+    If a deployment of the container finishes between the `GET` and the `PUT`, the `PUT` returns 400: run the command again.
   </Tab>
 
   <Tab title="Terraform">
@@ -49664,6 +49703,8 @@ You can activate the auto-deploy flag either within the application settings or 
       auto_deploy = true
     }
     ```
+
+    On a `qovery_container` built from Git (`source.git_repository`), `auto_deploy` defaults to `false`: set it to `true` to deploy the container on every push (provider 1.11.0 and later).
   </Tab>
 </Tabs>
 
@@ -49693,7 +49734,7 @@ When you save the settings of an application, job, Helm chart, or Terraform serv
 
 ## Filtering Commits
 
-The "Deployment restrictions" feature allows you to better control which commits should trigger a new deployment and which should not.
+The "Deployment restrictions" feature allows you to better control which commits should trigger a new deployment and which should not. It applies to every service that deploys from a Git repository: applications, jobs, Helm charts, Terraform services, and containers built from Git.
 
 ![Deployment Restrictions](https://www.qovery.com/docs/images/deployment/deployment_restrictions.png)
 
@@ -49710,20 +49751,30 @@ Important notes:
 - You can use path prefixes for partial matching (e.g., `docs/` will match any file within the docs folder)
 </Warning>
 
-To add a restriction without the Console, call `POST /application/{applicationId}/deploymentRestriction`. `mode`, `type` (only `PATH`) and `value` are required:
+To add a restriction without the Console, call `POST /service/{serviceId}/deploymentRestriction`, shared by all these services. `mode`, `type` (only `PATH`) and `value` are required:
 
 ```bash
-APPLICATION_ID="REPLACE_WITH_APPLICATION_ID"  # from qovery application list --json
+SERVICE_ID="REPLACE_WITH_SERVICE_ID"  # ID of the application, job, Helm, Terraform or container service
 
-qovery api "application/$APPLICATION_ID/deploymentRestriction" \
+qovery api "service/$SERVICE_ID/deploymentRestriction" \
   --field mode=EXCLUDE \
   --field type=PATH \
   --field value=docs/
 ```
 
-`GET /application/{applicationId}/deploymentRestriction` lists the restrictions of the application. With Terraform, use the `deployment_restrictions` attribute of `qovery_application`, with the same `mode`, `type` and `value` fields.
+`GET /service/{serviceId}/deploymentRestriction` lists the restrictions of the service. `PUT` and `DELETE /service/{serviceId}/deploymentRestriction/{deploymentRestrictionId}` edit and delete one. The per-kind endpoints (`/application/{applicationId}/deploymentRestriction`, `/job/{jobId}/deploymentRestriction`, `/helm/{helmId}/deploymentRestriction` and `/terraform/{terraformId}/deploymentRestriction`) are deprecated but keep working.
+
+A container's restrictions take effect only while it builds from a Git repository, and the Console does not show them yet: use the API or Terraform.
+
+With Terraform, use the `deployment_restrictions` attribute of `qovery_application`, `qovery_job`, `qovery_helm` or `qovery_container`, with the same `mode`, `type` and `value` fields. `qovery_container` accepts it from provider 1.11.0, on a container built from Git: remove the attribute before switching the container to a registry image.
+
+<Warning>
+From provider 1.11.0, leaving `deployment_restrictions` out of a `qovery_application`, `qovery_job`, `qovery_helm` or `qovery_container` deletes the restrictions Qovery holds for the service, those set in the Console included. To keep restrictions managed in the Console, add `lifecycle { ignore_changes = [deployment_restrictions] }` to the resource.
+</Warning>
 
 ## Container Image Auto-Deploy
+
+A container built from a Git repository deploys on push like an application once its `auto_deploy` is `true`: see [Activation](#activation). The rest of this section is for containers that run an image from a registry.
 
 For container images (not Git repositories), you need to configure your CI/CD pipeline to notify Qovery when a new image tag is available. This can be done through:
 
@@ -51620,7 +51671,7 @@ If you're using Terraform to manage your infrastructure, you can integrate it wi
 # ArgoCD Integration
 Source: https://www.qovery.com/docs/configuration/integrations/argocd
 
-> Monitor and access ArgoCD-managed applications directly from Qovery
+> Connect an ArgoCD instance to see ArgoCD applications as Qovery environments, with pod metrics and log streaming, while deployments stay in ArgoCD.
 
 <Warning>
   Behavior and configuration options may change in future releases.
@@ -52659,10 +52710,10 @@ Once configured, Doppler provides immediate and continuous syncing of secrets fr
   </Card>
 </CardGroup>
 
-# Overview
+# Secret Manager Access with External Secrets Operator
 Source: https://www.qovery.com/docs/configuration/integrations/secret-managers/secret-manager-access
 
-> Configure external secrets providers within your Qovery cluster
+> Sync secrets from AWS Secrets Manager, AWS Parameter Store or GCP Secret Manager into your cluster with External Secrets Operator, set up by Qovery.
 
 <Info>
   This feature is available on:
@@ -54397,7 +54448,7 @@ Use the **Main condition query** preview to verify your alert configuration befo
 # Datadog Integration
 Source: https://www.qovery.com/docs/configuration/integrations/observability/datadog
 
-> Deploying Datadog on Qovery: The Complete Guide
+> Install the Datadog Agent on a Qovery cluster with its Helm chart, store the API key as a secret, and set up log collection, APM and service tagging.
 
 ## Overview
 
@@ -55259,7 +55310,7 @@ Kubecost is now part of IBM, which is why the official documentation is hosted o
 # Webhooks
 Source: https://www.qovery.com/docs/configuration/integrations/webhooks
 
-> Get notified about deployment events via webhooks
+> Send deployment start, success, cancellation and failure events to an external URL or a Slack channel with organization webhooks in Qovery.
 
 ## Overview
 
@@ -56186,7 +56237,7 @@ Forks created before November 20, 2026 run NGINX 1.21.5. Update them to 1.30.7 o
 # Labels & Annotations
 Source: https://www.qovery.com/docs/configuration/organization/labels-annotations
 
-> Manage Kubernetes labels and annotations for your organization
+> Create label and annotation groups in organization settings, then assign them to services to apply Kubernetes labels and annotations consistently.
 
 ## Overview
 
@@ -56608,7 +56659,7 @@ Qovery's environment clone feature and Terraform-based approach make it easy to 
 # Infrastructure as Code
 Source: https://www.qovery.com/docs/configuration/integrations/iac/overview
 
-> Manage infrastructure through popular IaC frameworks
+> Deploy Terraform, CloudFormation or other IaC code from a Git repository as a Qovery job, and inject the outputs of created resources as variables.
 
 ## Purpose
 
@@ -57093,7 +57144,7 @@ We're continuously improving Qovery AI Copilot with:
 # What is Agentic AI?
 Source: https://www.qovery.com/docs/copilot/what-is-agentic-ai
 
-> Understanding the technology behind Qovery AI Copilot
+> Learn how agentic AI differs from chatbots by planning, using tools and recovering from errors, and how Qovery AI Copilot applies these behaviors.
 
 ## From Chatbots to Agents
 
@@ -60494,7 +60545,7 @@ qovery api "organization/$ORGANIZATION_ID/events?eventType=SKILL_PRESET_REJECTED
 # Infrastructure Management
 Source: https://www.qovery.com/docs/copilot/capabilities/infrastructure-management
 
-> Manage environments, projects, and clusters with Qovery AI Copilot
+> Create, clone, update and delete environments, query projects, and check cluster status by asking Qovery AI Copilot in natural language.
 
 ## Overview
 
@@ -60633,7 +60684,7 @@ Qovery AI Copilot can manage your entire infrastructure through natural language
 # Deployment Automation
 Source: https://www.qovery.com/docs/copilot/capabilities/deployment-automation
 
-> Deploy, manage, and scale applications with Qovery AI Copilot
+> Deploy, redeploy, stop and scale applications, databases, containers, jobs and Helm charts by asking Qovery AI Copilot in natural language.
 
 ## Overview
 
@@ -61261,7 +61312,7 @@ When there is no improvement, the confidence says how sure the analysis is that 
 # Troubleshooting
 Source: https://www.qovery.com/docs/copilot/capabilities/troubleshooting
 
-> Debug and resolve infrastructure issues with Qovery AI Copilot
+> Ask Qovery AI Copilot to investigate failed deployments, analyze logs, find root causes of runtime, network or build issues and suggest remediation.
 
 ## Overview
 
@@ -61531,7 +61582,7 @@ Qovery AI Copilot can investigate issues, analyze logs, and provide remediation 
 # Common Tasks
 Source: https://www.qovery.com/docs/copilot/examples/common-tasks
 
-> Practical examples of everyday operations with Qovery AI Copilot
+> Example Copilot prompts for everyday work: check environment status, deploy and roll back, scale services, clean up environments and review costs.
 
 ## Daily Operations
 
@@ -61854,7 +61905,7 @@ Copilot: Displays application settings, environment variables, resources, and ne
 # Advanced Workflows
 Source: https://www.qovery.com/docs/copilot/examples/advanced-workflows
 
-> Complex multi-step automation scenarios with Qovery AI Copilot
+> Example Copilot prompts for multi-step work: progressive, blue-green and canary deployments, scheduled tasks, disaster recovery and batch operations.
 
 ## Multi-Step Deployments
 
@@ -63802,7 +63853,7 @@ qovery application update [flags]
 # qovery audit-log
 Source: https://www.qovery.com/docs/cli/commands/audit-log
 
-> Export your organization's audit logs for a date range to a CSV file
+> Export an organization's audit logs for a date range to a CSV file with qovery audit-log export, using ISO-8601 dates for --from-date and --to-date.
 
 ## Overview
 
@@ -69251,7 +69302,7 @@ No command-specific flags.
 # qovery list-pods
 Source: https://www.qovery.com/docs/cli/commands/list-pods
 
-> List the running pods of a service and the ports each pod exposes
+> List the pods a service runs and the ports each pod exposes with qovery list-pods, to pick a pod for qovery port-forward or qovery shell.
 
 ## Overview
 
@@ -70999,7 +71050,7 @@ No command-specific flags.
 # qovery version
 Source: https://www.qovery.com/docs/cli/commands/version
 
-> Print the version of the Qovery CLI installed on your machine
+> Check which version of the Qovery CLI is installed with qovery version, before reporting an issue or to compare it with the latest CLI release.
 
 ## Overview
 
@@ -75424,7 +75475,8 @@ Source: https://www.qovery.com/docs/api-reference/application-actions/deploy-app
 
 POST /application/{applicationId}/deploy
 
-You must provide a git commit id
+- For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
+- For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
@@ -76282,6 +76334,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76374,6 +76433,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -77663,6 +77728,22 @@ POST /environment/{environmentId}/clone
 
 You must provide a name. This will create a new environment, with the same configuration, and same applications and databases. Database data is not cloned.
 
+# Migrate the environment routing mode
+Source: https://www.qovery.com/docs/api-reference/environment-actions/migrate-the-environment-routing-mode
+
+POST /environment/{environmentId}/routingMode/migrate
+
+Move the environment from `PER_ROUTER_LISTENER_SET` (one router per service) to `PER_HOSTNAME_LISTENER_SET` (one router for the environment), so several services can share a custom domain by path.
+
+Beta: only organizations enabled by Qovery support can migrate. For the others, the response lists the `BETA_FEATURE_NOT_ENABLED` blocker.
+Needs the same permission as deploying the environment.
+
+With `dryRun=true`, nothing changes: the response lists the blockers and what the migration would change. Call it first.
+
+Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
+The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
+Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
+
 # Deploy services
 Source: https://www.qovery.com/docs/api-reference/environment-actions/deploy-services
 
@@ -78025,7 +78106,7 @@ Source: https://www.qovery.com/docs/api-reference/members/edit-an-organization-m
 
 PUT /organization/{organizationId}/member
 
-Edit an organization member role
+Set the roles of a member of the organization with `role_ids`. The list replaces every role the member had in the organization. The organization owner cannot be given roles: ownership only changes through the transfer of ownership endpoint. The rules of the body (exactly one of `role_id` and `role_ids`, number of roles, unknown roles) are described on `MemberRoleUpdateRequest`.
 
 # Remove a member
 Source: https://www.qovery.com/docs/api-reference/members/remove-a-member
@@ -78302,6 +78383,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

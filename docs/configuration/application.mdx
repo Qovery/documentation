@@ -40,7 +40,7 @@ A container service can also take its image from a Git repository with a Dockerf
 - `auto_deploy`: each push to the branch deploys the container. See [Auto-Deploy](/configuration/deployment/auto-deploy).
 - `auto_preview`: in a pull request's preview environment, the container's copy builds the pull request's branch and commit. Off, the copy stays unchanged on the container's branch. On, the preview builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the copy only when the container's `auto_deploy` is on: see [Enable Preview Environment](/getting-started/guides/use-cases/preview-environments#enable-preview-environment).
 
-Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform.
+Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform. An application switches between Git and an image too: see [Switch the Source](#switch-the-source).
 
 With Terraform, leaving `deployment_restrictions` out of a `qovery_container` deletes the restrictions Qovery holds for it, rules added through the API included. To keep rules managed outside Terraform, add `lifecycle { ignore_changes = [deployment_restrictions] }`: see [Filtering Commits](/configuration/deployment/auto-deploy#filtering-commits).
 
@@ -206,6 +206,109 @@ qovery application list --environment "$ENVIRONMENT_NAME"
 Your application shows the status `DEPLOYED` once the deployment ends. A status that ends with `ERROR`, such as `BUILD_ERROR` or `DEPLOYMENT_ERROR`, means the deployment failed: see [Deployment Logs](/configuration/deployment/logs). For a container image, use `qovery container list`.
 
 With the API, `GET /application/{applicationId}/status` returns the same value in `state`.
+
+## Switch the Source
+
+An application can switch between a Git repository that Qovery builds and an image from a container registry, in either direction, with the CLI, the API or Terraform. Qovery does not recreate it.
+
+The application keeps its id, name, domains, variables and secrets, ports and deployment stage. The switch changes the following:
+
+- **Nothing is deployed.** The application keeps running its current version until the next deployment, which uses the new source.
+- **To an image**, Qovery deletes the Git repository link and the build settings, and runs the image as is. The built-in variables `QOVERY_APPLICATION_<ID>_GIT_COMMIT_ID` and `QOVERY_APPLICATION_<ID>_GIT_BRANCH` stay, with empty values.
+- **Auto-deploy and previews** are never turned on by the switch itself: see [Auto-deploy and previews after a switch](#auto-deploy-and-previews-after-a-switch).
+
+Running an application from an image needs Qovery engine v1.425.0 or later on the cluster. On an older engine the switch is accepted, then the deployment fails. The image's registry must be a [container registry](/configuration/organization/container-registry) of the application's organization.
+
+<Tabs>
+  <Tab title="CLI and API">
+    With the CLI (v1.189.1 or later), name the application and its new source. `--image-registry` takes the name or the id of the registry:
+
+    ```bash
+    qovery service switch-source --application "my-app" \
+      --image-registry "my-registry" \
+      --image-name "my-org/my-app" \
+      --image-tag "1.4.2"
+    ```
+
+    To go back to a Git repository:
+
+    ```bash
+    qovery service switch-source --application "my-app" \
+      --git-repository "https://github.com/my-org/my-app" \
+      --git-branch "main"
+    ```
+
+    Add `--deploy --watch` to deploy the application with its new source and follow the deployment. See [`qovery service switch-source`](/cli/commands/service#switch-source) for every flag.
+
+    With the API, send `source` in `PUT /application/{applicationId}`, with exactly one of `source.image` or `source.git_repository`. The request replaces the application's settings (ports and storage left out are deleted), so send the body that `GET /application/{applicationId}` returns, with `source` changed. For an image, also remove `git_repository`, `dockerfile_path`, `docker_target_build_stage` and `build_settings`, or the API returns 400:
+
+    ```bash
+    APPLICATION_ID="REPLACE_WITH_APPLICATION_ID"  # from qovery application list --json
+    REGISTRY_ID="REPLACE_WITH_REGISTRY_ID"        # from qovery container registry list
+    IMAGE_NAME="REPLACE_WITH_IMAGE_NAME"
+    IMAGE_TAG="REPLACE_WITH_IMAGE_TAG"
+
+    qovery api "application/$APPLICATION_ID" \
+      | jq --arg registry "$REGISTRY_ID" --arg image "$IMAGE_NAME" --arg tag "$IMAGE_TAG" \
+        'del(.git_repository, .dockerfile_path, .docker_target_build_stage, .build_settings)
+         | .source = {image: {registry_id: $registry, image_name: $image, tag: $tag}}' \
+      | qovery api "application/$APPLICATION_ID" --method PUT --input -
+    ```
+
+    To go back to Git, send `source.git_repository`. `url`, `provider` and `dockerfile_path` are required:
+
+    ```bash
+    qovery api "application/$APPLICATION_ID" \
+      | jq '.source = {git_repository: {
+            url: "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO",
+            provider: "GITHUB",
+            branch: "main",
+            dockerfile_path: "Dockerfile"}}' \
+      | qovery api "application/$APPLICATION_ID" --method PUT --input -
+    ```
+
+    The response returns the application with its new `source`, `auto_deploy` and `auto_preview`.
+  </Tab>
+
+  <Tab title="Terraform">
+    With provider 1.12.0 or later, replace `git_repository` with `source.image` on the [`qovery_application`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/application) resource, or the reverse, and run `terraform apply`. The provider updates the application in place:
+
+    ```hcl
+    resource "qovery_application" "my_app" {
+      environment_id = "<environmentId>"
+      name           = "my-app"
+
+      source = {
+        image = {
+          registry_id = "<registryId>"
+          image_name  = "my-org/my-app"
+          tag         = "1.4.2"
+        }
+      }
+
+      healthchecks = {}
+    }
+    ```
+
+    Next to `source.image`, the plan rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`, `deployment_restrictions` and `auto_deploy = true`. `auto_deploy` defaults to `false` there. Qovery turns `auto_preview` off on the switch and the provider sets it back with a second update, so previews stay off until that update lands.
+  </Tab>
+</Tabs>
+
+### Auto-deploy and previews after a switch
+
+An application that runs an image cannot have auto-deploy on: nothing redeploys it when a new tag is pushed, and `auto_deploy: true` with an image returns 400. Deploy the new tag from your CI instead, with the CLI (v1.189.1 or later) or with `image_tag` in `POST /application/{applicationId}/deploy`:
+
+```bash
+qovery application deploy -n my-app --tag "1.4.3" --watch
+```
+
+What each tool does with auto-deploy and previews on a switch:
+
+- **API**: a trigger left out of the request is turned off, and so is a trigger sent with the value the application already has. A body built from the `GET` response therefore turns both off. To have one on, send a value that differs from the stored one with the switch (`auto_preview: true`, or `auto_deploy: true` on a switch to Git), or set it with a second `PUT` once the switch is saved.
+- **CLI**: the application keeps the values it has, and auto-deploy is turned off on a switch to an image. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch.
+- **Terraform**: the application gets the `auto_deploy` and `auto_preview` of your configuration.
+
+On an application built from Git, auto-deploy lets anyone who can push to the branch deploy it, and previews build and run pull request code with the environment's variables and secrets. See [Auto-Deploy](/configuration/deployment/auto-deploy) and [Preview Environments](/getting-started/guides/use-cases/preview-environments).
 
 ## Configuration
 

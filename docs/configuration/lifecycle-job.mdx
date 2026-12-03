@@ -175,6 +175,46 @@ qovery lifecycle list --environment "$ENVIRONMENT_NAME"
 
 Your job is listed with its status. A status that ends with `ERROR` means the run failed: see [Deployment Logs](/configuration/deployment/logs). With the API, `GET /job/{jobId}/status` returns the same value in `state`.
 
+## Switch the Source
+
+A lifecycle job can switch between a Git repository that Qovery builds and an image from a container registry, in either direction, with the CLI or the API. Qovery does not recreate it.
+
+The lifecycle job keeps its id, lifecycle events and variables. The switch changes the following:
+
+- **Nothing is deployed.** The next deployment uses the new source.
+- **To an image**, Qovery removes the job's Git repository link and its Dockerfile settings. With the API, it also resets the job's build settings to the cluster defaults, unless the request sends `build_settings`.
+- **Built-in variables**: the job gets those of its new source, `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for Git, `QOVERY_JOB_<ID>_TAG` for an image. Those of the previous source stay, with empty values.
+- **Auto-deploy and previews** are never turned on by the switch itself: see [Auto-deploy and previews after a switch](#auto-deploy-and-previews-after-a-switch).
+
+With the CLI (v1.189.1 or later), name the lifecycle job and its new source. `--image-registry` takes the name or the id of the registry:
+
+```bash
+qovery service switch-source --lifecycle "db-migration" \
+  --image-registry "my-registry" \
+  --image-name "my-org/db-migration" \
+  --image-tag "1.4.2"
+```
+
+To switch to a Git repository, `--deploy --watch` deploys the job with its new source and follows the deployment:
+
+```bash
+qovery service switch-source --lifecycle "db-migration" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --git-branch "main" \
+  --deploy --watch
+```
+
+See [`qovery service switch-source`](/cli/commands/service#switch-source) for every flag.
+
+With the API, send `PUT /job/{jobId}` with the job's settings, as in [Creating a Lifecycle Job](#creating-a-lifecycle-job), and the other key in `source`: `source.docker` to build from Git, `source.image` to run an image. A request with both keys returns 400. With `source.image`, a registry of another organization returns 404, and a tag the registry does not have returns 400.
+
+### Auto-deploy and previews after a switch
+
+- **API**: `auto_deploy` and `auto_preview` left out of the request are set to `false` on a switch. A value you send is stored as sent.
+- **CLI**: the lifecycle job keeps the values it has. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch, and `--auto-deploy=false` or `--auto-preview=false` turns one off.
+
+With auto-deploy on, a lifecycle job built from Git deploys on each push to its branch, and a lifecycle job that runs an image deploys when your CI reports a new tag: see [Auto-Deploy](/configuration/deployment/auto-deploy). To deploy another tag yourself, run `qovery lifecycle deploy -n db-migration --tag "1.4.3"`.
+
 ## Configuration
 
 ### General Settings

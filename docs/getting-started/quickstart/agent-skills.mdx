@@ -190,7 +190,7 @@ curl -fsSL https://skill.qovery.com/install.sh | bash
 
 ## Skill reference
 
-The install command installs all twelve skills. Your agent picks the skill from your prompt, or you can call it with its slash command (for example `/qovery-signup`).
+The install command installs all thirteen skills. Your agent picks the skill from your prompt, or you can call it with its slash command (for example `/qovery-signup`).
 
 | Skill | What it does | Example prompt |
 |-------|--------------|----------------|
@@ -205,6 +205,7 @@ The install command installs all twelve skills. Your agent picks the skill from 
 | `qovery-terraform` | Generates Terraform manifests (qovery/qovery provider) from an existing Qovery setup, imports resources into state, and validates them in a test clone. Never applies to the original without confirmation. | "Convert my environment to Terraform" |
 | `qovery-policy-token` | Creates a scoped, least-privilege API Policy Token: turns your intent into an OPA/Rego policy, tests it locally and against the API, creates the token, and verifies it allows exactly what you want and denies everything else. | "I need a scoped token for an AI agent limited to the staging environment" |
 | `qovery-assess` | Read-only assessment of a whole organization: inventories clusters, environments and services, runs 147 best-practice checks across reliability, security, performance, delivery, cost and disaster recovery, and writes a shareable gap analysis. Modifies nothing. | "Is my setup production-ready?" |
+| `qovery-switch-source` | Switches an existing application, container, cron job or lifecycle job in place between a registry image and a Git repository that Qovery builds, in either direction, keeping the same service id, name and variables. Builds the update from the live service so nothing else changes, confirms the plan, applies it, deploys, and verifies what was kept. | "Make Qovery build my container from GitHub instead of pulling the image" |
 | `qovery-support` | Answers the questions Qovery users ask support most often, on Qovery, Kubernetes and AWS, with the fixes that resolved them, from anonymized Qovery support history. Hands off to qovery-troubleshoot when a specific service needs live diagnosis. | "Why does my custom domain show a TLS error?" |
 
 Source: [github.com/Qovery/qovery-skills](https://github.com/Qovery/qovery-skills).

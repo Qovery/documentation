@@ -1,11 +1,11 @@
 ---
 title: "qovery service"
-description: "List all services of an environment, and deploy one or several services by name whatever their type"
+description: "List all services of an environment, deploy one or several services by name whatever their type, and switch a service between a Git repository and a container image"
 ---
 
 ## Overview
 
-Manage all types of services within your Qovery environment. This is a unified command to list and deploy services across applications, containers, databases, jobs, and Helm charts.
+Manage all types of services within your Qovery environment. This is a unified command to list and deploy services across applications, containers, databases, jobs, and Helm charts. It also switches an application, a container or a job between a Git repository and a container image.
 
 ## Commands
 
@@ -43,6 +43,57 @@ The `--version` parameter accepts:
 - Git commit IDs (for applications, git-based jobs, git-based helms)
 - Container image tags (for containers, image-based jobs)
 - Helm chart versions (for helm repository charts)
+
+### Switch Source
+
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image. The service keeps its id and its other settings. This command needs CLI v1.189.1 or later.
+
+Name the service with one of `--application`, `--container`, `--cronjob` or `--lifecycle`, then give either the image flags or the Git flags, not both.
+
+To switch to an image, `--image-registry` (the name or the id of the container registry), `--image-name` and `--image-tag` are all required:
+
+```bash
+qovery service switch-source --application "my-app" \
+  --image-registry "my-registry" \
+  --image-name "my-org/my-app" \
+  --image-tag "1.4.2"
+```
+
+To switch to a Git repository, only `--git-repository` is required:
+
+```bash
+qovery service switch-source --cronjob "my-cron" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --git-branch "main"
+```
+
+The Git flags left out take these values:
+
+- `--git-branch`: the default branch of the repository.
+- `--git-root-path`: `/`.
+- `--dockerfile-path`: `Dockerfile`, read from the root path.
+- `--git-provider`: the provider of a `github.com`, `gitlab.com` or `bitbucket.org` URL, else the provider the service already uses. For another host, on a service that runs an image, pass `GITHUB`, `GITLAB` or `BITBUCKET`.
+- `--git-token-id`: the Git token the service already uses, when the provider stays the same.
+
+The switch does not deploy: the next deployment uses the new source. Add `--deploy` to deploy the service with its new source, at the newest commit of the branch for a Git repository, and `--watch` to follow that deployment:
+
+```bash
+qovery service switch-source --container "my-container" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --deploy --watch
+```
+
+The service keeps the auto-deploy and preview settings it has, with one exception: auto-deploy is turned off for an application switched to an image, because nothing redeploys such an application on a new tag. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch. Give `false` with `=`, as in `--auto-deploy=false`:
+
+```bash
+qovery service switch-source --lifecycle "my-lifecycle" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --auto-deploy --auto-preview=false
+```
+
+`--auto-deploy` is refused for an application switched to an image. Deploy a new tag from your CI with `qovery application deploy --tag` instead.
+
+For what a switch keeps and changes, see [Application](/configuration/application#switch-the-source), [Cron Jobs](/configuration/cronjob#switch-the-source) and [Lifecycle Jobs](/configuration/lifecycle-job#switch-the-source).
 
 ## Examples
 
@@ -103,10 +154,10 @@ The `service list` command displays all the following service types:
 - **Lifecycle** - Lifecycle jobs (run on specific events)
 - **Helm** - Helm charts
 
-{/* BEGIN GENERATED: qovery service --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery service --help, CLI vNEXT */}
 ## Command reference
 
-Generated from `qovery service --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](/cli/commands/overview#global-flags).
+Generated from `qovery service --help` (CLI vNEXT). Every command also accepts `-h, --help` and the [global flags](/cli/commands/overview#global-flags).
 
 ### `qovery service`
 
@@ -121,6 +172,7 @@ qovery service [command]
 |------------|-------------|
 | `qovery service deploy` | Deploy a service (application, container, database, job, or helm) |
 | `qovery service list` | List services |
+| `qovery service switch-source` | Switch a service between a Git repository and a container image |
 
 No command-specific flags.
 
@@ -134,8 +186,11 @@ This command works with applications, containers, databases, jobs (cronjobs and 
 
 The --version parameter accepts:
   - Git commit IDs (for applications, git-based jobs, git-based helms)
-  - Container image tags (for containers, image-based jobs)
+  - Container image tags (for image containers, image-based jobs)
   - Helm chart versions (for helm repository charts)
+
+A Git container takes no --version: it deploys its current commit. To deploy another
+commit, use: qovery container deploy -n my-container --commit-id abc123
 
 For helm charts, you can also specify:
   - --values-override-version: Git commit ID for helm values override
@@ -184,6 +239,52 @@ qovery service list [flags]
 | `--markdown` |  | bool |  |  | Markdown output |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
+
+### `qovery service switch-source`
+
+Switch a service between a Git repository and a container image
+
+```text Description from qovery service switch-source --help
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image.
+The service keeps its id and its other settings. The switch does not deploy: the next deployment uses the new source.
+Auto-deploy and previews keep their stored values, but auto-deploy is turned off for an application switched to an image.
+Choose them in the same switch with --auto-deploy and --auto-preview; turn one off with --auto-deploy=false or --auto-preview=false.
+```
+
+```text Usage
+qovery service switch-source [flags]
+```
+
+| Flag | Short | Type | Default | Required | Description |
+|------|-------|------|---------|----------|-------------|
+| `--application` |  | string |  |  | Name of the application to switch |
+| `--auto-deploy` |  | bool |  |  | Deploy on every push to the branch, or on a new image tag; not available for an application on an image (default: the value the service already has, off for an application switched to an image) |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets (default: the value the service already has) |
+| `--container` |  | string |  |  | Name of the container to switch |
+| `--cronjob` |  | string |  |  | Name of the cronjob to switch |
+| `--deploy` |  | bool |  |  | Deploy the service with its new source |
+| `--dockerfile-path` |  | string | `"Dockerfile"` |  | Path of the Dockerfile from the root path |
+| `--environment` |  | string |  |  | Environment Name |
+| `--git-branch` |  | string |  |  | Git branch (default: the repository's default branch) |
+| `--git-provider` |  | string |  |  | Git provider: GITHUB, GITLAB or BITBUCKET (default: from the repository host, or the provider the service already uses) |
+| `--git-repository` |  | string |  |  | Git repository URL |
+| `--git-root-path` |  | string | `"/"` |  | Root path of the service in the Git repository |
+| `--git-token-id` |  | string |  |  | Id of the Qovery Git token to read the repository (default: the token the service already uses) |
+| `--image-name` |  | string |  |  | Image name |
+| `--image-registry` |  | string |  |  | Name or id of the container registry of the image |
+| `--image-tag` |  | string |  |  | Image tag |
+| `--lifecycle` |  | string |  |  | Name of the lifecycle job to switch |
+| `--organization` |  | string |  |  | Organization Name |
+| `--project` |  | string |  |  | Project Name |
+| `--watch` | `-w` | bool |  |  | Watch the deployment until it ends (with --deploy) |
+
+Examples printed by `qovery service switch-source --help`, verbatim.
+
+```text qovery service switch-source --help
+qovery service switch-source --application web --image-registry docker-hub --image-name acme/web --image-tag 1.4.2
+qovery service switch-source --container api --git-repository https://github.com/acme/api --git-branch main --deploy --watch
+qovery service switch-source --cronjob nightly --git-repository https://github.com/acme/jobs --auto-deploy --auto-preview=false
+```
 {/* END GENERATED */}
 
 ## Related Commands

@@ -35864,7 +35864,7 @@ A container service can also take its image from a Git repository with a Dockerf
 - `auto_deploy`: each push to the branch deploys the container. See [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy).
 - `auto_preview`: in a pull request's preview environment, the container's copy builds the pull request's branch and commit. Off, the copy stays unchanged on the container's branch. On, the preview builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the copy only when the container's `auto_deploy` is on: see [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment).
 
-Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform.
+Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform. An application switches between Git and an image too: see [Switch the Source](#switch-the-source).
 
 With Terraform, leaving `deployment_restrictions` out of a `qovery_container` deletes the restrictions Qovery holds for it, rules added through the API included. To keep rules managed outside Terraform, add `lifecycle { ignore_changes = [deployment_restrictions] }`: see [Filtering Commits](https://www.qovery.com/docs/configuration/deployment/auto-deploy#filtering-commits).
 
@@ -36030,6 +36030,109 @@ qovery application list --environment "$ENVIRONMENT_NAME"
 Your application shows the status `DEPLOYED` once the deployment ends. A status that ends with `ERROR`, such as `BUILD_ERROR` or `DEPLOYMENT_ERROR`, means the deployment failed: see [Deployment Logs](https://www.qovery.com/docs/configuration/deployment/logs). For a container image, use `qovery container list`.
 
 With the API, `GET /application/{applicationId}/status` returns the same value in `state`.
+
+## Switch the Source
+
+An application can switch between a Git repository that Qovery builds and an image from a container registry, in either direction, with the CLI, the API or Terraform. Qovery does not recreate it.
+
+The application keeps its id, name, domains, variables and secrets, ports and deployment stage. The switch changes the following:
+
+- **Nothing is deployed.** The application keeps running its current version until the next deployment, which uses the new source.
+- **To an image**, Qovery deletes the Git repository link and the build settings, and runs the image as is. The built-in variables `QOVERY_APPLICATION_<ID>_GIT_COMMIT_ID` and `QOVERY_APPLICATION_<ID>_GIT_BRANCH` stay, with empty values.
+- **Auto-deploy and previews** are never turned on by the switch itself: see [Auto-deploy and previews after a switch](#auto-deploy-and-previews-after-a-switch).
+
+Running an application from an image needs Qovery engine v1.425.0 or later on the cluster. On an older engine the switch is accepted, then the deployment fails. The image's registry must be a [container registry](https://www.qovery.com/docs/configuration/organization/container-registry) of the application's organization.
+
+<Tabs>
+  <Tab title="CLI and API">
+    With the CLI (v1.189.1 or later), name the application and its new source. `--image-registry` takes the name or the id of the registry:
+
+    ```bash
+    qovery service switch-source --application "my-app" \
+      --image-registry "my-registry" \
+      --image-name "my-org/my-app" \
+      --image-tag "1.4.2"
+    ```
+
+    To go back to a Git repository:
+
+    ```bash
+    qovery service switch-source --application "my-app" \
+      --git-repository "https://github.com/my-org/my-app" \
+      --git-branch "main"
+    ```
+
+    Add `--deploy --watch` to deploy the application with its new source and follow the deployment. See [`qovery service switch-source`](https://www.qovery.com/docs/cli/commands/service#switch-source) for every flag.
+
+    With the API, send `source` in `PUT /application/{applicationId}`, with exactly one of `source.image` or `source.git_repository`. The request replaces the application's settings (ports and storage left out are deleted), so send the body that `GET /application/{applicationId}` returns, with `source` changed. For an image, also remove `git_repository`, `dockerfile_path`, `docker_target_build_stage` and `build_settings`, or the API returns 400:
+
+    ```bash
+    APPLICATION_ID="REPLACE_WITH_APPLICATION_ID"  # from qovery application list --json
+    REGISTRY_ID="REPLACE_WITH_REGISTRY_ID"        # from qovery container registry list
+    IMAGE_NAME="REPLACE_WITH_IMAGE_NAME"
+    IMAGE_TAG="REPLACE_WITH_IMAGE_TAG"
+
+    qovery api "application/$APPLICATION_ID" \
+      | jq --arg registry "$REGISTRY_ID" --arg image "$IMAGE_NAME" --arg tag "$IMAGE_TAG" \
+        'del(.git_repository, .dockerfile_path, .docker_target_build_stage, .build_settings)
+         | .source = {image: {registry_id: $registry, image_name: $image, tag: $tag}}' \
+      | qovery api "application/$APPLICATION_ID" --method PUT --input -
+    ```
+
+    To go back to Git, send `source.git_repository`. `url`, `provider` and `dockerfile_path` are required:
+
+    ```bash
+    qovery api "application/$APPLICATION_ID" \
+      | jq '.source = {git_repository: {
+            url: "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO",
+            provider: "GITHUB",
+            branch: "main",
+            dockerfile_path: "Dockerfile"}}' \
+      | qovery api "application/$APPLICATION_ID" --method PUT --input -
+    ```
+
+    The response returns the application with its new `source`, `auto_deploy` and `auto_preview`.
+  </Tab>
+
+  <Tab title="Terraform">
+    With provider 1.12.0 or later, replace `git_repository` with `source.image` on the [`qovery_application`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/application) resource, or the reverse, and run `terraform apply`. The provider updates the application in place:
+
+    ```hcl
+    resource "qovery_application" "my_app" {
+      environment_id = "<environmentId>"
+      name           = "my-app"
+
+      source = {
+        image = {
+          registry_id = "<registryId>"
+          image_name  = "my-org/my-app"
+          tag         = "1.4.2"
+        }
+      }
+
+      healthchecks = {}
+    }
+    ```
+
+    Next to `source.image`, the plan rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`, `deployment_restrictions` and `auto_deploy = true`. `auto_deploy` defaults to `false` there. Qovery turns `auto_preview` off on the switch and the provider sets it back with a second update, so previews stay off until that update lands.
+  </Tab>
+</Tabs>
+
+### Auto-deploy and previews after a switch
+
+An application that runs an image cannot have auto-deploy on: nothing redeploys it when a new tag is pushed, and `auto_deploy: true` with an image returns 400. Deploy the new tag from your CI instead, with the CLI (v1.189.1 or later) or with `image_tag` in `POST /application/{applicationId}/deploy`:
+
+```bash
+qovery application deploy -n my-app --tag "1.4.3" --watch
+```
+
+What each tool does with auto-deploy and previews on a switch:
+
+- **API**: a trigger left out of the request is turned off, and so is a trigger sent with the value the application already has. A body built from the `GET` response therefore turns both off. To have one on, send a value that differs from the stored one with the switch (`auto_preview: true`, or `auto_deploy: true` on a switch to Git), or set it with a second `PUT` once the switch is saved.
+- **CLI**: the application keeps the values it has, and auto-deploy is turned off on a switch to an image. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch.
+- **Terraform**: the application gets the `auto_deploy` and `auto_preview` of your configuration.
+
+On an application built from Git, auto-deploy lets anyone who can push to the branch deploy it, and previews build and run pull request code with the environment's variables and secrets. See [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy) and [Preview Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments).
 
 ## Configuration
 
@@ -37483,6 +37586,46 @@ qovery cronjob list --environment "$ENVIRONMENT_NAME"
 
 Your cron job is listed with its status. A status that ends with `ERROR` means the deployment failed: see [Deployment Logs](https://www.qovery.com/docs/configuration/deployment/logs). With the API, `GET /job/{jobId}/status` returns the same value in `state`.
 
+## Switch the Source
+
+A cron job can switch between a Git repository that Qovery builds and an image from a container registry, in either direction, with the CLI or the API. Qovery does not recreate it.
+
+The cron job keeps its id, schedule and variables. The switch changes the following:
+
+- **Nothing is deployed.** The cron job keeps running its current image on schedule until the next deployment, which uses the new source.
+- **To an image**, Qovery removes the job's Git repository link and its Dockerfile settings. With the API, it also resets the job's build settings to the cluster defaults, unless the request sends `build_settings`.
+- **Built-in variables**: the job gets those of its new source, `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for Git, `QOVERY_JOB_<ID>_TAG` for an image. Those of the previous source stay, with empty values.
+- **Auto-deploy and previews** are never turned on by the switch itself: see [Auto-deploy and previews after a switch](#auto-deploy-and-previews-after-a-switch).
+
+With the CLI (v1.189.1 or later), name the cron job and its new source. `--deploy --watch` deploys the job with its new source and follows the deployment:
+
+```bash
+qovery service switch-source --cronjob "my-cronjob" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --git-branch "main" \
+  --deploy --watch
+```
+
+To switch to an image, `--image-registry` takes the name or the id of the registry:
+
+```bash
+qovery service switch-source --cronjob "my-cronjob" \
+  --image-registry "my-registry" \
+  --image-name "my-org/my-job" \
+  --image-tag "1.4.2"
+```
+
+See [`qovery service switch-source`](https://www.qovery.com/docs/cli/commands/service#switch-source) for every flag.
+
+With the API, send `PUT /job/{jobId}` with the job's settings, as in [Creating a Cron Job](#creating-a-cron-job), and the other key in `source`: `source.docker` to build from Git, `source.image` to run an image. A request with both keys returns 400. With `source.image`, a registry of another organization returns 404, and a tag the registry does not have returns 400.
+
+### Auto-deploy and previews after a switch
+
+- **API**: `auto_deploy` and `auto_preview` left out of the request are set to `false` on a switch. A value you send is stored as sent.
+- **CLI**: the cron job keeps the values it has. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch, and `--auto-deploy=false` or `--auto-preview=false` turns one off.
+
+With auto-deploy on, a cron job built from Git deploys on each push to its branch, and a cron job that runs an image deploys when your CI reports a new tag: see [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy). To deploy another tag yourself, run `qovery cronjob deploy -n my-cronjob --tag "1.4.3"`.
+
 ## Configuration
 
 ### General Settings
@@ -37828,6 +37971,46 @@ qovery lifecycle list --environment "$ENVIRONMENT_NAME"
 ```
 
 Your job is listed with its status. A status that ends with `ERROR` means the run failed: see [Deployment Logs](https://www.qovery.com/docs/configuration/deployment/logs). With the API, `GET /job/{jobId}/status` returns the same value in `state`.
+
+## Switch the Source
+
+A lifecycle job can switch between a Git repository that Qovery builds and an image from a container registry, in either direction, with the CLI or the API. Qovery does not recreate it.
+
+The lifecycle job keeps its id, lifecycle events and variables. The switch changes the following:
+
+- **Nothing is deployed.** The next deployment uses the new source.
+- **To an image**, Qovery removes the job's Git repository link and its Dockerfile settings. With the API, it also resets the job's build settings to the cluster defaults, unless the request sends `build_settings`.
+- **Built-in variables**: the job gets those of its new source, `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for Git, `QOVERY_JOB_<ID>_TAG` for an image. Those of the previous source stay, with empty values.
+- **Auto-deploy and previews** are never turned on by the switch itself: see [Auto-deploy and previews after a switch](#auto-deploy-and-previews-after-a-switch).
+
+With the CLI (v1.189.1 or later), name the lifecycle job and its new source. `--image-registry` takes the name or the id of the registry:
+
+```bash
+qovery service switch-source --lifecycle "db-migration" \
+  --image-registry "my-registry" \
+  --image-name "my-org/db-migration" \
+  --image-tag "1.4.2"
+```
+
+To switch to a Git repository, `--deploy --watch` deploys the job with its new source and follows the deployment:
+
+```bash
+qovery service switch-source --lifecycle "db-migration" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --git-branch "main" \
+  --deploy --watch
+```
+
+See [`qovery service switch-source`](https://www.qovery.com/docs/cli/commands/service#switch-source) for every flag.
+
+With the API, send `PUT /job/{jobId}` with the job's settings, as in [Creating a Lifecycle Job](#creating-a-lifecycle-job), and the other key in `source`: `source.docker` to build from Git, `source.image` to run an image. A request with both keys returns 400. With `source.image`, a registry of another organization returns 404, and a tag the registry does not have returns 400.
+
+### Auto-deploy and previews after a switch
+
+- **API**: `auto_deploy` and `auto_preview` left out of the request are set to `false` on a switch. A value you send is stored as sent.
+- **CLI**: the lifecycle job keeps the values it has. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch, and `--auto-deploy=false` or `--auto-preview=false` turns one off.
+
+With auto-deploy on, a lifecycle job built from Git deploys on each push to its branch, and a lifecycle job that runs an image deploys when your CI reports a new tag: see [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy). To deploy another tag yourself, run `qovery lifecycle deploy -n db-migration --tag "1.4.3"`.
 
 ## Configuration
 
@@ -59395,7 +59578,7 @@ curl -fsSL https://skill.qovery.com/install.sh | bash
 
 ## Skill reference
 
-The install command installs all twelve skills. Your agent picks the skill from your prompt, or you can call it with its slash command (for example `/qovery-signup`).
+The install command installs all thirteen skills. Your agent picks the skill from your prompt, or you can call it with its slash command (for example `/qovery-signup`).
 
 | Skill | What it does | Example prompt |
 |-------|--------------|----------------|
@@ -59410,6 +59593,7 @@ The install command installs all twelve skills. Your agent picks the skill from 
 | `qovery-terraform` | Generates Terraform manifests (qovery/qovery provider) from an existing Qovery setup, imports resources into state, and validates them in a test clone. Never applies to the original without confirmation. | "Convert my environment to Terraform" |
 | `qovery-policy-token` | Creates a scoped, least-privilege API Policy Token: turns your intent into an OPA/Rego policy, tests it locally and against the API, creates the token, and verifies it allows exactly what you want and denies everything else. | "I need a scoped token for an AI agent limited to the staging environment" |
 | `qovery-assess` | Read-only assessment of a whole organization: inventories clusters, environments and services, runs 147 best-practice checks across reliability, security, performance, delivery, cost and disaster recovery, and writes a shareable gap analysis. Modifies nothing. | "Is my setup production-ready?" |
+| `qovery-switch-source` | Switches an existing application, container, cron job or lifecycle job in place between a registry image and a Git repository that Qovery builds, in either direction, keeping the same service id, name and variables. Builds the update from the live service so nothing else changes, confirms the plan, applies it, deploys, and verifies what was kept. | "Make Qovery build my container from GitHub instead of pulling the image" |
 | `qovery-support` | Answers the questions Qovery users ask support most often, on Qovery, Kubernetes and AWS, with the fixes that resolved them, from anonymized Qovery support history. Hands off to qovery-troubleshoot when a specific service needs live diagnosis. | "Why does my custom domain show a TLS error?" |
 
 Source: [github.com/Qovery/qovery-skills](https://github.com/Qovery/qovery-skills).
@@ -69957,11 +70141,11 @@ qovery project list [flags]
 # qovery service
 Source: https://www.qovery.com/docs/cli/commands/service
 
-> List all services of an environment, and deploy one or several services by name whatever their type
+> List all services of an environment, deploy one or several services by name whatever their type, and switch a service between a Git repository and a container image
 
 ## Overview
 
-Manage all types of services within your Qovery environment. This is a unified command to list and deploy services across applications, containers, databases, jobs, and Helm charts.
+Manage all types of services within your Qovery environment. This is a unified command to list and deploy services across applications, containers, databases, jobs, and Helm charts. It also switches an application, a container or a job between a Git repository and a container image.
 
 ## Commands
 
@@ -69999,6 +70183,57 @@ The `--version` parameter accepts:
 - Git commit IDs (for applications, git-based jobs, git-based helms)
 - Container image tags (for containers, image-based jobs)
 - Helm chart versions (for helm repository charts)
+
+### Switch Source
+
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image. The service keeps its id and its other settings. This command needs CLI v1.189.1 or later.
+
+Name the service with one of `--application`, `--container`, `--cronjob` or `--lifecycle`, then give either the image flags or the Git flags, not both.
+
+To switch to an image, `--image-registry` (the name or the id of the container registry), `--image-name` and `--image-tag` are all required:
+
+```bash
+qovery service switch-source --application "my-app" \
+  --image-registry "my-registry" \
+  --image-name "my-org/my-app" \
+  --image-tag "1.4.2"
+```
+
+To switch to a Git repository, only `--git-repository` is required:
+
+```bash
+qovery service switch-source --cronjob "my-cron" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --git-branch "main"
+```
+
+The Git flags left out take these values:
+
+- `--git-branch`: the default branch of the repository.
+- `--git-root-path`: `/`.
+- `--dockerfile-path`: `Dockerfile`, read from the root path.
+- `--git-provider`: the provider of a `github.com`, `gitlab.com` or `bitbucket.org` URL, else the provider the service already uses. For another host, on a service that runs an image, pass `GITHUB`, `GITLAB` or `BITBUCKET`.
+- `--git-token-id`: the Git token the service already uses, when the provider stays the same.
+
+The switch does not deploy: the next deployment uses the new source. Add `--deploy` to deploy the service with its new source, at the newest commit of the branch for a Git repository, and `--watch` to follow that deployment:
+
+```bash
+qovery service switch-source --container "my-container" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --deploy --watch
+```
+
+The service keeps the auto-deploy and preview settings it has, with one exception: auto-deploy is turned off for an application switched to an image, because nothing redeploys such an application on a new tag. With CLI vNEXT or later, `--auto-deploy` and `--auto-preview` set them in the same switch. Give `false` with `=`, as in `--auto-deploy=false`:
+
+```bash
+qovery service switch-source --lifecycle "my-lifecycle" \
+  --git-repository "https://github.com/my-org/my-repo" \
+  --auto-deploy --auto-preview=false
+```
+
+`--auto-deploy` is refused for an application switched to an image. Deploy a new tag from your CI with `qovery application deploy --tag` instead.
+
+For what a switch keeps and changes, see [Application](https://www.qovery.com/docs/configuration/application#switch-the-source), [Cron Jobs](https://www.qovery.com/docs/configuration/cronjob#switch-the-source) and [Lifecycle Jobs](https://www.qovery.com/docs/configuration/lifecycle-job#switch-the-source).
 
 ## Examples
 
@@ -70059,10 +70294,10 @@ The `service list` command displays all the following service types:
 - **Lifecycle** - Lifecycle jobs (run on specific events)
 - **Helm** - Helm charts
 
-{/* BEGIN GENERATED: qovery service --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery service --help, CLI vNEXT */}
 ## Command reference
 
-Generated from `qovery service --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
+Generated from `qovery service --help` (CLI vNEXT). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
 
 ### `qovery service`
 
@@ -70077,6 +70312,7 @@ qovery service [command]
 |------------|-------------|
 | `qovery service deploy` | Deploy a service (application, container, database, job, or helm) |
 | `qovery service list` | List services |
+| `qovery service switch-source` | Switch a service between a Git repository and a container image |
 
 No command-specific flags.
 
@@ -70090,8 +70326,11 @@ This command works with applications, containers, databases, jobs (cronjobs and 
 
 The --version parameter accepts:
   - Git commit IDs (for applications, git-based jobs, git-based helms)
-  - Container image tags (for containers, image-based jobs)
+  - Container image tags (for image containers, image-based jobs)
   - Helm chart versions (for helm repository charts)
+
+A Git container takes no --version: it deploys its current commit. To deploy another
+commit, use: qovery container deploy -n my-container --commit-id abc123
 
 For helm charts, you can also specify:
   - --values-override-version: Git commit ID for helm values override
@@ -70140,6 +70379,52 @@ qovery service list [flags]
 | `--markdown` |  | bool |  |  | Markdown output |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
+
+### `qovery service switch-source`
+
+Switch a service between a Git repository and a container image
+
+```text Description from qovery service switch-source --help
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image.
+The service keeps its id and its other settings. The switch does not deploy: the next deployment uses the new source.
+Auto-deploy and previews keep their stored values, but auto-deploy is turned off for an application switched to an image.
+Choose them in the same switch with --auto-deploy and --auto-preview; turn one off with --auto-deploy=false or --auto-preview=false.
+```
+
+```text Usage
+qovery service switch-source [flags]
+```
+
+| Flag | Short | Type | Default | Required | Description |
+|------|-------|------|---------|----------|-------------|
+| `--application` |  | string |  |  | Name of the application to switch |
+| `--auto-deploy` |  | bool |  |  | Deploy on every push to the branch, or on a new image tag; not available for an application on an image (default: the value the service already has, off for an application switched to an image) |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets (default: the value the service already has) |
+| `--container` |  | string |  |  | Name of the container to switch |
+| `--cronjob` |  | string |  |  | Name of the cronjob to switch |
+| `--deploy` |  | bool |  |  | Deploy the service with its new source |
+| `--dockerfile-path` |  | string | `"Dockerfile"` |  | Path of the Dockerfile from the root path |
+| `--environment` |  | string |  |  | Environment Name |
+| `--git-branch` |  | string |  |  | Git branch (default: the repository's default branch) |
+| `--git-provider` |  | string |  |  | Git provider: GITHUB, GITLAB or BITBUCKET (default: from the repository host, or the provider the service already uses) |
+| `--git-repository` |  | string |  |  | Git repository URL |
+| `--git-root-path` |  | string | `"/"` |  | Root path of the service in the Git repository |
+| `--git-token-id` |  | string |  |  | Id of the Qovery Git token to read the repository (default: the token the service already uses) |
+| `--image-name` |  | string |  |  | Image name |
+| `--image-registry` |  | string |  |  | Name or id of the container registry of the image |
+| `--image-tag` |  | string |  |  | Image tag |
+| `--lifecycle` |  | string |  |  | Name of the lifecycle job to switch |
+| `--organization` |  | string |  |  | Organization Name |
+| `--project` |  | string |  |  | Project Name |
+| `--watch` | `-w` | bool |  |  | Watch the deployment until it ends (with --deploy) |
+
+Examples printed by `qovery service switch-source --help`, verbatim.
+
+```text qovery service switch-source --help
+qovery service switch-source --application web --image-registry docker-hub --image-name acme/web --image-tag 1.4.2
+qovery service switch-source --container api --git-repository https://github.com/acme/api --git-branch main --deploy --watch
+qovery service switch-source --cronjob nightly --git-repository https://github.com/acme/jobs --auto-deploy --auto-preview=false
+```
 {/* END GENERATED */}
 
 ## Related Commands
@@ -75475,7 +75760,8 @@ Source: https://www.qovery.com/docs/api-reference/application-actions/deploy-app
 
 POST /application/{applicationId}/deploy
 
-You must provide a git commit id
+- For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
+- For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
@@ -76333,6 +76619,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76425,6 +76718,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -77714,6 +78013,22 @@ POST /environment/{environmentId}/clone
 
 You must provide a name. This will create a new environment, with the same configuration, and same applications and databases. Database data is not cloned.
 
+# Migrate the environment routing mode
+Source: https://www.qovery.com/docs/api-reference/environment-actions/migrate-the-environment-routing-mode
+
+POST /environment/{environmentId}/routingMode/migrate
+
+Move the environment from `PER_ROUTER_LISTENER_SET` (one router per service) to `PER_HOSTNAME_LISTENER_SET` (one router for the environment), so several services can share a custom domain by path.
+
+Beta: only organizations enabled by Qovery support can migrate. For the others, the response lists the `BETA_FEATURE_NOT_ENABLED` blocker.
+Needs the same permission as deploying the environment.
+
+With `dryRun=true`, nothing changes: the response lists the blockers and what the migration would change. Call it first.
+
+Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
+The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
+Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
+
 # Deploy services
 Source: https://www.qovery.com/docs/api-reference/environment-actions/deploy-services
 
@@ -78076,7 +78391,7 @@ Source: https://www.qovery.com/docs/api-reference/members/edit-an-organization-m
 
 PUT /organization/{organizationId}/member
 
-Edit an organization member role
+Set the roles of a member of the organization with `role_ids`. The list replaces every role the member had in the organization. The organization owner cannot be given roles: ownership only changes through the transfer of ownership endpoint. The rules of the body (exactly one of `role_id` and `role_ids`, number of roles, unknown roles) are described on `MemberRoleUpdateRequest`.
 
 # Remove a member
 Source: https://www.qovery.com/docs/api-reference/members/remove-a-member
@@ -78353,6 +78668,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

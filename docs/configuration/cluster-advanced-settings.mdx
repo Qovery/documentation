@@ -1854,6 +1854,44 @@ Changing this setting after the cluster has been deployed, requires manual inter
 {"tls_crt":"-----BEGIN CERTIFICATE-----\nMIIXXXXX\n-----END CERTIFICATE-----\n","tls_key":"-----BEGIN RSA PRIVATE KEY-----\nMIIXXXXX\n-----END RSA PRIVATE KEY-----\n"}
 ```
 
+<a id="envoy-enable-post-quantum-key-exchange"></a>
+
+### envoy.enable_post_quantum_key_exchange
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Offers the hybrid post-quantum TLS key exchange `X25519MLKEM768` on the cluster's Envoy Gateway HTTPS listener, before `X25519` and `P-256`.
+
+It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway). Traffic served by Ingress NGINX is unchanged.
+
+- `true`: clients that support `X25519MLKEM768` negotiate it. Other clients keep using `X25519` or `P-256`.
+- `false`: only the classic curves `X25519` and `P-256` are offered.
+- TLS 1.2 connections are unchanged: `X25519MLKEM768` is a TLS 1.3 group.
+
+**When it applies:**
+- On the next cluster deploy.
+- Services with several custom domains using a Qovery-generated certificate (or a wildcard domain) have their own TLS policy: redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. Turning the setting off follows the same steps.
+
+<Warning>
+Turning this setting on or off closes long-lived connections (WebSocket, gRPC streams, SSE) on the affected hostnames within about 60 seconds, and clients have to reconnect. Apply it in a quiet window.
+</Warning>
+
+<Info>
+This setting is not available on clusters deployed from the self-managed platform catalog (Engine v2): Qovery does not return the key there and does not keep it if sent.
+</Info>
+
+**How to check:** with OpenSSL 3.5 or later, offer only `X25519MLKEM768` to the cluster's Envoy Gateway load balancer (the Gateway API one, not the Ingress NGINX one):
+
+```bash
+openssl s_client -groups X25519MLKEM768 -connect <Envoy Gateway load balancer address>:443 -servername <host>
+```
+
+With the setting on, the handshake completes and the output names `X25519MLKEM768` as the negotiated group. With the setting off, the handshake fails. Connect to the load balancer directly, not through a proxy such as Cloudflare: a proxy ends TLS itself and shows its own key exchange.
+
+**Default Value:** `false`
+
 <a id="envoy-controller-custom-http-errors"></a>
 
 ### envoy.controller.custom_http_errors

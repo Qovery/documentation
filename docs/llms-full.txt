@@ -9937,7 +9937,7 @@ A preview environment builds the pull request's code, pull requests from forks i
 
 ### Change your base branch
 
-Now that you have turned on the Preview Environment feature, you need to change the base branch from your applications inside your Blueprint Environment. Let's say, every new feature branch you create are coming from `staging`. Then you will need to change all your applications to target the `staging` branch.
+Now that you have turned on the Preview Environment feature, you need to change the base branch from your applications inside your Blueprint Environment. Let's say, every new feature branch you create is coming from `staging`. Then you will need to change all your applications to target the `staging` branch.
 
 From the CLI, run this for each application of the blueprint:
 
@@ -9950,13 +9950,13 @@ qovery application update --project "My Project" --environment "blueprint" \
   <iframe src="https://www.loom.com/embed/67df458d340d484fa1e675cc20e36caf" width="100%" height="400px" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
 </div>
 
-Here is a flow example showing what happen when you create a new Pull Request from a `feat/xxx` branch that has been created from the base branch `staging`.
+Here is a flow example showing what happens when you create a new Pull Request from a `feat/xxx` branch that has been created from the base branch `staging`.
 
 <Frame>
   <img src="/images/preview-environment/preview_env_branching.jpg" alt="Flow on how Qovery Preview Environment Branching works" />
 </Frame>
 
-1. A developer creates a git branch `feat/xxx` is created from `staging`.
+1. A developer creates a git branch `feat/xxx` from `staging`.
 2. A developer creates a Pull Request for `feat/xxx`.
 3. Qovery creates a Preview Environment `feat/xxx` from the `blueprint` environment. **The frontend, backend, PostgreSQL and Redis instances are cloned!**
 4. The frontend app from the environment `feat/xxx` is accessible via a dedicated URL.
@@ -10004,7 +10004,7 @@ To create a Preview Environment, here are the steps:
 3. Create a Pull Request/Merge Request.
 
 <Check>
-Qovery take care of cloning all your services and the configuration as well (Environment Variables and Secrets included).
+Qovery takes care of cloning all your services and the configuration as well (Environment Variables and Secrets included).
 </Check>
 
 <div className="video-container">
@@ -10037,7 +10037,7 @@ By merging into `staging`, Qovery will auto-redeploy the new version in your `st
 
 ## Advanced
 
-Eager to know how to go integrate Qovery Preview Environments with your CI and much more? Check out our the following guides:
+Eager to know how to integrate Qovery Preview Environments with your CI and much more? Check out the following guides:
 
 * [Seed your Preview Environment database](https://github.com/qovery/lifecycle-job-examples/tree/main/examples/seed-postgres-database-with-sql-script)
 * [Integrate your CI platform](https://www.qovery.com/docs/configuration/integrations/ci-cd/github-actions)
@@ -29826,7 +29826,7 @@ You now have your AWS `access key id` and `secret access key`, and your permissi
         <Info>
         If you work in a sensitive business area such as financial technology, enabling the **Static IP** feature can help fulfil the security requirements of some of the external services you use, therefore making it easier for you to get whitelisted by them.
 
-        This feature has been activated by default. Since February 1, 2024, AWS charge public IPv4 Addresses. Disabling it may cost you more, depending on the number of nodes in your cluster. Check this [link](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/) for more information.
+        This feature has been activated by default. Since February 1, 2024, AWS charges public IPv4 Addresses. Disabling it may cost you more, depending on the number of nodes in your cluster. Check this [link](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/) for more information.
         </Info>
 
         ### Custom VPC Subnet
@@ -29857,7 +29857,7 @@ You now have your AWS `access key id` and `secret access key`, and your permissi
 
         This section is exclusively for enabling managed databases (container databases will be enabled by default).
 
-        Depending on the managed databases you want to you use (**MongoDB**, **RDS:MySQL/PostgreSQL** and **Redis**), specify at least one subnet id per zone.
+        Depending on the managed databases you want to use (**MongoDB**, **RDS:MySQL/PostgreSQL** and **Redis**), specify at least one subnet id per zone.
       </Tab>
     </Tabs>
 
@@ -29940,7 +29940,7 @@ The `General` tab allows you to define high-level information on your cluster:
 
 ### Credentials
 
-Here you can manage here the cloud provider credentials associated with your cluster.
+Here you can manage the cloud provider credentials associated with your cluster.
 
 If you need to change the credentials:
 
@@ -29981,10 +29981,10 @@ For an overview of the instance types each cloud provider offers, see **What ins
 
 ### Mirroring registry
 
-In this tab, you will see that a container registry already exist (called `registry-{$UIID}`).
+In this tab, you will see that a container registry already exists (called `registry-{$UIID}`).
 This is your cloud provider container registry used by Qovery to manage the deployment of your applications by mirroring the docker images.
 
-The credentials configured on this registry are the one used to create the cluster. But you can still update them if you prefer to manage them separately (dedicated pair of creds just to access the registry).
+The credentials configured on this registry are the ones used to create the cluster. But you can still update them if you prefer to manage them separately (dedicated pair of creds just to access the registry).
 
 Check [this link](https://www.qovery.com/docs/configuration/deployment/image-mirroring) for more information.
 
@@ -49740,7 +49740,7 @@ The "Deployment restrictions" feature allows you to better control which commits
 
 There are two modes:
 
-- **EXCLUDE**: the deployment will be triggered for all commits EXCEPT the one that have changed ONLY the specified files/folders
+- **EXCLUDE**: the deployment will be triggered for all commits EXCEPT the ones that have changed ONLY the specified files/folders
 - **MATCH**: the deployment will be triggered ONLY if the commit has changed the specified files/folders. If multiple MATCH conditions exist, only one of them has to be true to trigger the deployment.
 
 <Warning>
@@ -59713,7 +59713,7 @@ Each rule finding names a rule ID. The table maps the IDs to what they block.
 | Text a reviewer cannot see | `invisible-characters`, `html-comment`, `encoded-blob` | Invisible or direction-changing Unicode characters, HTML comments, and long encoded blobs. |
 | Pasted credentials | `credential` | API keys, access tokens and private keys. Presets are readable by every member they apply to. |
 
-Links are allowed only to `qovery.com` and its subdomains, `github.com/Qovery`, and a short list of documentation hosts: `kubernetes.io`, `docs.aws.amazon.com`, `cloud.google.com`, `learn.microsoft.com`, `docs.docker.com` and `agentskills.io`. A link is refused when it contains a variable or a template placeholder, even on an allowed host, lookalike hosts such as `qovery.com.example.net` are refused, and so is a link that carries a user name or password before the host. A link with a `.` or `..` path segment, or with an encoded dot, slash or backslash, is refused too, so `github.com/Qovery/../another-org` does not pass. Links to internal documentation hosts are refused too: keep that content in your own repositories, where your agents already read it.
+Links are allowed only to `qovery.com` and its subdomains, `github.com/Qovery`, and a short list of documentation hosts: `kubernetes.io`, `docs.aws.amazon.com`, `cloud.google.com`, `learn.microsoft.com`, `docs.docker.com` and `agentskills.io`. A link is refused when it contains a variable or a template placeholder, even on an allowed host. Lookalike hosts such as `qovery.com.example.net` are refused, and so is a link that carries a user name or password before the host. A link with a `.` or `..` path segment, or with an encoded dot, slash or backslash, is refused too, so `github.com/Qovery/../another-org` does not pass. Links to internal documentation hosts are refused too: keep that content in your own repositories, where your agents already read it.
 
 Upload flags are matched as written, because command-line flags are case sensitive: `curl -d`, `-F` and `-T` send data and are refused, while `curl -f` and `curl -D` do not and pass.
 
@@ -76333,6 +76333,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76425,6 +76432,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -78353,6 +78366,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments

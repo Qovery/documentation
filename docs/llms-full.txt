@@ -21816,7 +21816,7 @@ Qovery's own MCP server is added here automatically, organization-scoped and rea
 The **Domains** tab of your organization lists the custom domains of every project and environment. Only organization admins and owners can open it.
 
 - **New domain**: enter the domain, choose whether to generate a certificate and whether it is behind a CDN, then add one route per service. All the routes of a domain must be in the same environment. The modal shows the CNAME record to create.
-- **Edit** and **Delete**: change or remove a domain on every service that serves it. Creating or editing a domain does not deploy anything: redeploy the impacted services to apply it.
+- **Edit** and **Delete**: change or remove a domain on every service that serves it. Creating, editing or deleting a domain does not deploy anything: redeploy the impacted services to apply the change.
 - **Check DNS records**: check the DNS records of the domains on the page.
 
 To route one domain to several services by path, the environment must use one router for all its services. See [Share a Custom Domain Between Services](https://www.qovery.com/docs/configuration/environment#share-a-custom-domain-between-services).
@@ -35460,8 +35460,8 @@ New environments on eligible clusters use one router for the environment. Older 
 - Each service with a public HTTP or gRPC port gets a new Qovery hostname. Its `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables move to the new hostname.
 - The current Qovery hostnames keep working until the service is deleted, except the hostname of a port renamed since the last deployment.
 - A service with a router but no public HTTP or gRPC port loses its host variables.
-- The whole environment is redeployed, including the pending changes of every service.
-- The old routing keeps serving until the new hostnames serve. If the new certificates are not ready in time, the deployment ends with a warning, the old routing keeps serving, and the next deployment of the environment finishes the migration.
+- The whole environment is redeployed, including pending changes. Services skipped in the [deployment pipeline](https://www.qovery.com/docs/configuration/deployment/pipeline#skipped-services) are not deployed.
+- The old routing keeps serving until the new hostnames serve. If the new certificates are not ready in time, the deployment ends with a warning, the old routing keeps serving, and the next deployment of the environment finishes the migration. Fix what blocks the certificates first, such as a missing DNS record.
 
 <Warning>
   The migration cannot be undone. An environment cannot go back to one router per service.
@@ -35496,11 +35496,11 @@ You need the permission to deploy the environment. The migration is not offered 
   </Step>
 
   <Step title="Review">
-    The review lists the new Qovery hostname of each service, the services that lose their host variables, and the services with pending changes. If the environment cannot be migrated now, it lists the reasons and the migration stays disabled.
+    The review lists the new Qovery hostname of each service, the services that lose their host variables, and how many services have pending changes. To get their IDs, read `services_with_pending_changes` from an API dry run. If the environment cannot be migrated now, it lists the reasons and the migration stays disabled.
   </Step>
 
   <Step title="Migrate">
-    Click **Migrate and redeploy**. Back in the domain, **Add route** is available again: add the routes of the other services and create the domain.
+    Click **Migrate and redeploy**. Back in the domain, **Add route** is available again: add the routes of the other services and create the domain. Each route is served by the service's default port. Qovery checks each route for conflicts with the other routes of the domain before adding it.
   </Step>
 </Steps>
   </Tab>

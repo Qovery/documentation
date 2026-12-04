@@ -190,7 +190,7 @@ The switch does not deploy. The next deployment uses the new source.
 
 A switch never turns a trigger on by itself. When the request leaves them out, `auto_deploy` and `auto_preview` are set to `false`, on a switch from Git to an image and from an image to Git.
 
-`auto_deploy` deploys the job on each new commit with a Git source, and on each new image tag with an image source. This differs from an [application](/configuration/application#auto-deploy-and-auto-preview), which does not auto-deploy on a new tag.
+`auto_deploy` deploys the job on each new commit with a Git source. With an image source, it deploys a new image tag only when your CI/CD pipeline announces the tag to Qovery with the `autoDeployJobEnvironments` endpoint: Qovery does not monitor the registry. See [Container Image Auto-Deploy](/configuration/deployment/auto-deploy#container-image-auto-deploy). An [application](/configuration/application#auto-deploy-and-auto-preview) with an image source cannot auto-deploy on a new tag at all.
 
 ### Switch the source
 
@@ -226,7 +226,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="API">
-    Send `source` in `PUT /job/{jobId}`. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
+    Send `source` in `PUT /job/{jobId}`. The snippets below show only the `source` property: merge it into the full job payload, where `name` and `healthchecks` are required. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
 
     To an image:
 
@@ -259,7 +259,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="Terraform">
-    On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Before you apply a change from one to the other, run `terraform plan` and check that the plan updates the job and does not replace it. If the plan replaces the job, do not apply it: switch the source with the CLI or the API instead, which update the job in place.
+    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
 
     ```hcl
     source = {

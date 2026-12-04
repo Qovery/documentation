@@ -35903,7 +35903,8 @@ On a switch, a value sent equal to the stored one counts as left out. A request 
 
 What a trigger does depends on the source:
 
-- With a Git source, `auto_deploy` deploys the application on each push to its branch (see [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy)), and `auto_preview` builds the pull request's code in a preview environment (see [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment)).
+- With a Git source, `auto_deploy` deploys the application on each push to its branch (see [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy)).
+- With a Git source, `auto_preview` makes a pull request's preview environment build the pull request's code, pull requests from forks included, and run it with the environment's variables and secrets. Later pushes to the pull request redeploy the preview's copy of the application only when its `auto_deploy` is on (see [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment)).
 - With an image source, `auto_deploy` is always `false`: nothing redeploys the application when a new tag is pushed. Sending `auto_deploy: true` with an image source returns 400, on create and on update. Deploy a new tag yourself, as described in [Deploy an image tag](#deploy-an-image-tag).
 
 ### Switch the source
@@ -35959,7 +35960,7 @@ For an application that runs an image, the **Build settings** and **Deployment r
   </Tab>
 
   <Tab title="API">
-    Send `source` in `PUT /application/{applicationId}`. Send exactly one of `image` or `git_repository`: both, or neither, returns 400.
+    Send `source` in `PUT /application/{applicationId}`. The snippets below show only the `source` property: merge it into the full request body, where `healthchecks` is required. Send exactly one of `image` or `git_repository`: both, or neither, returns 400.
 
     To an image:
 
@@ -37679,7 +37680,7 @@ The switch does not deploy. The cron job keeps running its current image on sche
 
 A switch never turns a trigger on by itself. When the request leaves them out, `auto_deploy` and `auto_preview` are set to `false`, on a switch from Git to an image and from an image to Git.
 
-`auto_deploy` deploys the job on each new commit with a Git source, and on each new image tag with an image source. This differs from an [application](https://www.qovery.com/docs/configuration/application#auto-deploy-and-auto-preview), which does not auto-deploy on a new tag.
+`auto_deploy` deploys the job on each new commit with a Git source. With an image source, it deploys a new image tag only when your CI/CD pipeline announces the tag to Qovery with the `autoDeployJobEnvironments` endpoint: Qovery does not monitor the registry. See [Container Image Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#container-image-auto-deploy). An [application](https://www.qovery.com/docs/configuration/application#auto-deploy-and-auto-preview) with an image source cannot auto-deploy on a new tag at all.
 
 ### Switch the source
 
@@ -37713,7 +37714,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="API">
-    Send `source` in `PUT /job/{jobId}`. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
+    Send `source` in `PUT /job/{jobId}`. The snippets below show only the `source` property: merge it into the full job payload, where `name` and `healthchecks` are required. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
 
     To an image:
 
@@ -37746,7 +37747,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="Terraform">
-    On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Before you apply a change from one to the other, run `terraform plan` and check that the plan updates the job and does not replace it. If the plan replaces the job, do not apply it: switch the source with the CLI or the API instead, which update the job in place.
+    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
 
     ```hcl
     source = {
@@ -38121,7 +38122,7 @@ The switch does not deploy. The next deployment uses the new source.
 
 A switch never turns a trigger on by itself. When the request leaves them out, `auto_deploy` and `auto_preview` are set to `false`, on a switch from Git to an image and from an image to Git.
 
-`auto_deploy` deploys the job on each new commit with a Git source, and on each new image tag with an image source. This differs from an [application](https://www.qovery.com/docs/configuration/application#auto-deploy-and-auto-preview), which does not auto-deploy on a new tag.
+`auto_deploy` deploys the job on each new commit with a Git source. With an image source, it deploys a new image tag only when your CI/CD pipeline announces the tag to Qovery with the `autoDeployJobEnvironments` endpoint: Qovery does not monitor the registry. See [Container Image Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#container-image-auto-deploy). An [application](https://www.qovery.com/docs/configuration/application#auto-deploy-and-auto-preview) with an image source cannot auto-deploy on a new tag at all.
 
 ### Switch the source
 
@@ -38157,7 +38158,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="API">
-    Send `source` in `PUT /job/{jobId}`. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
+    Send `source` in `PUT /job/{jobId}`. The snippets below show only the `source` property: merge it into the full job payload, where `name` and `healthchecks` are required. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
 
     To an image:
 
@@ -38190,7 +38191,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="Terraform">
-    On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Before you apply a change from one to the other, run `terraform plan` and check that the plan updates the job and does not replace it. If the plan replaces the job, do not apply it: switch the source with the CLI or the API instead, which update the job in place.
+    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
 
     ```hcl
     source = {
@@ -65518,6 +65519,16 @@ qovery container deploy \
   --tag "v1.2.0"
 ```
 
+`--tag` applies to a container that runs an image. To deploy a container built from Git at a given commit, pass the full commit SHA with `--commit-id` (CLI v1.184.2 or later):
+
+```bash
+qovery container deploy \
+  --container "my-container" \
+  --commit-id "0123456789abcdef0123456789abcdef01234567"
+```
+
+`--tag` and `--commit-id` cannot be combined, and `--commit-id latest` is not supported for containers.
+
 Deploy multiple containers at once:
 
 ```bash
@@ -65635,10 +65646,10 @@ qovery container deploy \
 qovery container list --json
 ```
 
-{/* BEGIN GENERATED: qovery container --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery container --help, CLI v1.189.1 */}
 ## Command reference
 
-Generated from `qovery container --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
+Generated from `qovery container --help` (CLI v1.189.1). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
 
 ### `qovery container`
 
@@ -65753,12 +65764,13 @@ qovery container deploy [flags]
 
 | Flag | Short | Type | Default | Required | Description |
 |------|-------|------|---------|----------|-------------|
+| `--commit-id` | `-c` | string |  |  | Container Commit ID (Git containers only) |
 | `--container` | `-n` | string |  |  | Container Name |
 | `--containers` |  | string |  |  | Container Names (comma separated) (ex: --containers "container1,container2") |
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
-| `--tag` | `-t` | string |  |  | Container Tag |
+| `--tag` | `-t` | string |  |  | Container Tag (image containers only) |
 | `--watch` | `-w` | bool |  |  | Watch container status until it's ready or an error occurs |
 
 ### `qovery container domain`
@@ -66179,6 +66191,8 @@ qovery container update [flags]
 
 | Flag | Short | Type | Default | Required | Description |
 |------|-------|------|---------|----------|-------------|
+| `--auto-deploy` |  | bool |  |  | Deploy on every push to the branch (container built from Git) or on a new image tag |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets |
 | `--container` | `-n` | string |  | Yes | Container Name |
 | `--environment` |  | string |  |  | Environment Name |
 | `--image-name` |  | string |  |  | Container Image Name |
@@ -70387,11 +70401,16 @@ The `--version` parameter accepts:
 - Container image tags (for image containers, image-based jobs)
 - Helm chart versions (for helm repository charts)
 
-A Git container takes no `--version`: it deploys its current commit. To deploy another commit, use `qovery container deploy -n my-container --commit-id abc123`.
+A Git container takes no `--version`: it deploys its stored commit. To deploy another commit, pass its full commit SHA to `qovery container deploy` (CLI v1.184.2 or later):
+
+```bash
+qovery container deploy -n my-container \
+  --commit-id 0123456789abcdef0123456789abcdef01234567
+```
 
 ### Switch Service Source
 
-Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image, in place. The service keeps its ID and its other settings. The switch does not deploy: the next deployment uses the new source. This command needs CLI v1.189.1 or later.
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image, in place. The service keeps its ID and the settings unrelated to its source. Settings tied to the old source, such as build settings, are deleted or reset, and `auto_deploy` and `auto_preview` can change: the pages linked at the end of this section list the rules for each kind of service. The switch does not deploy: the next deployment uses the new source. This command needs CLI v1.189.1 or later.
 
 Name the service with one of `--application`, `--container`, `--cronjob` or `--lifecycle`, then give the new source. Use either the image flags or the Git flags, not both.
 
@@ -70420,7 +70439,7 @@ For a Git source, the other flags have defaults:
 - `--git-root-path`: `/`.
 - `--dockerfile-path`: `Dockerfile`.
 - `--git-provider`: taken from the repository host for `github.com`, `gitlab.com` and `bitbucket.org`, or the provider the service already uses. For another host, pass `GITHUB`, `GITLAB` or `BITBUCKET`.
-- `--git-token-id`: the Git token the service already uses, while the provider stays the same.
+- `--git-token-id`: the Git token the service already uses, while the provider stays the same. A service that runs an image has no Git token to reuse: pass this flag to switch it to a private repository.
 
 Add `--deploy` to deploy the service right after the switch, and `--watch` to follow the deployment until it ends. `--watch` applies only with `--deploy`. Without `--deploy`, the CLI prints that nothing was deployed.
 

@@ -44,11 +44,16 @@ The `--version` parameter accepts:
 - Container image tags (for image containers, image-based jobs)
 - Helm chart versions (for helm repository charts)
 
-A Git container takes no `--version`: it deploys its current commit. To deploy another commit, use `qovery container deploy -n my-container --commit-id abc123`.
+A Git container takes no `--version`: it deploys its stored commit. To deploy another commit, pass its full commit SHA to `qovery container deploy` (CLI v1.184.2 or later):
+
+```bash
+qovery container deploy -n my-container \
+  --commit-id 0123456789abcdef0123456789abcdef01234567
+```
 
 ### Switch Service Source
 
-Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image, in place. The service keeps its ID and its other settings. The switch does not deploy: the next deployment uses the new source. This command needs CLI v1.189.1 or later.
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image, in place. The service keeps its ID and the settings unrelated to its source. Settings tied to the old source, such as build settings, are deleted or reset, and `auto_deploy` and `auto_preview` can change: the pages linked at the end of this section list the rules for each kind of service. The switch does not deploy: the next deployment uses the new source. This command needs CLI v1.189.1 or later.
 
 Name the service with one of `--application`, `--container`, `--cronjob` or `--lifecycle`, then give the new source. Use either the image flags or the Git flags, not both.
 
@@ -77,7 +82,7 @@ For a Git source, the other flags have defaults:
 - `--git-root-path`: `/`.
 - `--dockerfile-path`: `Dockerfile`.
 - `--git-provider`: taken from the repository host for `github.com`, `gitlab.com` and `bitbucket.org`, or the provider the service already uses. For another host, pass `GITHUB`, `GITLAB` or `BITBUCKET`.
-- `--git-token-id`: the Git token the service already uses, while the provider stays the same.
+- `--git-token-id`: the Git token the service already uses, while the provider stays the same. A service that runs an image has no Git token to reuse: pass this flag to switch it to a private repository.
 
 Add `--deploy` to deploy the service right after the switch, and `--watch` to follow the deployment until it ends. `--watch` applies only with `--deploy`. Without `--deploy`, the CLI prints that nothing was deployed.
 

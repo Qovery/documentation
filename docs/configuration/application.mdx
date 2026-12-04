@@ -75,7 +75,8 @@ On a switch, a value sent equal to the stored one counts as left out. A request 
 
 What a trigger does depends on the source:
 
-- With a Git source, `auto_deploy` deploys the application on each push to its branch (see [Auto-Deploy](/configuration/deployment/auto-deploy)), and `auto_preview` builds the pull request's code in a preview environment (see [Enable Preview Environment](/getting-started/guides/use-cases/preview-environments#enable-preview-environment)).
+- With a Git source, `auto_deploy` deploys the application on each push to its branch (see [Auto-Deploy](/configuration/deployment/auto-deploy)).
+- With a Git source, `auto_preview` makes a pull request's preview environment build the pull request's code, pull requests from forks included, and run it with the environment's variables and secrets. Later pushes to the pull request redeploy the preview's copy of the application only when its `auto_deploy` is on (see [Enable Preview Environment](/getting-started/guides/use-cases/preview-environments#enable-preview-environment)).
 - With an image source, `auto_deploy` is always `false`: nothing redeploys the application when a new tag is pushed. Sending `auto_deploy: true` with an image source returns 400, on create and on update. Deploy a new tag yourself, as described in [Deploy an image tag](#deploy-an-image-tag).
 
 ### Switch the source
@@ -131,7 +132,7 @@ For an application that runs an image, the **Build settings** and **Deployment r
   </Tab>
 
   <Tab title="API">
-    Send `source` in `PUT /application/{applicationId}`. Send exactly one of `image` or `git_repository`: both, or neither, returns 400.
+    Send `source` in `PUT /application/{applicationId}`. The snippets below show only the `source` property: merge it into the full request body, where `healthchecks` is required. Send exactly one of `image` or `git_repository`: both, or neither, returns 400.
 
     To an image:
 

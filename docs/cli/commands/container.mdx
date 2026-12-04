@@ -45,6 +45,16 @@ qovery container deploy \
   --tag "v1.2.0"
 ```
 
+`--tag` applies to a container that runs an image. To deploy a container built from Git at a given commit, pass the full commit SHA with `--commit-id` (CLI v1.184.2 or later):
+
+```bash
+qovery container deploy \
+  --container "my-container" \
+  --commit-id "0123456789abcdef0123456789abcdef01234567"
+```
+
+`--tag` and `--commit-id` cannot be combined, and `--commit-id latest` is not supported for containers.
+
 Deploy multiple containers at once:
 
 ```bash
@@ -162,10 +172,10 @@ qovery container deploy \
 qovery container list --json
 ```
 
-{/* BEGIN GENERATED: qovery container --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery container --help, CLI v1.189.1 */}
 ## Command reference
 
-Generated from `qovery container --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](/cli/commands/overview#global-flags).
+Generated from `qovery container --help` (CLI v1.189.1). Every command also accepts `-h, --help` and the [global flags](/cli/commands/overview#global-flags).
 
 ### `qovery container`
 
@@ -280,12 +290,13 @@ qovery container deploy [flags]
 
 | Flag | Short | Type | Default | Required | Description |
 |------|-------|------|---------|----------|-------------|
+| `--commit-id` | `-c` | string |  |  | Container Commit ID (Git containers only) |
 | `--container` | `-n` | string |  |  | Container Name |
 | `--containers` |  | string |  |  | Container Names (comma separated) (ex: --containers "container1,container2") |
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
-| `--tag` | `-t` | string |  |  | Container Tag |
+| `--tag` | `-t` | string |  |  | Container Tag (image containers only) |
 | `--watch` | `-w` | bool |  |  | Watch container status until it's ready or an error occurs |
 
 ### `qovery container domain`
@@ -706,6 +717,8 @@ qovery container update [flags]
 
 | Flag | Short | Type | Default | Required | Description |
 |------|-------|------|---------|----------|-------------|
+| `--auto-deploy` |  | bool |  |  | Deploy on every push to the branch (container built from Git) or on a new image tag |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets |
 | `--container` | `-n` | string |  | Yes | Container Name |
 | `--environment` |  | string |  |  | Environment Name |
 | `--image-name` |  | string |  |  | Container Image Name |

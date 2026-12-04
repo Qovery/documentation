@@ -259,7 +259,7 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   </Tab>
 
   <Tab title="Terraform">
-    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set either `source.image` or `source.docker`. Changing from one to the other updates the job in place. Configurations written with earlier releases plan no change.
+    On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Before you apply a change from one to the other, run `terraform plan` and check that the plan updates the job and does not replace it. If the plan replaces the job, do not apply it: switch the source with the CLI or the API instead, which update the job in place.
 
     ```hcl
     source = {

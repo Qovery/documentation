@@ -122,7 +122,7 @@ qovery container update \
 
 `--auto-deploy` on a container built from Git deploys the container on every push to the branch. On a container that runs an image, Qovery does not monitor the registry: a new tag deploys only after your CI/CD pipeline announces it with the `autoDeployContainerEnvironments` endpoint. See [Container Image Auto-Deploy](/configuration/deployment/auto-deploy#container-image-auto-deploy).
 
-On a container built from Git, `--auto-preview` makes a pull request start a preview environment that builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets.
+On a container built from Git, `--auto-preview` makes a pull request start a preview environment that builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the container's copy in the preview environment only when `--auto-deploy` is also enabled on the container. See [Enable Preview Environment](/getting-started/guides/use-cases/preview-environments#enable-preview-environment).
 
 ### Clone Container
 

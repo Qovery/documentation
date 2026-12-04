@@ -158,7 +158,7 @@ Qovery's own MCP server is added here automatically, organization-scoped and rea
 The **Domains** tab of your organization lists the custom domains of every project and environment. Only organization admins and owners can open it.
 
 - **New domain**: enter the domain, choose whether to generate a certificate and whether it is behind a CDN, then add one route per service. All the routes of a domain must be in the same environment. The modal shows the CNAME record to create.
-- **Edit** and **Delete**: change or remove a domain on every service that serves it. Creating or editing a domain does not deploy anything: redeploy the impacted services to apply it.
+- **Edit** and **Delete**: change or remove a domain on every service that serves it. Creating, editing or deleting a domain does not deploy anything: redeploy the impacted services to apply the change.
 - **Check DNS records**: check the DNS records of the domains on the page.
 
 To route one domain to several services by path, the environment must use one router for all its services. See [Share a Custom Domain Between Services](/configuration/environment#share-a-custom-domain-between-services).

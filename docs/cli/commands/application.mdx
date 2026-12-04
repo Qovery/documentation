@@ -50,6 +50,14 @@ qovery application deploy \
   --commit-id latest
 ```
 
+Deploy a specific image tag, for an application that runs a registry image (see [Switch Between Git and a Registry Image](/configuration/application#switch-between-git-and-a-registry-image)). Without `--tag`, the stored tag is deployed. `--tag` cannot be combined with `--commit-id`, and applies only to an application that runs an image:
+
+```bash
+qovery application deploy \
+  --application "my-api" \
+  --tag "1.4.3"
+```
+
 Deploy multiple applications at once:
 
 ```bash
@@ -203,10 +211,10 @@ The `application` command also has the following subcommand groups for more adva
 - **`qovery application env`**: manage environment variables and secrets (`list`, `create`, `update`, `delete`, `alias`, `override`)
 - **`qovery application external-secret`**: manage external secrets (`create`, `update`, `delete`)
 
-{/* BEGIN GENERATED: qovery application --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery application --help, CLI v1.189.1 */}
 ## Command reference
 
-Generated from `qovery application --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](/cli/commands/overview#global-flags).
+Generated from `qovery application --help` (CLI v1.189.1). Every command also accepts `-h, --help` and the [global flags](/cli/commands/overview#global-flags).
 
 ### `qovery application`
 
@@ -301,6 +309,7 @@ qovery application deploy [flags]
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
+| `--tag` | `-t` | string |  |  | Application Image Tag (applications that run an image only) |
 | `--watch` | `-w` | bool |  |  | Watch application status until it's ready or an error occurs |
 
 ### `qovery application domain`
@@ -697,6 +706,7 @@ qovery application update [flags]
 |------|-------|------|---------|----------|-------------|
 | `--application` | `-n` | string |  | Yes | Application Name |
 | `--auto-deploy` |  | bool |  |  | Application Auto Deploy |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets |
 | `--branch` |  | string |  |  | Application Git Branch |
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |

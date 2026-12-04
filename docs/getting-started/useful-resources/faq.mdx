@@ -48,6 +48,10 @@ description: "Answers to common questions about projects and environments, datab
     You have to create N CNAME, one per custom domain.
   </Accordion>
 
+  <Accordion title="Can several services share one custom domain?">
+    Yes, each service on its own path, when the services are in the same environment and the environment uses one router for all its services. Older environments use one router per service and must be migrated first. See [Share a Custom Domain Between Services](/configuration/environment#share-a-custom-domain-between-services).
+  </Accordion>
+
   <Accordion title="How do you support new Kubernetes version?">
     The Qovery team manages your Kubernetes cluster's upgrade, and you don't have to think about it. Upgrades from one minor Kubernetes version to another require a good amount of tests to make sure everything goes smoothly with zero interruptions for your app. This is why Qovery always provides 1 or 2 minor versions below the last one offered by the cloud provider. Our goal is to guarantee you the maximum uptime.
 

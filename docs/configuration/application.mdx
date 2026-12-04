@@ -33,6 +33,8 @@ Qovery pulls a pre-built container image from your configured registry and deplo
   Management](/configuration/organization/container-registry).
 </Note>
 
+An application can change its source after creation, in either direction, without being recreated: see [Switch Between Git and a Registry Image](#switch-between-git-and-a-registry-image).
+
 ## Build a Container from Git
 
 A container service can also take its image from a Git repository with a Dockerfile: Qovery builds the image from the deployed commit. Set `source.git_repository` with the API (`POST /environment/{environmentId}/container` or `PUT /container/{containerId}`), or on the Terraform `qovery_container` resource (provider 1.10.0 or later, 1.11.0 for `auto_deploy`, `auto_preview` and deployment restrictions). The environment's cluster needs a build registry, or the API returns 400, and Qovery engine v1.417.0 or later, or the deployment fails. Two settings start at `false` when you create the container from Git or switch it to Git without them. With the API, an update that keeps the Git source and leaves them out keeps their values:
@@ -43,6 +45,179 @@ A container service can also take its image from a Git repository with a Dockerf
 Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform.
 
 With Terraform, leaving `deployment_restrictions` out of a `qovery_container` deletes the restrictions Qovery holds for it, rules added through the API included. To keep rules managed outside Terraform, add `lifecycle { ignore_changes = [deployment_restrictions] }`: see [Filtering Commits](/configuration/deployment/auto-deploy#filtering-commits).
+
+## Switch Between Git and a Registry Image
+
+An application can move from a Git repository that Qovery builds to a prebuilt image from a container registry, and back, without being recreated. A container can switch too, with the CLI (`qovery service switch-source --container`) or the API. Jobs switch the same way: see [Cron Job](/configuration/cronjob#switch-between-git-and-a-registry-image) and [Lifecycle Job](/configuration/lifecycle-job#switch-between-git-and-a-registry-image).
+
+### What stays and what changes
+
+The application stays the same service. It keeps its ID, internal host, domains and certificates, variables and secrets, volumes and Kubernetes names, and its built-in variables keep the `QOVERY_APPLICATION_` prefix.
+
+The switch does not deploy. The next deployment uses the new source.
+
+- A switch to an image deletes the Git repository link and the build settings.
+- `QOVERY_APPLICATION_<ID>_GIT_COMMIT_ID` and `QOVERY_APPLICATION_<ID>_GIT_BRANCH` exist with either source. With an image source, their values are empty.
+- The image must be in a container registry of the application's organization. A registry of another organization returns 404, without its name.
+
+<Warning>
+  An application that runs an image needs Qovery engine v1.425.0 or later on the cluster. Creating, switching and cloning an application with an image source work with any engine version. On an older engine, the deployment fails and the application does not change in the cluster. Other services in the same deployment may not be deployed either.
+</Warning>
+
+### Auto-deploy and auto-preview
+
+A switch never turns a trigger on by itself. When the request leaves them out:
+
+- A switch to Git sets `auto_deploy` and `auto_preview` to `false`.
+- A switch to an image sets `auto_preview` to `false`.
+
+On a switch, a value sent equal to the stored one counts as left out. A request built from the response of `GET /application/{applicationId}` therefore turns nothing on. A different value is applied: `auto_preview: true` on any switch, or `auto_deploy: true` on a switch to Git. To turn a trigger back on after a switch, update the application again.
+
+What a trigger does depends on the source:
+
+- With a Git source, `auto_deploy` deploys the application on each push to its branch (see [Auto-Deploy](/configuration/deployment/auto-deploy)), and `auto_preview` builds the pull request's code in a preview environment (see [Enable Preview Environment](/getting-started/guides/use-cases/preview-environments#enable-preview-environment)).
+- With an image source, `auto_deploy` is always `false`: nothing redeploys the application when a new tag is pushed. Sending `auto_deploy: true` with an image source returns 400, on create and on update. Deploy a new tag yourself, as described in [Deploy an image tag](#deploy-an-image-tag).
+
+### Switch the source
+
+<Tabs>
+  <Tab title="Console">
+<Steps>
+  <Step title="Open the source settings">
+    Open the application, then **Settings** > **General**. The **Source** section shows the current source in the **Application source** field.
+  </Step>
+
+  <Step title="Choose the new source">
+    Select **Git provider** or **Container Registry**, then fill in the source:
+
+    - **Git provider**: provider, repository, branch, root application path and Dockerfile path.
+    - **Container Registry**: registry, image name and image tag.
+  </Step>
+
+  <Step title="Save and confirm">
+    Save the settings. Console asks you to confirm the source change by entering the application name. If auto-deploy or preview environments are on, the confirmation warns that the switch turns them off. The new source is used from the next deployment.
+  </Step>
+
+  <Step title="Deploy">
+    Deploy the application to run the new source.
+  </Step>
+</Steps>
+
+For an application that runs an image, the **Build settings** and **Deployment restrictions** pages are not available: Console redirects to **General**.
+  </Tab>
+
+  <Tab title="CLI">
+    `qovery service switch-source` needs CLI v1.189.1 or later. Switch to an image:
+
+    ```bash
+    qovery service switch-source \
+      --application "my-app" \
+      --image-registry "my-registry" \
+      --image-name "my-org/my-app" \
+      --image-tag "1.4.2"
+    ```
+
+    Switch back to Git. Add `--deploy --watch` to deploy right after the switch:
+
+    ```bash
+    qovery service switch-source \
+      --application "my-app" \
+      --git-repository "https://github.com/my-org/my-app" \
+      --git-branch "main" \
+      --deploy --watch
+    ```
+
+    See [`qovery service`](/cli/commands/service#switch-service-source) for all flags and their defaults.
+  </Tab>
+
+  <Tab title="API">
+    Send `source` in `PUT /application/{applicationId}`. Send exactly one of `image` or `git_repository`: both, or neither, returns 400.
+
+    To an image:
+
+    ```json
+    "source": {
+      "image": {
+        "registry_id": "REPLACE_WITH_REGISTRY_ID",
+        "image_name": "my-org/my-app",
+        "tag": "1.4.2"
+      }
+    }
+    ```
+
+    To a Git repository:
+
+    ```json
+    "source": {
+      "git_repository": {
+        "url": "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO.git",
+        "provider": "GITHUB",
+        "branch": "main",
+        "root_path": "/",
+        "dockerfile_path": "Dockerfile"
+      }
+    }
+    ```
+
+    - `source` switches the source. The flat `git_repository`, `dockerfile_path`, `docker_target_build_stage`, `build_mode` and `build_settings` fields never do.
+    - When `source` is not sent, the stored source is kept. A `source` that repeats the stored source is ignored.
+    - With an image source, send none of the flat `git_repository`, `dockerfile_path`, `docker_target_build_stage` or `build_settings`: the API returns 400 naming `source`. `build_mode` is ignored. A `null` value counts as not sent.
+    - With a Git source, the flat fields are accepted. `source` and the flat fields both asking for a change returns 400, unless both name the same repository and Dockerfile.
+    - On an application that already has an image source, `source.image.registry_id` can be left out: the stored registry is kept. A switch from Git requires it.
+    - A body built from the `GET /application/{applicationId}` response is accepted as is, with either source.
+
+    You can also create an application from an image: send `source` instead of `git_repository` in `POST /environment/{environmentId}/application`. Sending both, or neither, returns 400.
+  </Tab>
+
+  <Tab title="Terraform">
+    Provider 1.12.0 or later. On a [`qovery_application`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/application), set `source.image` instead of `git_repository`:
+
+    ```hcl
+    resource "qovery_application" "my_app" {
+      environment_id = "<environmentId>"
+      name           = "my-app"
+
+      source = {
+        image = {
+          registry_id = "<registryId>"
+          image_name  = "my-org/my-app"
+          tag         = "1.4.2"
+        }
+      }
+
+      ports = [
+        {
+          internal_port       = 8080
+          publicly_accessible = false
+        }
+      ]
+
+      healthchecks = {}
+    }
+    ```
+
+    Going from `git_repository` to `source.image`, and back, updates the application in place. It keeps its ID, domains and variables, and the next deployment uses the new source. To go back to Git, remove `source` and add `git_repository`.
+
+    - `auto_deploy` defaults to `false` with `source.image`.
+    - The plan rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`, `deployment_restrictions` and `auto_deploy = true` next to `source.image`.
+    - Qovery turns `auto_preview` off on a switch. The provider sets it back with a second update, so previews stay off until that update lands.
+    - Configurations written with earlier releases plan no change.
+  </Tab>
+</Tabs>
+
+### Deploy an image tag
+
+An application with an image source deploys the stored tag. To deploy another tag:
+
+```bash
+qovery application deploy -n my-app --tag 1.4.3 --watch
+```
+
+With the API, send `image_tag` in `POST /application/{applicationId}/deploy` or in `POST /environment/{environmentId}/service/deploy`. When `image_tag` is not sent, the stored tag is deployed.
+
+- `--tag` applies only to an application that runs an image, and cannot be combined with `--commit-id`.
+- `image_tag` for an application with a Git source returns 400. `git_commit_id` is ignored for an application with an image source.
+- `POST /organization/{organizationId}/container/deploy` does not redeploy applications. `POST /organization/{organizationId}/container/preview` clones the environments its containers select. In each clone, an application with an image source running the pushed `image_name` gets the new tag, as a container does.
 
 ## Creating an Application
 
@@ -139,6 +314,8 @@ With Terraform, leaving `deployment_restrictions` out of a `qovery_container` de
     ```bash
     qovery application deploy -n my-app --watch
     ```
+
+    To run a prebuilt image from the same request instead, send `source.image` (`registry_id`, `image_name` and `tag`) in place of `git_repository`. See [Switch Between Git and a Registry Image](#switch-between-git-and-a-registry-image), which also covers the engine version it needs.
 
     **From a container registry**, use `qovery container create`. Get the registry ID with `qovery container registry list`. `--port` exposes the port publicly:
 

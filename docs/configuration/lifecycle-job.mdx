@@ -175,6 +175,104 @@ qovery lifecycle list --environment "$ENVIRONMENT_NAME"
 
 Your job is listed with its status. A status that ends with `ERROR` means the run failed: see [Deployment Logs](/configuration/deployment/logs). With the API, `GET /job/{jobId}/status` returns the same value in `state`.
 
+## Switch Between Git and a Registry Image
+
+A lifecycle job can move from a Git repository that Qovery builds to a prebuilt image from a container registry, and back, without being recreated. It keeps its ID, schedule, lifecycle events and variables.
+
+The switch does not deploy. The next deployment uses the new source.
+
+- A switch from Git to an image removes the job's Git repository link and its Dockerfile settings (`dockerfile_path`, `dockerfile_raw` and `docker_target_build_stage`). When `build_settings` is not sent, the build settings reset to the cluster defaults.
+- A switch to Git sends `git_repository` and a Dockerfile, as on create. When `build_settings` is not sent, the job keeps its stored build settings, or the cluster defaults when none are stored.
+- The job gets the built-in variables it is missing for its new source: `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for Git, `QOVERY_JOB_<ID>_TAG` for an image. The variables of the previous source are kept, with empty values. `<ID>` is `Z` followed by the first 8 characters of the job ID, in upper case, not the full job ID.
+- The image must be in a container registry of the job's organization. A registry of another organization returns 404, without its name. An `image_name` with a `tag` that the registry does not have returns 400.
+
+### Auto-deploy and auto-preview
+
+A switch never turns a trigger on by itself. When the request leaves them out, `auto_deploy` and `auto_preview` are set to `false`, on a switch from Git to an image and from an image to Git.
+
+`auto_deploy` deploys the job on each new commit with a Git source, and on each new image tag with an image source. This differs from an [application](/configuration/application#auto-deploy-and-auto-preview), which does not auto-deploy on a new tag.
+
+### Switch the source
+
+<Tabs>
+  <Tab title="Console">
+    Open the lifecycle job, then **Settings** > **General**. In the **Source** section, choose **Git provider** or **Container Registry** in the **Application source** field, fill in the source, and save. Console asks you to confirm the source change by entering the job name. If auto-deploy or preview environments are on, the confirmation warns that the switch turns them off. Deploy the environment, or the job, to use the new source.
+
+    Console does not offer the choice for a lifecycle job created from a Terraform or CloudFormation template: it stays on its Git source.
+  </Tab>
+
+  <Tab title="CLI">
+    `qovery service switch-source` needs CLI v1.189.1 or later. Switch to an image:
+
+    ```bash
+    qovery service switch-source \
+      --lifecycle "db-migration" \
+      --image-registry "my-registry" \
+      --image-name "my-org/db-migration" \
+      --image-tag "1.4.2"
+    ```
+
+    Switch back to Git. Add `--deploy --watch` to deploy right after the switch:
+
+    ```bash
+    qovery service switch-source \
+      --lifecycle "db-migration" \
+      --git-repository "https://github.com/my-org/db-migration" \
+      --git-branch "main" \
+      --deploy --watch
+    ```
+
+    See [`qovery service`](/cli/commands/service#switch-service-source) for all flags and their defaults.
+  </Tab>
+
+  <Tab title="API">
+    Send `source` in `PUT /job/{jobId}`. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
+
+    To an image:
+
+    ```json
+    "source": {
+      "image": {
+        "registry_id": "REPLACE_WITH_REGISTRY_ID",
+        "image_name": "REPLACE_WITH_IMAGE_NAME",
+        "tag": "REPLACE_WITH_IMAGE_TAG"
+      }
+    }
+    ```
+
+    To a Git repository:
+
+    ```json
+    "source": {
+      "docker": {
+        "git_repository": {
+          "url": "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO.git",
+          "owner": "REPLACE_WITH_OWNER",
+          "name": "REPLACE_WITH_REPO",
+          "branch": "main",
+          "provider": "GITHUB"
+        },
+        "dockerfile_path": "Dockerfile"
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Terraform">
+    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set either `source.image` or `source.docker`. Changing from one to the other updates the job in place. Configurations written with earlier releases plan no change.
+
+    ```hcl
+    source = {
+      image = {
+        registry_id = "<registryId>"
+        name        = "<imageName>"
+        tag         = "<tag>"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
 ## Configuration
 
 ### General Settings

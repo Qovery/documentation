@@ -227,6 +227,10 @@ You need the permission to deploy the environment. The migration is not offered 
   <Step title="Migrate">
     Click **Migrate and redeploy**. Back in the domain, **Add route** is available again: add the routes of the other services and create the domain. Each route is served by the service's default port. Qovery checks each route for conflicts with the other routes of the domain before adding it.
   </Step>
+
+  <Step title="Configure DNS and redeploy">
+    Create the CNAME record shown in the modal. Creating the domain does not deploy anything: redeploy the impacted services so the new routes serve traffic.
+  </Step>
 </Steps>
   </Tab>
 

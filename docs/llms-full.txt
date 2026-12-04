@@ -27366,6 +27366,8 @@ Changing this setting after the cluster has been deployed, requires manual inter
 
 **Description:** Offers the hybrid post-quantum TLS key exchange `X25519MLKEM768` on the cluster's Envoy Gateway HTTPS listener, before `X25519` and `P-256`.
 
+It is available on non-production clusters only. Setting it to `true` on a production cluster is refused, and a cluster with it on can't be switched to production until it is turned off.
+
 It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway). That setting deploys Gateway API but does not move services to it: a service gets the new key exchange only if it is exposed through Gateway API. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on. Services still exposed through Ingress NGINX keep their key exchange.
 
 - `true`: clients that support `X25519MLKEM768` negotiate it. Other clients keep using `X25519` or `P-256`.

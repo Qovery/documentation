@@ -203,6 +203,7 @@ For an application that runs an image, the **Build settings** and **Deployment r
     - The plan rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`, `deployment_restrictions` and `auto_deploy = true` next to `source.image`.
     - Qovery turns `auto_preview` off on a switch. The provider sets it back with a second update, so previews stay off until that update lands.
     - Configurations written with earlier releases plan no change.
+    - The configuration is the desired state. After a switch made with the Console, the CLI or the API, update it to match (add `source.image` and remove `git_repository`, or the reverse), then run `terraform plan` to check that it reports no change.
   </Tab>
 </Tabs>
 

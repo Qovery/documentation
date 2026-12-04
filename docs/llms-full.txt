@@ -36031,6 +36031,7 @@ For an application that runs an image, the **Build settings** and **Deployment r
     - The plan rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`, `deployment_restrictions` and `auto_deploy = true` next to `source.image`.
     - Qovery turns `auto_preview` off on a switch. The provider sets it back with a second update, so previews stay off until that update lands.
     - Configurations written with earlier releases plan no change.
+    - The configuration is the desired state. After a switch made with the Console, the CLI or the API, update it to match (add `source.image` and remove `git_repository`, or the reverse), then run `terraform plan` to check that it reports no change.
   </Tab>
 </Tabs>
 
@@ -37749,6 +37750,8 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
   <Tab title="Terraform">
     Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
 
+    The configuration is the desired state. After a switch made with the Console, the CLI or the API, change `source` in the configuration to match, then run `terraform plan` to check that it reports no change.
+
     ```hcl
     source = {
       image = {
@@ -38192,6 +38195,8 @@ A switch never turns a trigger on by itself. When the request leaves them out, `
 
   <Tab title="Terraform">
     Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
+
+    The configuration is the desired state. After a switch made with the Console, the CLI or the API, change `source` in the configuration to match, then run `terraform plan` to check that it reports no change.
 
     ```hcl
     source = {

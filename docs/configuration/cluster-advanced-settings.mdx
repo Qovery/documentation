@@ -235,7 +235,7 @@ Running in fewer zones cuts the cross-zone traffic between nodes and, on AWS and
 **Default Value:** `3`
 
 <Warning>
-Set this setting before the first deployment of the cluster: it cannot be changed afterwards. To change the number of zones, create a new cluster and clone your environments into it. A value below `3` is refused on production clusters, and on AWS clusters that do not use Karpenter.
+Set this setting before the first deployment of the cluster: it cannot be changed afterwards. To change the number of zones, create a new cluster and clone your environments into it. Production clusters run in `2` or `3` zones: a single zone is refused on a production cluster, and a cluster created with a single zone can't be switched to production. A value below `3` is also refused on AWS clusters that do not use Karpenter.
 </Warning>
 
 <a id="loki-log-retention-in-week"></a>

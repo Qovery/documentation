@@ -64,10 +64,10 @@ Deploy on Kubernetes, AWS, GCP, Scaleway, or Azure without picking a lane. Descr
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Ready to build the future of your infrastructure?</h3>
-    <p className="cta-banner-subtitle">Kubernetes on AWS, GCP, Azure, or Scaleway. Managed by Qovery. No expertise required. 14-day free trial, no credit card required.</p>
+    <h3>Deploy on your own cloud</h3>
+    <p className="cta-banner-subtitle">No credit card to sign up. The Free plan runs on a cluster you already have.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Start for free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=introduction" className="cta-banner-button">Start free</a>
 </div>
 
 # Get Started with Qovery
@@ -151,10 +151,10 @@ Choose your deployment path. To try Qovery first, [ask your coding agent to depl
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Your own Kubernetes cluster, ready in 30 minutes</h3>
-    <p className="cta-banner-subtitle">No cloud expertise needed. Qovery handles provisioning, upgrades, and guardrails. Free to start, no credit card required.</p>
+    <h3>Get started on your own cloud</h3>
+    <p className="cta-banner-subtitle">No credit card to sign up. The Free plan is for a cluster you already run.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Start for free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=quickstart" className="cta-banner-button">Start free</a>
 </div>
 
 # Deploy with AI Agent
@@ -373,10 +373,10 @@ The Skill deploys. The MCP Server operates. Use both together. [→ MCP Server](
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Let your AI agent deploy, under your control</h3>
-    <p className="cta-banner-subtitle">Qovery runs on your cloud, your cluster, your rules. Set guardrails and RBAC. Your agent operates within them. No vendor lock-in.</p>
+    <h3>Let your coding agent deploy, under your rules</h3>
+    <p className="cta-banner-subtitle">Qovery runs on your cloud. Set guardrails and RBAC, then the agent works inside them. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Create free account →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=ai-agent" className="cta-banner-button">Start free</a>
 </div>
 
 # Try Qovery on Your Laptop with a Coding Agent
@@ -903,6 +903,14 @@ This means **one control plane** for your entire cloud infrastructure.
   </Card>
 </CardGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Try this on your own account</h3>
+    <p className="cta-banner-subtitle">Same control plane as above, on your cloud. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=how-it-works" className="cta-banner-button">Start free</a>
+</div>
+
 # Core Concepts
 Source: https://www.qovery.com/docs/getting-started/basic-concepts
 
@@ -1210,6 +1218,14 @@ QOVERY_DATABASE_MY_DB_CONNECTION_URI
   </Card>
 </CardGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy using these building blocks</h3>
+    <p className="cta-banner-subtitle">Create an account and launch your first app. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=basic-concepts" className="cta-banner-button">Start free</a>
+</div>
+
 # Test & Learn Locally
 Source: https://www.qovery.com/docs/getting-started/quickstart/docker
 
@@ -1480,6 +1496,14 @@ This command removes the local k3s cluster and all Qovery components from your m
     Learn about projects, environments, and services
   </Card>
 </CardGroup>
+
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>When the local demo is enough, move to your cloud</h3>
+    <p className="cta-banner-subtitle">Same CLI and same workflow. The Free plan covers a cluster you already run. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=docker" className="cta-banner-button">Start free</a>
+</div>
 
 # Create Your Cluster
 Source: https://www.qovery.com/docs/getting-started/quickstart/cloud
@@ -9730,10 +9754,10 @@ Qovery offers **two approaches** to create and manage ephemeral environments, de
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Stop configuring ephemeral environments manually</h3>
-    <p className="cta-banner-subtitle">Qovery auto-creates a full-stack preview environment for every pull request and destroys it on merge. Enable it in 10-15 minutes, no CI/CD changes required.</p>
+    <h3>A preview environment for every pull request</h3>
+    <p className="cta-banner-subtitle">Qovery creates a full-stack preview on open and destroys it on merge. About 10-15 minutes to enable the built-in option, no CI/CD rewrite. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Start for free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=ephemeral-environment" className="cta-banner-button">Start free</a>
 </div>
 
 # Set Up Preview Environments for Every Pull Request
@@ -11031,6 +11055,14 @@ Watch your application come to life:
 <Tip>
 **Check Logs First**: When troubleshooting, always check application logs - they contain valuable debugging information.
 </Tip>
+
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy your first app on your own cloud</h3>
+    <p className="cta-banner-subtitle">Create an account and follow the steps on this page. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=deploy-your-first-application" className="cta-banner-button">Start free</a>
+</div>
 
 # Create a Database
 Source: https://www.qovery.com/docs/getting-started/guides/getting-started/connect-database
@@ -18410,6 +18442,14 @@ Part 2 will compare this Rust implementation's performance against an equivalent
     Configure application settings
   </Card>
 </CardGroup>
+
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy this Rust API on your own cluster</h3>
+    <p className="cta-banner-subtitle">Create an account and ship it with Qovery. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=rust-api-part-1" className="cta-banner-button">Start free</a>
+</div>
 
 # Run a Microservices Monorepo Without Rebuilding Everything
 Source: https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/microservices-monorepo
@@ -32467,6 +32507,14 @@ Deleting the cluster in Qovery removes only its Qovery configuration. The Operat
   </Accordion>
 </AccordionGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Connect the cluster you already run</h3>
+    <p className="cta-banner-subtitle">BYOK is available on the Free plan. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=byok" className="cta-banner-button">Start free</a>
+</div>
+
 # Supported cluster setups for your own cluster
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/byok-supported-setups
 
@@ -34624,6 +34672,14 @@ GHCR integrates seamlessly with GitHub Actions for CI/CD workflows:
     Public container registry option
   </Card>
 </CardGroup>
+
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy a GHCR image to your own cluster</h3>
+    <p className="cta-banner-subtitle">Connect GitHub Container Registry and ship the image from this guide. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=github-cr" className="cta-banner-button">Start free</a>
+</div>
 
 # GitLab Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/gitlab-cr
@@ -59347,10 +59403,10 @@ The API token has the same permissions as the role you selected during creation:
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Manage your infrastructure and applications with natural language</h3>
-    <p className="cta-banner-subtitle">Ask Claude to list environments, check application status, tail logs, or trigger a deploy. All through Qovery's MCP Server. No kubectl needed.</p>
+    <h3>Talk to your infrastructure from Claude or ChatGPT</h3>
+    <p className="cta-banner-subtitle">List environments, tail logs, or trigger a deploy through the Qovery MCP server. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Try Qovery free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=mcp-server" className="cta-banner-button">Start free</a>
 </div>
 
 # Securing AI Agent Access
@@ -63185,10 +63241,10 @@ qovery log
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Your entire infrastructure, one terminal command away</h3>
-    <p className="cta-banner-subtitle">Deploy, manage, and monitor without ever opening a Kubernetes dashboard. Qovery turns complex cluster operations into simple CLI calls.</p>
+    <h3>Deploy from your terminal</h3>
+    <p className="cta-banner-subtitle">Create an account, install the CLI, and ship without opening a Kubernetes dashboard. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Get started free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=cli-overview" className="cta-banner-button">Start free</a>
 </div>
 
 # Commands Overview

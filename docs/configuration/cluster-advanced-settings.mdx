@@ -1899,6 +1899,30 @@ With the setting on, the handshake completes and the output names `X25519MLKEM76
 
 **Default Value:** `false`
 
+#### FAQ
+
+##### How do I turn on post-quantum key exchange?
+
+On a non-production cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
+
+##### Why is it refused on a production cluster?
+
+The setting is available on non-production clusters only. Qovery refuses `true` on a production cluster, and a cluster with the setting on can't be switched to production until it is turned off. For the plan for every cluster, see the [post-quantum TLS security advisory](https://www.qovery.com/security/advisories/2026-12-01-post-quantum-tls).
+
+##### Do I need to redeploy after changing it?
+
+Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) also need an environment redeploy after the cluster deploy, and keep the previous key exchange until then. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
+
+##### How do I check that it works?
+
+With OpenSSL 3.5 or later, connect to the cluster's Envoy Gateway load balancer directly, not through a proxy such as Cloudflare, and offer only `X25519MLKEM768`:
+
+```bash
+openssl s_client -groups X25519MLKEM768 -connect <Envoy Gateway load balancer address>:443 -servername <host>
+```
+
+With the setting on, the handshake completes and the output names `X25519MLKEM768` as the negotiated group. With the setting off, the handshake fails.
+
 <a id="envoy-controller-custom-http-errors"></a>
 
 ### envoy.controller.custom_http_errors

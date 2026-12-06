@@ -1,6 +1,6 @@
 ---
 title: "Ephemeral Environments"
-description: "Create on-demand temporary environments for development, testing, and E2E testing with automated CI/CD workflows"
+description: "Create ephemeral environments (preview environments) on demand: one per pull request, CI test run or coding agent change, deleted when no longer needed."
 ---
 import PracticeTraining from "/snippets/practice-in-training.mdx";
 import TryDemo from "/snippets/try-demo-console.mdx";
@@ -11,6 +11,8 @@ import SignupCta from "/snippets/signup-cta.mdx";
 Ephemeral environments are temporary, isolated environments that are automatically created for specific purposes (like feature development or testing) and destroyed when no longer needed. They provide developers with production-like environments without the cost and complexity of maintaining permanent infrastructure.
 
 Ephemeral environments (also called Preview Environments) are automatically created when you open a pull request and deleted when it's merged or closed, giving you on-demand testing environments that mirror your production setup.
+
+Related: [Qovery ephemeral environments](https://www.qovery.com/solutions/ephemeral-environments), for an overview of how they work and a FAQ.
 
 <TryDemo tour="preview" label="A 1-minute guided tour: one environment for every pull request." />
 
@@ -93,5 +95,20 @@ Qovery offers **two approaches** to create and manage ephemeral environments, de
     **Time to setup:** 1-2 hours
   </Card>
 </CardGroup>
+
+## Coding Agents and Pull Requests
+
+A preview environment is created for every pull request that targets the blueprint's base branch, whoever opened it. A pull request opened by a coding agent such as Claude Code, Cursor or Codex therefore gets its own isolated environment and URL, like one opened by a developer, and it is deleted when the pull request is merged or closed. Reviewers check the running change before merging, without sharing staging with the agent's work.
+
+An agent can also set up and manage preview environments itself:
+
+- With the [Qovery Agent Skills](/getting-started/quickstart/agent-skills), the `qovery-preview` skill finds or creates the blueprint environment, enables previews and creates a preview for a given pull request. See [Preview Environments](/getting-started/guides/use-cases/preview-environments#quick-path-preview-environments-on-your-existing-cluster).
+- Give the agent a scoped [API Policy Token](/configuration/organization/api-policy-token) instead of an admin token.
+
+<Warning>
+A preview environment runs the pull request's code with the blueprint's variables and secrets. Keep secrets out of the blueprint if pull requests can come from people or agents you do not trust.
+</Warning>
+
+For the overview of preview environments for agent pull requests, see [AI CI/CD](https://www.qovery.com/solutions/ai-cicd).
 
 <SignupCta title="A preview environment for every pull request" subtitle="Qovery creates a full-stack preview on open and destroys it on merge. About 10-15 minutes to enable the built-in option, no CI/CD rewrite. No credit card to sign up." campaign="ephemeral-environment" />

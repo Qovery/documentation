@@ -5766,6 +5766,8 @@ Qovery implements comprehensive encryption strategies to protect your data throu
 
 Backups and restore are frequently a nightmare to setup, especially for databases. Qovery helps you get this part **always automatically managed by the Cloud provider**.
 
+Backups cover data loss. To keep serving traffic when a zone, a region or a cloud provider fails, see [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery), including how to [run a disaster recovery drill](https://www.qovery.com/docs/configuration/disaster-recovery#run-a-disaster-recovery-drill).
+
 <AccordionGroup>
   <Accordion title="Application Rollback" icon="container-storage">
     Container applications maintain rollback capabilities through **container image retention**:
@@ -9658,13 +9660,15 @@ You can use both: the EKS MCP Server for cluster-level investigation by the plat
 # Ephemeral Environments
 Source: https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment
 
-> Create on-demand temporary environments for development, testing, and E2E testing with automated CI/CD workflows
+> Create ephemeral environments (preview environments) on demand: one per pull request, CI test run or coding agent change, deleted when no longer needed.
 
 ## Overview
 
 Ephemeral environments are temporary, isolated environments that are automatically created for specific purposes (like feature development or testing) and destroyed when no longer needed. They provide developers with production-like environments without the cost and complexity of maintaining permanent infrastructure.
 
 Ephemeral environments (also called Preview Environments) are automatically created when you open a pull request and deleted when it's merged or closed, giving you on-demand testing environments that mirror your production setup.
+
+Related: [Qovery ephemeral environments](https://www.qovery.com/solutions/ephemeral-environments), for an overview of how they work and a FAQ.
 
 <Card title="Try it in the demo console" icon="play" href="https://console-demo.qovery.com/?tour=preview&utm_source=docs&utm_medium=try-it&utm_content=preview" horizontal>
   A 1-minute guided tour: one environment for every pull request. No account needed. Sample data, every feature turned on.
@@ -9752,6 +9756,21 @@ Qovery offers **two approaches** to create and manage ephemeral environments, de
   </Card>
 </CardGroup>
 
+## Coding Agents and Pull Requests
+
+A preview environment is created for every pull request that targets the blueprint's base branch, whoever opened it. A pull request opened by a coding agent such as Claude Code, Cursor or Codex therefore gets its own isolated environment and URL, like one opened by a developer, and it is deleted when the pull request is merged or closed. Reviewers check the running change before merging, without sharing staging with the agent's work.
+
+An agent can also set up and manage preview environments itself:
+
+- With the [Qovery Agent Skills](https://www.qovery.com/docs/getting-started/quickstart/agent-skills), the `qovery-preview` skill finds or creates the blueprint environment, enables previews and creates a preview for a given pull request. See [Preview Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#quick-path-preview-environments-on-your-existing-cluster).
+- Give the agent a scoped [API Policy Token](https://www.qovery.com/docs/configuration/organization/api-policy-token) instead of an admin token.
+
+<Warning>
+A preview environment runs the pull request's code with the blueprint's variables and secrets. Keep secrets out of the blueprint if pull requests can come from people or agents you do not trust.
+</Warning>
+
+For the overview of preview environments for agent pull requests, see [AI CI/CD](https://www.qovery.com/solutions/ai-cicd).
+
 <div className="cta-banner">
   <div className="cta-banner-text">
     <h3>A preview environment for every pull request</h3>
@@ -9760,14 +9779,16 @@ Qovery offers **two approaches** to create and manage ephemeral environments, de
   <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=ephemeral-environment" className="cta-banner-button">Start free</a>
 </div>
 
-# Set Up Preview Environments for Every Pull Request
+# Set Up Preview Environments (Ephemeral Environments) for Every Pull Request
 Source: https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments
 
 > Create a full-stack preview environment (services, databases, configuration) for every pull request on your own Kubernetes cluster, such as EKS, and delete it when the pull request is merged or closed.
 
 It is critical to have testing and staging environments accurately reflect production, but achieving this can be a major operational hassle. Most engineering teams use a single staging environment which makes it hard for developers to test their changes in isolation; the alternative is for DevOps teams to spin up new testing or staging environments manually and tear them down after testing is done.
 
-Qovery's Preview Environments solve this problem by automatically creating a clone of your production environment (including applications, databases and configuration) on every pull request, so you can test your changes with confidence without affecting your production.
+Qovery's Preview Environments solve this problem by automatically creating a clone of your production environment (including applications, databases and configuration) on every pull request, so you can test your changes with confidence without affecting your production. A preview environment is an ephemeral environment tied to one pull request: it is created when the pull request opens and deleted when it is merged or closed. For ephemeral environments driven from CI instead, see [Ephemeral Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment).
+
+Related: [Qovery ephemeral environments](https://www.qovery.com/solutions/ephemeral-environments), for an overview of how they work and a FAQ.
 
 Use Qovery when each pull request needs the whole stack (backend, database, configuration), not only the frontend, running on a cluster in your own cloud account.
 
@@ -27445,6 +27466,30 @@ With the setting on, the handshake completes and the output names `X25519MLKEM76
 
 **Default Value:** `false`
 
+#### FAQ
+
+##### How do I turn on post-quantum key exchange?
+
+On a non-production cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
+
+##### Why is it refused on a production cluster?
+
+The setting is available on non-production clusters only. Qovery refuses `true` on a production cluster, and a cluster with the setting on can't be switched to production until it is turned off. For the plan for every cluster, see the [post-quantum TLS security advisory](https://www.qovery.com/security/advisories/2026-12-01-post-quantum-tls).
+
+##### Do I need to redeploy after changing it?
+
+Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) also need an environment redeploy after the cluster deploy, and keep the previous key exchange until then. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
+
+##### How do I check that it works?
+
+With OpenSSL 3.5 or later, connect to the cluster's Envoy Gateway load balancer directly, not through a proxy such as Cloudflare, and offer only `X25519MLKEM768`:
+
+```bash
+openssl s_client -groups X25519MLKEM768 -connect <Envoy Gateway load balancer address>:443 -servername <host>
+```
+
+With the setting on, the handshake completes and the output names `X25519MLKEM768` as the negotiated group. With the setting off, the handshake fails.
+
 <a id="envoy-controller-custom-http-errors"></a>
 
 ### envoy.controller.custom_http_errors
@@ -35797,7 +35842,7 @@ Configure automatic cleanup of Preview Environments to control costs:
 
 ## Clone Environment
 
-Duplicate an existing environment to quickly create a copy across projects or clusters:
+Duplicate an existing environment to quickly create a copy across projects or clusters. Cloning production to another cluster is one way to create a disaster recovery standby: see [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery#keep-a-standby-environment-ready).
 
 ![Clone Environment](https://www.qovery.com/docs/images/configuration/environment/clone_environment.png)
 
@@ -39106,7 +39151,7 @@ Looking for **Managed mode**? Databases created in Managed mode before Blueprint
 
 ## Managed database (Blueprint)
 
-A managed database is provisioned through a [Blueprint](https://www.qovery.com/docs/configuration/blueprints). With a cloud provider blueprint (the catalog has them for AWS, GCP and Scaleway), the database runs as a managed service in the cloud account backing your cluster. Backup and maintenance behavior depends on the provider and the Blueprint configuration. Helm blueprints run on the cluster itself, and External blueprints provision a third-party SaaS resource (for example MongoDB Atlas).
+A managed database is provisioned through a [Blueprint](https://www.qovery.com/docs/configuration/blueprints). With a cloud provider blueprint (the catalog has them for AWS, GCP and Scaleway), the database runs as a managed service in the cloud account backing your cluster. Backup and maintenance behavior depends on the provider and the Blueprint configuration. For replication to another region or cloud and failover, see [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery). Helm blueprints run on the cluster itself, and External blueprints provision a third-party SaaS resource (for example MongoDB Atlas).
 
 The **Databases & Caches** category of the catalog includes, among others, Amazon RDS for PostgreSQL and MySQL, Amazon ElastiCache for Redis and Valkey, Google Cloud Memorystore for Redis, Scaleway Managed PostgreSQL, and Scaleway MySQL. See the [Blueprints catalog](https://www.qovery.com/docs/configuration/blueprints) for the full list and supported versions.
 
@@ -56790,14 +56835,14 @@ Applicable to applications, cronjobs, lifecycle jobs, and database containers (n
 
 Helm services support direct label/annotation configuration within chart definitions; these centralized groups don't apply.
 
-# Disaster Recovery
+# Disaster Recovery and Failover
 Source: https://www.qovery.com/docs/configuration/disaster-recovery
 
-> Best practices for building resilient, reproducible, and tested DR strategies leveraging Qovery's Infrastructure as Code capabilities
+> Plan, run and test disaster recovery and failover with Qovery: standby environments on another cluster, database replication, traffic switching and regular DR drills.
 
-Disaster Recovery (DR) planning is essential for any organization running production workloads. When Qovery sits at the core of your infrastructure orchestration, it provides powerful primitives that can significantly simplify your DR strategy and reduce the operational burden typically associated with maintaining standby environments.
+Disaster Recovery (DR) planning is essential for any organization running production workloads: when a zone, a region or a cloud provider fails, failover moves your traffic to a standby environment that is already running or ready to start. When Qovery sits at the core of your infrastructure orchestration, it provides powerful primitives that can significantly simplify your DR strategy and reduce the operational burden typically associated with maintaining standby environments.
 
-This guide provides cloud-agnostic best practices for building a robust DR plan with Qovery. Whether you deploy on AWS, Scaleway, GCP, or Azure, the principles and patterns described here apply across all supported cloud providers.
+This guide provides cloud-agnostic best practices for building a robust DR plan with Qovery, and shows how to [run a disaster recovery drill](#run-a-disaster-recovery-drill) to prove that failover works before you need it. Whether you deploy on AWS, Scaleway, GCP, or Azure, the principles and patterns described here apply across all supported cloud providers.
 
 ## Key Concepts: RTO, RPO & DR Tiers
 
@@ -57104,6 +57149,59 @@ A DR plan that has never been tested is a DR plan that does not work. Regular te
 Qovery's environment clone feature and Terraform-based approach make it easy to spin up isolated test environments for DR drills without impacting production. Use the [Qovery API](https://www.qovery.com/docs/api-reference/introduction) to automate test scenarios and measure recovery times programmatically.
 </Info>
 
+## Run a Disaster Recovery Drill
+
+A failover plan that has never been run is not a failover plan. A drill checks that the standby environment starts, that it can reach the database replica, and that the team can switch traffic and switch it back, using the same steps as in [Failover Execution via Qovery API](#failover-execution-via-qovery-api).
+
+### Keep a Standby Environment Ready
+
+Create the standby before you need it, never during an incident. Two ways to get one that matches production:
+
+- **Declared from the same code as production**: instantiate the same Terraform module with your DR values, as described in [Infrastructure as Code: The GitOps Approach](#infrastructure-as-code-the-gitops-approach).
+- **Cloned from production**: [clone the production environment](https://www.qovery.com/docs/configuration/environment#clone-environment) to the DR cluster. In the Console, choose the target cluster in the clone dialog. With the CLI, add `--cluster`:
+
+  ```bash
+  qovery environment clone \
+    --organization "My Org" --project "My Project" \
+    --environment "production" \
+    --new-environment-name "production-dr" \
+    --cluster "my-dr-cluster"
+  ```
+
+  A clone copies the configuration at the time you clone. Later changes to production are not copied, so re-clone or update the standby after each significant change, or move to the Terraform approach. The [preview environments guide](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments) uses the same cloning to create its blueprint environment.
+
+Point the standby's database variables at the replica, and its image references at the registry it will use during a failover (see CI/CD & Container Registry Strategy above).
+
+### Walk Through a Drill
+
+<Steps>
+  <Step title="Start or deploy the standby">
+    Deploy the standby environment from the Console, the [Qovery API](https://www.qovery.com/docs/api-reference/introduction) or the CLI:
+
+    ```bash
+    qovery environment deploy \
+      --organization "My Org" --project "My Project" \
+      --environment "production-dr" --watch
+    ```
+  </Step>
+  <Step title="Promote or point at the replica">
+    Follow your [failover sequence](#failover-execution-via-qovery-api): promote the replica, or point the standby at it, and update the environment variables if the endpoint changes. Promoting a replica usually stops replication from production, so plan how you rebuild it after the drill, or run the drill against a copy restored from a recent backup.
+  </Step>
+  <Step title="Switch a test hostname or run checks">
+    Point a test hostname at the DR cluster instead of the production one, or run your checks against the standby's own URLs. Check that services start, that they connect to the database, and that every image pulls from the DR registry.
+  </Step>
+  <Step title="Measure">
+    Record how long each step took and how much data the replica was behind. Compare the results with your RTO and RPO targets.
+  </Step>
+  <Step title="Revert">
+    Switch the test hostname back, stop the standby and restore replication. Update the runbook with what you found, as listed in [Testing Your DR Plan](#testing-your-dr-plan).
+  </Step>
+</Steps>
+
+### Stop the Standby Between Drills
+
+A standby that runs 24/7 costs as much as the environment it protects. Between drills, stop it with `qovery environment stop`, or let a [Deployment Rule](https://www.qovery.com/docs/configuration/deployment-rule) stop it on a schedule with its auto-stop and auto-start settings. A stopped standby has to start before it can take traffic, which adds to your RTO: keep it running if your RTO does not allow for that start time.
+
 ## Summary of Recommendations
 
 | # | Area | Recommendation |
@@ -57118,6 +57216,24 @@ Qovery's environment clone feature and Terraform-based approach make it easy to 
 | 8 | Monitoring | Monitor replication lag, backup status, DR cluster health, and DNS failover readiness continuously. |
 | 9 | Testing | Test regularly: monthly runbook reviews, quarterly partial drills, bi-annual full failovers. |
 | 10 | Documentation | Maintain up-to-date runbooks, architecture diagrams, and contact lists. Update after every DR test. |
+
+## FAQ
+
+##### What is the difference between RTO and RPO?
+
+RTO (Recovery Time Objective) is the longest downtime you accept before services are restored. RPO (Recovery Point Objective) is the most data you accept to lose, measured in time. A low RTO needs a standby that is ready to take traffic; a low RPO needs continuous database replication rather than periodic dumps. See Key Concepts: RTO, RPO & DR Tiers at the top of this page.
+
+##### How often should we run a disaster recovery drill?
+
+This guide recommends a partial failover drill every quarter, a full failover drill twice a year, and a backup restore test every month. Also run one after any significant change to the DR setup.
+
+##### How do we avoid paying for a standby that runs 24/7?
+
+Choose the DR tier your RTO actually needs: Backup & Restore and Pilot Light keep little or nothing running. A warm standby can run with fewer replicas and smaller resources than production. Between drills, stop the standby, or schedule it with a [Deployment Rule](https://www.qovery.com/docs/configuration/deployment-rule), and include its start time in your RTO.
+
+##### What does Qovery fail over, and what stays on our side?
+
+Qovery does not decide or trigger a failover. It deploys, starts, stops and updates the standby environment on its cluster, from the Console, the API, the CLI or Terraform. Each cluster serves traffic through its own gateway: traffic reaches the standby when you switch DNS or your global load balancer. Database replication, replica promotion, image replication to the DR registry and the decision to fail over stay on your side, as described in [Database Replication Strategies](#database-replication-strategies).
 
 ## Useful Resources
 

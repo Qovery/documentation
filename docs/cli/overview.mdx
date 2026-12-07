@@ -135,6 +135,30 @@ The `env create` commands (`application`, `container`, `cronjob`, `environment`,
 qovery application env create --key DATABASE_URL --value "postgres://..." --override-if-exists
 ```
 
+## Switch a Service's Source
+
+`qovery service switch-source` (CLI v1.189.1 or later) moves an application, a container, a cronjob or a lifecycle job between a Git repository and a registry image, without recreating the service:
+
+```bash
+qovery service switch-source \
+  --application "my-app" \
+  --image-registry "my-registry" \
+  --image-name "my-org/my-app" \
+  --image-tag "1.4.2"
+```
+
+Add `--deploy` (`--watch` to follow it) to deploy right after the switch. With CLI v1.189.2 or later, `--auto-deploy` and `--auto-preview` set those triggers in the same command; an application switched to an image cannot have `--auto-deploy` on. See [Switch Between Git and a Registry Image](/configuration/application#switch-between-git-and-a-registry-image) for what each kind of service keeps and changes.
+
+## Deploy an Image Application by Tag
+
+With CLI v1.189.1 or later, an application that runs a registry image ships a new version with `qovery application deploy --tag`, as containers already do with `--tag`:
+
+```bash
+qovery application deploy --application "my-app" --tag "1.4.3"
+```
+
+`--tag` cannot be combined with `--commit-id`, and only applies to an application that runs an image.
+
 ## Key Features
 
 <CardGroup cols={2}>

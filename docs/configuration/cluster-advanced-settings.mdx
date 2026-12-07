@@ -232,7 +232,7 @@ Enabling this setting creates one additional Elastic IP per NAT Gateway in your 
 
 Running in fewer zones cuts the cross-zone traffic between nodes and, on AWS and Azure, the number of NAT Gateways. Scaleway keeps its single Public Gateway whatever the value. In exchange, the cluster tolerates fewer zone failures: with 2 zones it keeps running on the remaining zone, with half of its capacity; with a single zone, a zone outage takes your applications down.
 
-**Default Value:** `3`
+**Default Value:** `3`. When you create a cluster in the Console, the **Resources** step lets you pick the number of zones: it defaults to `2`, or `3` on a production cluster.
 
 <Warning>
 Set this value before the first deployment of the cluster. It cannot be changed afterwards. To change the number of zones, create a new cluster and clone your environments into it. Production clusters run in `2` or `3` zones: a single zone is refused on a production cluster, and a cluster created with a single zone can't be switched to production. A value below `3` is also refused on AWS clusters that do not use Karpenter.

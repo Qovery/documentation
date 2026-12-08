@@ -1,11 +1,11 @@
 ---
-title: "Disaster Recovery"
-description: "Best practices for building resilient, reproducible, and tested DR strategies leveraging Qovery's Infrastructure as Code capabilities"
+title: "Disaster Recovery and Failover"
+description: "Plan, run and test disaster recovery and failover with Qovery: standby environments on another cluster, database replication, traffic switching and regular DR drills."
 ---
 
-Disaster Recovery (DR) planning is essential for any organization running production workloads. When Qovery sits at the core of your infrastructure orchestration, it provides powerful primitives that can significantly simplify your DR strategy and reduce the operational burden typically associated with maintaining standby environments.
+Disaster Recovery (DR) planning is essential for any organization running production workloads: when a zone, a region or a cloud provider fails, failover moves your traffic to a standby environment that is already running or ready to start. When Qovery sits at the core of your infrastructure orchestration, it provides powerful primitives that can significantly simplify your DR strategy and reduce the operational burden typically associated with maintaining standby environments.
 
-This guide provides cloud-agnostic best practices for building a robust DR plan with Qovery. Whether you deploy on AWS, Scaleway, GCP, or Azure, the principles and patterns described here apply across all supported cloud providers.
+This guide provides cloud-agnostic best practices for building a robust DR plan with Qovery, and shows how to [run a disaster recovery drill](#run-a-disaster-recovery-drill) to prove that failover works before you need it. Whether you deploy on AWS, Scaleway, GCP, or Azure, the principles and patterns described here apply across all supported cloud providers.
 
 ## Key Concepts: RTO, RPO & DR Tiers
 
@@ -312,6 +312,59 @@ A DR plan that has never been tested is a DR plan that does not work. Regular te
 Qovery's environment clone feature and Terraform-based approach make it easy to spin up isolated test environments for DR drills without impacting production. Use the [Qovery API](/api-reference/introduction) to automate test scenarios and measure recovery times programmatically.
 </Info>
 
+## Run a Disaster Recovery Drill
+
+A failover plan that has never been run is not a failover plan. A drill checks that the standby environment starts, that it can reach the database replica, and that the team can switch traffic and switch it back, using the same steps as in [Failover Execution via Qovery API](#failover-execution-via-qovery-api).
+
+### Keep a Standby Environment Ready
+
+Create the standby before you need it, never during an incident. Two ways to get one that matches production:
+
+- **Declared from the same code as production**: instantiate the same Terraform module with your DR values, as described in [Infrastructure as Code: The GitOps Approach](#infrastructure-as-code-the-gitops-approach).
+- **Cloned from production**: [clone the production environment](/configuration/environment#clone-environment) to the DR cluster. In the Console, choose the target cluster in the clone dialog. With the CLI, add `--cluster`:
+
+  ```bash
+  qovery environment clone \
+    --organization "My Org" --project "My Project" \
+    --environment "production" \
+    --new-environment-name "production-dr" \
+    --cluster "my-dr-cluster"
+  ```
+
+  A clone copies the configuration at the time you clone. Later changes to production are not copied, so re-clone or update the standby after each significant change, or move to the Terraform approach. The [preview environments guide](/getting-started/guides/use-cases/preview-environments) uses the same cloning to create its blueprint environment.
+
+Point the standby's database variables at the replica, and its image references at the registry it will use during a failover (see CI/CD & Container Registry Strategy above).
+
+### Walk Through a Drill
+
+<Steps>
+  <Step title="Start or deploy the standby">
+    Deploy the standby environment from the Console, the [Qovery API](/api-reference/introduction) or the CLI:
+
+    ```bash
+    qovery environment deploy \
+      --organization "My Org" --project "My Project" \
+      --environment "production-dr" --watch
+    ```
+  </Step>
+  <Step title="Promote or point at the replica">
+    Follow your [failover sequence](#failover-execution-via-qovery-api): promote the replica, or point the standby at it, and update the environment variables if the endpoint changes. Promoting a replica usually stops replication from production, so plan how you rebuild it after the drill, or run the drill against a copy restored from a recent backup.
+  </Step>
+  <Step title="Switch a test hostname or run checks">
+    Point a test hostname at the DR cluster instead of the production one, or run your checks against the standby's own URLs. Check that services start, that they connect to the database, and that every image pulls from the DR registry.
+  </Step>
+  <Step title="Measure">
+    Record how long each step took and how much data the replica was behind. Compare the results with your RTO and RPO targets.
+  </Step>
+  <Step title="Revert">
+    Switch the test hostname back, stop the standby and restore replication. Update the runbook with what you found, as listed in [Testing Your DR Plan](#testing-your-dr-plan).
+  </Step>
+</Steps>
+
+### Stop the Standby Between Drills
+
+A standby that runs 24/7 costs as much as the environment it protects. Between drills, stop it with `qovery environment stop`, or let a [Deployment Rule](/configuration/deployment-rule) stop it on a schedule with its auto-stop and auto-start settings. A stopped standby has to start before it can take traffic, which adds to your RTO: keep it running if your RTO does not allow for that start time.
+
 ## Summary of Recommendations
 
 | # | Area | Recommendation |
@@ -326,6 +379,24 @@ Qovery's environment clone feature and Terraform-based approach make it easy to 
 | 8 | Monitoring | Monitor replication lag, backup status, DR cluster health, and DNS failover readiness continuously. |
 | 9 | Testing | Test regularly: monthly runbook reviews, quarterly partial drills, bi-annual full failovers. |
 | 10 | Documentation | Maintain up-to-date runbooks, architecture diagrams, and contact lists. Update after every DR test. |
+
+## FAQ
+
+##### What is the difference between RTO and RPO?
+
+RTO (Recovery Time Objective) is the longest downtime you accept before services are restored. RPO (Recovery Point Objective) is the most data you accept to lose, measured in time. A low RTO needs a standby that is ready to take traffic; a low RPO needs continuous database replication rather than periodic dumps. See Key Concepts: RTO, RPO & DR Tiers at the top of this page.
+
+##### How often should we run a disaster recovery drill?
+
+This guide recommends a partial failover drill every quarter, a full failover drill twice a year, and a backup restore test every month. Also run one after any significant change to the DR setup.
+
+##### How do we avoid paying for a standby that runs 24/7?
+
+Choose the DR tier your RTO actually needs: Backup & Restore and Pilot Light keep little or nothing running. A warm standby can run with fewer replicas and smaller resources than production. Between drills, stop the standby, or schedule it with a [Deployment Rule](/configuration/deployment-rule), and include its start time in your RTO.
+
+##### What does Qovery fail over, and what stays on our side?
+
+Qovery does not decide or trigger a failover. It deploys, starts, stops and updates the standby environment on its cluster, from the Console, the API, the CLI or Terraform. Each cluster serves traffic through its own gateway: traffic reaches the standby when you switch DNS or your global load balancer. Database replication, replica promotion, image replication to the DR registry and the decision to fail over stay on your side, as described in [Database Replication Strategies](#database-replication-strategies).
 
 ## Useful Resources
 

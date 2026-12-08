@@ -9348,6 +9348,9 @@ paths:
   '/application/{applicationId}/status':
     get:
       summary: Get application status
+      description: |
+        Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+      deprecated: true
       operationId: getApplicationStatus
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9510,6 +9513,9 @@ paths:
       description: |
         - For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
         - For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
+
+        Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: deployApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9542,6 +9548,9 @@ paths:
       summary: Uninstall application
       description: |
         Delete the resources of an application but keep the Qovery config.
+
+        Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+      deprecated: true
       operationId: uninstallApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9583,6 +9592,9 @@ paths:
   '/application/{applicationId}/stop':
     post:
       summary: Stop application
+      description: |
+        Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+      deprecated: true
       operationId: stopApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -9606,6 +9618,9 @@ paths:
   '/application/{applicationId}/redeploy':
     post:
       summary: Redeploy application
+      description: |
+        Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: redeployApplication
       parameters:
         - $ref: '#/components/parameters/applicationId'
@@ -10564,6 +10579,9 @@ paths:
   '/container/{containerId}/status':
     get:
       summary: Get container status
+      description: |
+        Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+      deprecated: true
       operationId: getContainerStatus
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10733,6 +10751,9 @@ paths:
 
         Returns 400 when:
         - `image_tag` is sent for a container with a Git repository source, or `git_commit_id` for a container with an image source.
+
+        Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: deployContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10763,7 +10784,11 @@ paths:
   '/container/{containerId}/uninstall':
     post:
       summary: Uninstall container
-      description: Delete the resources of the container but keep Qovery configuration
+      description: |
+        Delete the resources of the container but keep Qovery configuration
+
+        Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+      deprecated: true
       operationId: uninstallContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10805,6 +10830,9 @@ paths:
   '/container/{containerId}/stop':
     post:
       summary: Stop container
+      description: |
+        Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+      deprecated: true
       operationId: stopContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -10828,6 +10856,9 @@ paths:
   '/container/{containerId}/redeploy':
     post:
       summary: Redeploy container
+      description: |
+        Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: redeployContainer
       parameters:
         - $ref: '#/components/parameters/containerId'
@@ -13219,7 +13250,11 @@ paths:
   '/job/{jobId}/deploy':
     post:
       summary: Deploy job
-      description: You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
+      description: |
+        You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
+
+        Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: deployJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13258,7 +13293,11 @@ paths:
   '/job/{jobId}/uninstall':
     post:
       summary: Uninstall job
-      description: Delete the resources of the job but keep Qovery configuration
+      description: |
+        Delete the resources of the job but keep Qovery configuration
+
+        Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+      deprecated: true
       operationId: uninstallJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13300,6 +13339,9 @@ paths:
   '/job/{jobId}/redeploy':
     post:
       summary: Redeploy job
+      description: |
+        Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+      deprecated: true
       operationId: redeployJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13360,6 +13402,9 @@ paths:
   '/job/{jobId}/stop':
     post:
       summary: Stop job
+      description: |
+        Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+      deprecated: true
       operationId: stopJob
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -13383,6 +13428,9 @@ paths:
   '/job/{jobId}/status':
     get:
       summary: Get job status
+      description: |
+        Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+      deprecated: true
       operationId: getJobStatus
       parameters:
         - $ref: '#/components/parameters/jobId'
@@ -14272,6 +14320,176 @@ paths:
       responses:
         '204':
           $ref: '#/components/responses/204-deletion'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+  '/service/{serviceId}/deploy':
+    post:
+      summary: Deploy service
+      description: |
+        Deploys an application, a container or a job from its id alone. It starts the same deployment as the deploy route of the service's kind (`/application/{applicationId}/deploy`, `/container/{containerId}/deploy` or `/job/{jobId}/deploy`) and needs the same permission.
+
+        The body is the same for the three kinds. Send `git_commit_id` to deploy another commit of a service with a Git repository source, or `image_tag` to deploy another tag of a service with an image source. When not sent, the stored commit or tag is deployed. A field that does not match the service's source is handled as on the deploy route of the service's kind.
+
+        Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service, or when `forceEvent` is sent for a service that is not a job.
+
+        Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+      operationId: deployService
+      parameters:
+        - $ref: '#/components/parameters/serviceId'
+        - name: forceEvent
+          in: query
+          required: false
+          description: |
+            Jobs only: the event to deploy the job for. A job that does not have this event is not deployed.
+            Sending it for an application or a container returns 400.
+          schema:
+            $ref: '#/components/schemas/JobForceEvent'
+      tags:
+        - Service Main Calls
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeployRequest'
+      responses:
+        '202':
+          description: Service deploy has been requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: Operation is in progress
+  '/service/{serviceId}/redeploy':
+    post:
+      summary: Redeploy service
+      description: |
+        Redeploys an application, a container or a job from its id alone. It behaves as the redeploy route of the service's kind (`/application/{applicationId}/redeploy`, `/container/{containerId}/redeploy` or `/job/{jobId}/redeploy`) and needs the same permission.
+
+        Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+        Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+      operationId: redeployService
+      parameters:
+        - $ref: '#/components/parameters/serviceId'
+      tags:
+        - Service Main Calls
+      responses:
+        '202':
+          description: Service redeploy has been requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: Operation is in progress
+  '/service/{serviceId}/stop':
+    post:
+      summary: Stop service
+      description: |
+        Stops an application, a container or a job from its id alone. It behaves as the stop route of the service's kind (`/application/{applicationId}/stop`, `/container/{containerId}/stop` or `/job/{jobId}/stop`) and needs the same permission.
+
+        Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+        Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+      operationId: stopService
+      parameters:
+        - $ref: '#/components/parameters/serviceId'
+      tags:
+        - Service Main Calls
+      responses:
+        '202':
+          description: Service stop has been requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: Service is already stopped or an operation is in progress
+  '/service/{serviceId}/uninstall':
+    post:
+      summary: Uninstall service
+      description: |
+        Deletes the resources of an application, a container or a job but keeps its Qovery configuration, from its id alone. It behaves as the uninstall route of the service's kind (`/application/{applicationId}/uninstall`, `/container/{containerId}/uninstall` or `/job/{jobId}/uninstall`) and needs the same permission.
+
+        Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+        Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+      operationId: uninstallService
+      parameters:
+        - $ref: '#/components/parameters/serviceId'
+      tags:
+        - Service Main Calls
+      responses:
+        '202':
+          description: Service uninstall has been requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '204':
+          description: No deployment has been triggered
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          description: Operation is in progress
+  '/service/{serviceId}/status':
+    get:
+      summary: Get service status
+      description: |
+        Returns the status of an application, a container or a job from its id alone. It answers as the status route of the service's kind (`/application/{applicationId}/status`, `/container/{containerId}/status` or `/job/{jobId}/status`) and needs the same permission.
+
+        Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+        Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+      operationId: getServiceStatus
+      parameters:
+        - $ref: '#/components/parameters/serviceId'
+      tags:
+        - Service Main Calls
+      responses:
+        '200':
+          description: Get status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -23561,8 +23779,10 @@ components:
           maximum: 3
           default: 3
           description: |
-            Number of availability zones the cluster nodes run in. A value below 3 is only accepted on non-production
-            AWS EKS clusters with Karpenter, Azure AKS clusters and Scaleway Kapsule clusters.
+            Number of availability zones the cluster nodes run in. A value below 3 is only accepted on AWS EKS clusters
+            with Karpenter, Azure AKS clusters and Scaleway Kapsule clusters. Production clusters run in 2 or 3 zones:
+            a single zone is refused on a production cluster, and a cluster created with a single zone can't be switched
+            to production.
             AWS: nodes and NAT gateways run in the first zones of the region. The VPC keeps all its subnets in every zone, so managed databases are not affected; the private subnets of the other zones route through the first zone's NAT gateway.
             Azure: subnets, NAT gateways and node pools are created in the first zones of the region.
             Scaleway: node pools are created in the cluster zone first, where the public gateway runs.
@@ -23682,6 +23902,16 @@ components:
           nullable: true
           minimum: 1
           description: Sets the default timeout (in seconds) applied to each retry attempt when the service does not override it.
+        envoy.enable_post_quantum_key_exchange:
+          type: boolean
+          default: false
+          description: |
+            Offer the hybrid post-quantum TLS key exchange X25519MLKEM768 to clients on the cluster's Envoy Gateway listeners, before X25519 and P-256.
+            When false or absent, only X25519 and P-256 are offered.
+            Available on non-production clusters only: setting it to true on a production cluster is refused with a 400, and a cluster with it set to true can't be made production until it is set back to false.
+            Applies on cluster deploy; environments whose services have several custom domains, a wildcard domain, or more than one public HTTP/gRPC port, with a Qovery-generated certificate, need a redeploy.
+            Changing it makes long-lived connections (WebSocket, gRPC, SSE) on the affected listeners reconnect once.
+            Not available on catalog-managed clusters: the key is not returned and is not kept if sent.
         nginx.hpa.cpu_utilization_percentage_threshold:
           type: integer
           description: hpa cpu threshold in percentage
@@ -27577,6 +27807,7 @@ components:
               enum:
                 - CRON
                 - LIFECYCLE
+                - KEDA
             build_pod_name:
               type: string
               nullable: true
@@ -29225,6 +29456,7 @@ components:
               type: object
               description: |
                 If you want to define a Cron job, only the `cronjob` property must be filled  
+                If you want the job to be run by KEDA, one job per pending event of its scalers, only the `keda` property must be filled  
                 A Lifecycle job should contain at least one property `on_XXX` among the 3 properties: `on_start`, `on_stop`, `on_delete`
               properties:
                 on_start:
@@ -29281,6 +29513,8 @@ components:
                         For example: `* * * * *` represent the cron to launch the job every minute.  
                         See https://crontab.guru/ to WISIWIG interface.  
                         Timezone is UTC
+                keda:
+                  $ref: '#/components/schemas/JobKedaScheduleRequest'
                 lifecycle_type:
                   $ref: '#/components/schemas/JobLifecycleTypeEnum'
             auto_deploy:
@@ -29306,11 +29540,13 @@ components:
       oneOf:
         - $ref: '#/components/schemas/LifecycleJobResponse'
         - $ref: '#/components/schemas/CronJobResponse'
+        - $ref: '#/components/schemas/KedaJobResponse'
       discriminator:
         propertyName: job_type
         mapping:
           LIFECYCLE: '#/components/schemas/LifecycleJobResponse'
           CRON: '#/components/schemas/CronJobResponse'
+          KEDA: '#/components/schemas/KedaJobResponse'
     JobResponseList:
       type: object
       properties:
@@ -29437,6 +29673,7 @@ components:
         - STOP
         - DELETE
         - CRON
+        - KEDA
     DeploymentHistoryJobResponse:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -33074,6 +33311,7 @@ components:
       enum:
         - LIFECYCLE
         - CRON
+        - KEDA
     LifecycleJobResponse:
       allOf:
         - $ref: '#/components/schemas/BaseJobResponse'
@@ -33168,6 +33406,162 @@ components:
               $ref: '#/components/schemas/OrganizationAnnotationsGroupResponseList'
             labels_groups:
               $ref: '#/components/schemas/OrganizationLabelsGroupResponseList'
+    KedaJobResponse:
+      allOf:
+        - $ref: '#/components/schemas/BaseJobResponse'
+        - type: object
+          required:
+            - job_type
+            - schedule
+          properties:
+            job_type:
+              $ref: '#/components/schemas/JobTypeEnum'
+            schedule:
+              type: object
+              properties:
+                keda:
+                  $ref: '#/components/schemas/JobKedaScheduleResponse'
+            annotations_groups:
+              $ref: '#/components/schemas/OrganizationAnnotationsGroupResponseList'
+            labels_groups:
+              $ref: '#/components/schemas/OrganizationLabelsGroupResponseList'
+    JobKedaScheduleRequest:
+      type: object
+      description: |-
+        Runs the job with KEDA, through a ScaledJob: KEDA polls the scalers and starts one Kubernetes Job per pending event, up to `max_replica_count` at the same time.
+        KEDA must be enabled on the cluster of the job's environment, otherwise the request is refused.
+        Cannot be combined with `cronjob`, `on_start`, `on_stop` or `on_delete`. Moving the job to another schedule deletes these settings.
+      required:
+        - max_replica_count
+        - scalers
+      properties:
+        arguments:
+          type: array
+          items:
+            type: string
+          description: Arguments of the job's container. Omitted means none.
+        entrypoint:
+          type: string
+          nullable: true
+          description: optional entrypoint when launching container
+        polling_interval_seconds:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 3600
+          default: 30
+          description: |-
+            KEDA ScaledJob `pollingInterval`, in seconds: how often KEDA checks the scalers for pending events.
+        max_replica_count:
+          type: integer
+          format: int32
+          minimum: 1
+          description: |-
+            KEDA ScaledJob `maxReplicaCount`: maximum number of jobs running at the same time.
+        min_replica_count:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 0
+          description: |-
+            KEDA ScaledJob `minReplicaCount`: jobs kept running even without pending events. The job's code must then wait for work instead of exiting, or KEDA restarts it at every poll.
+            Must not exceed `max_replica_count`. Omitted or null leaves KEDA's default (0).
+        successful_jobs_history_limit:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 0
+          description: |-
+            KEDA ScaledJob `successfulJobsHistoryLimit`: finished successful jobs kept. Omitted or null keeps 1, as for a cron job.
+        failed_jobs_history_limit:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 0
+          description: |-
+            KEDA ScaledJob `failedJobsHistoryLimit`: failed jobs kept. Omitted or null keeps 1, as for a cron job.
+        scaling_strategy:
+          $ref: '#/components/schemas/KedaJobScalingStrategy'
+        multiple_scalers_calculation:
+          $ref: '#/components/schemas/KedaMultipleScalersCalculation'
+        scalers:
+          type: array
+          minItems: 1
+          description: The KEDA triggers of the job, with their trigger authentication. At least one must be enabled.
+          items:
+            $ref: '#/components/schemas/KedaScalerRequest'
+    JobKedaScheduleResponse:
+      type: object
+      description: The KEDA settings of a job run by KEDA. Fields left to KEDA's default are omitted.
+      required:
+        - arguments
+        - polling_interval_seconds
+        - max_replica_count
+        - scalers
+      properties:
+        arguments:
+          type: array
+          items:
+            type: string
+        entrypoint:
+          type: string
+          nullable: true
+          description: optional entrypoint when launching container
+        polling_interval_seconds:
+          type: integer
+          format: int32
+          description: KEDA ScaledJob `pollingInterval`, in seconds.
+        max_replica_count:
+          type: integer
+          format: int32
+          description: Maximum number of jobs running at the same time.
+        min_replica_count:
+          type: integer
+          format: int32
+          nullable: true
+          description: Jobs kept running even without pending events. Absent means KEDA's default (0).
+        successful_jobs_history_limit:
+          type: integer
+          format: int32
+          nullable: true
+          description: Finished successful jobs kept. Absent means 1.
+        failed_jobs_history_limit:
+          type: integer
+          format: int32
+          nullable: true
+          description: Failed jobs kept. Absent means 1.
+        scaling_strategy:
+          $ref: '#/components/schemas/KedaJobScalingStrategy'
+        multiple_scalers_calculation:
+          $ref: '#/components/schemas/KedaMultipleScalersCalculation'
+        scalers:
+          type: array
+          items:
+            $ref: '#/components/schemas/KedaScalerResponse'
+    KedaJobScalingStrategy:
+      type: string
+      nullable: true
+      description: |-
+        KEDA ScaledJob `scalingStrategy.strategy`: how pending events and running jobs give the number of jobs to start at each poll.
+        - `DEFAULT`: pending events minus running jobs. Fits scalers whose count still includes the events running jobs process.
+        - `ACCURATE`: for scalers whose count excludes the events already taken by a job (e.g. locked queue messages).
+        - `EAGER`: fills every free slot up to `max_replica_count`.
+        Omitted or null leaves KEDA's default (`DEFAULT`).
+      enum:
+        - DEFAULT
+        - ACCURATE
+        - EAGER
+    KedaMultipleScalersCalculation:
+      type: string
+      nullable: true
+      description: |-
+        KEDA ScaledJob `scalingStrategy.multipleScalersCalculation`: how the pending events of several scalers combine.
+        Omitted or null leaves KEDA's default (`MAX`).
+      enum:
+        - MAX
+        - MIN
+        - AVG
+        - SUM
     BaseJobResponse:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -34617,6 +35011,7 @@ components:
                               enum:
                                 - CRON
                                 - LIFECYCLE
+                                - KEDA
                       type: object
     QueuedDeploymentRequestForService:
       title: QueuedDeploymentRequestForService
@@ -37127,14 +37522,14 @@ components:
           x-stoplight:
             id: si5ekni2hc6w9
           description: |-
-            Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) cannot be set here: use `config_yaml`.
+            Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`.
             Exactly one of `config_json` and `config_yaml` must be set.
         config_yaml:
           type: string
           x-stoplight:
             id: 8c7vktd7svl30
           description: |-
-            Body of the KEDA trigger as YAML, without `type` (set from `scaler_type`) and `authenticationRef` (set from `trigger_authentication`). Scaler settings go under `metadata:`; `name`, `metricType` and `useCachedMetrics` can be set next to it.
+            Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`.
             Exactly one of `config_json` and `config_yaml` must be set.
         trigger_authentication:
           $ref: '#/components/schemas/KedaTriggerAuthenticationRequest'
@@ -37166,12 +37561,12 @@ components:
               type: object
               nullable: true
               description: |-
-                Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) cannot be set here: use `config_yaml`.
+                Scaler `metadata` only, as an object of string values, e.g. `{"query": "...", "threshold": "10"}`. Other trigger fields (`name`, `metricType`, `useCachedMetrics`) are only available through `config_yaml`.
             config_yaml:
               type: string
               nullable: true
               description: |-
-                Body of the KEDA trigger as YAML, without `type` (set from `scaler_type`) and `authenticationRef` (set from `trigger_authentication`). Scaler settings go under `metadata:`; `name`, `metricType` and `useCachedMetrics` can be set next to it.
+                Body of the KEDA trigger as YAML, without `type` (from `scaler_type`) and `authenticationRef` (from `trigger_authentication`). Scaler settings are under `metadata:`, next to the optional `name`, `metricType` and `useCachedMetrics`.
             trigger_authentication:
               $ref: '#/components/schemas/KedaTriggerAuthenticationResponse'
     AutoscalingPolicyResponse:

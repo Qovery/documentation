@@ -96,8 +96,8 @@
 
 ##### Ephemeral Environments
 
-- [Ephemeral Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment.md): Create on-demand temporary environments for development, testing, and E2E testing with automated CI/CD workflows
-- [Set Up Preview Environments for Every Pull Request](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments.md): Create a full-stack preview environment (services, databases, configuration) for every pull request on your own Kubernetes cluster, such as EKS, and delete it when the pull request is merged or closed.
+- [Ephemeral Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment.md): Create ephemeral environments (preview environments) on demand: one per pull request, CI test run or coding agent change, deleted when no longer needed.
+- [Set Up Preview Environments (Ephemeral Environments) for Every Pull Request](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments.md): Create a full-stack preview environment (services, databases, configuration) for every pull request on your own Kubernetes cluster, such as EKS, and delete it when the pull request is merged or closed.
 - [Build E2E Testing Environments with GitHub Actions](https://www.qovery.com/docs/getting-started/guides/use-cases/e2e-testing.md): Create an ephemeral environment per pull request with GitHub Actions and Qovery, run E2E tests with K6, report results on the pull request, and clean up.
 
 #### Tutorials
@@ -145,7 +145,7 @@
 - [How to Write a Dockerfile](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/write-dockerfile.md): Write a Dockerfile and a .dockerignore file for your application, with complete examples for Python Flask, Node.js Express and a multi-stage Go build.
 - [Import Environment Variables with the Qovery CLI](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/import-env-vars-cli.md): Bulk import environment variables and secrets from a .env file into a Qovery application with the Qovery CLI instead of adding them one by one.
 - [Deploy JupyterHub using Helm](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/deploy-jupyterhub.md): Deploy JupyterHub on Qovery using the official Helm chart
-- [Create a Blazingly Fast REST API in Rust (Part 1/2)](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/rust-api-part-1.md): Build a performant Twitter clone API with Rust and deploy on Qovery
+- [Create a Blazingly Fast REST API in Rust (Part 1/2)](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/rust-api-part-1.md): Build a Twitter clone REST API in Rust with Actix Web, Diesel and PostgreSQL, test its endpoints locally, then deploy the API and its database on Qovery.
 - [Run a Microservices Monorepo Without Rebuilding Everything](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/microservices-monorepo.md): A practical architecture and rollout playbook for keeping twenty services in one repository while preserving independent builds, deployments, and ownership.
 
 #### Troubleshooting
@@ -181,7 +181,7 @@
 
 ##### Access & Security
 
-- [Members & RBAC](https://www.qovery.com/docs/configuration/organization/members-rbac.md): Manage organization members and role-based access control
+- [Members & RBAC](https://www.qovery.com/docs/configuration/organization/members-rbac.md): Invite members to your Qovery organization, assign default or custom roles with cluster and project permissions, and transfer organization ownership.
 - [SSO (SAML/OIDC)](https://www.qovery.com/docs/configuration/organization/sso.md): Set up SAML or OIDC Single Sign-On between your Identity Provider and Qovery, configure the default role and group synchronization, and provision users.
 - [API Token](https://www.qovery.com/docs/configuration/organization/api-token.md): Create, review, edit, and delete organization API tokens in Qovery to give CI/CD pipelines, Terraform, and scripts role-based access to the Qovery API.
 - [API Policy Token (Preview)](https://www.qovery.com/docs/configuration/organization/api-policy-token.md): Give an autonomous agent programmatic access to your organization, constrained by a policy evaluated on every request
@@ -424,7 +424,7 @@
 ##### Advanced Configuration
 
 - [Labels & Annotations](https://www.qovery.com/docs/configuration/organization/labels-annotations.md): Create label and annotation groups in organization settings, then assign them to services to apply Kubernetes labels and annotations consistently.
-- [Disaster Recovery](https://www.qovery.com/docs/configuration/disaster-recovery.md): Best practices for building resilient, reproducible, and tested DR strategies leveraging Qovery's Infrastructure as Code capabilities
+- [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery.md): Plan, run and test disaster recovery and failover with Qovery: standby environments on another cluster, database replication, traffic switching and regular DR drills.
 
 ##### Infrastructure as Code
 
@@ -515,7 +515,7 @@
 - [qovery organization](https://www.qovery.com/docs/cli/commands/organization.md): List the organizations your login or API token can access, with their ID, name and plan
 - [qovery port-forward](https://www.qovery.com/docs/cli/commands/port-forward.md): Forward a local port to a service running on Qovery, such as a database or a private API
 - [qovery project](https://www.qovery.com/docs/cli/commands/project.md): List projects and create, update or delete project-level variables and secrets from the terminal
-- [qovery service](https://www.qovery.com/docs/cli/commands/service.md): List all services of an environment, and deploy one or several services by name whatever their type
+- [qovery service](https://www.qovery.com/docs/cli/commands/service.md): List the services of an environment, deploy one or more by name whatever their type, and switch a service between a Git repository and a container image.
 - [qovery shell](https://www.qovery.com/docs/cli/commands/shell.md): Open a shell or run a command in a service container, or in an ephemeral clone pod or debug container
 - [qovery status](https://www.qovery.com/docs/cli/commands/status.md): Print the deployment status of the application or container selected in your CLI context
 - [qovery terraform](https://www.qovery.com/docs/cli/commands/terraform.md): List, plan, apply and delete Terraform services, and manage their state and external secrets

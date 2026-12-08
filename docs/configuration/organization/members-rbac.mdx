@@ -1,11 +1,11 @@
 ---
 title: "Members & RBAC"
-description: "Manage organization members and role-based access control"
+description: "Invite members to your Qovery organization, assign default or custom roles with cluster and project permissions, and transfer organization ownership."
 ---
 
 ## Organization Members
 
-You can invite someone to join your organization by email. Once they accept the invitation, they will have access to the organization and all its projects based on their assigned role.
+You can invite someone to join your organization by email. Their assigned roles determine which projects they can access and what they can do.
 
 ### Accessing Members Settings
 
@@ -90,9 +90,13 @@ qovery api "organization/$ORGANIZATION_ID/inviteMember"
 
 The invitation appears with `invitation_status` set to `PENDING` and its `role_name`. Once the person accepts it, they appear in `GET /organization/{organizationId}/member` instead.
 
-<Info>
-  Each user can only hold **one** role at a time. Changing the role of a member requires the user to logout/login to make the changes effective or wait a few minutes (max 1 hour).
-</Info>
+### Editing Member Roles
+
+An invitation includes one role. Once the member joins, you can assign additional roles.
+
+In **Organization Settings** → **Team** → **Members**, click the pencil icon next to the member. Select the roles they should have, then click **Save roles**.
+
+The member can sign out and back in for the changes to take effect immediately, or wait up to an hour.
 
 ## Default Roles
 

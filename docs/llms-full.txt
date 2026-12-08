@@ -76218,6 +76218,8 @@ POST /application/{applicationId}/deploy
 - For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
 - For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
 
@@ -76225,15 +76227,21 @@ POST /application/{applicationId}/uninstall
 
 Delete the resources of an application but keep the Qovery config.
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop application
 Source: https://www.qovery.com/docs/api-reference/application-actions/stop-application
 
 POST /application/{applicationId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy application
 Source: https://www.qovery.com/docs/api-reference/application-actions/redeploy-application
 
 POST /application/{applicationId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot application
 Source: https://www.qovery.com/docs/api-reference/application-actions/reboot-application
@@ -76422,6 +76430,8 @@ Source: https://www.qovery.com/docs/api-reference/application-main-calls/get-app
 
 GET /application/{applicationId}/status
 
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+
 # List last commits
 Source: https://www.qovery.com/docs/api-reference/application-main-calls/list-last-commits
 
@@ -76534,6 +76544,8 @@ For a container with a Git repository source, you can provide a commit in `git_c
 Returns 400 when:
 - `image_tag` is sent for a container with a Git repository source, or `git_commit_id` for a container with an image source.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall container
 Source: https://www.qovery.com/docs/api-reference/container-actions/uninstall-container
 
@@ -76541,15 +76553,21 @@ POST /container/{containerId}/uninstall
 
 Delete the resources of the container but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop container
 Source: https://www.qovery.com/docs/api-reference/container-actions/stop-container
 
 POST /container/{containerId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy container
 Source: https://www.qovery.com/docs/api-reference/container-actions/redeploy-container
 
 POST /container/{containerId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot container
 Source: https://www.qovery.com/docs/api-reference/container-actions/reboot-container
@@ -76696,6 +76714,8 @@ To delete the container you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/get-container-status
 
 GET /container/{containerId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last container commits
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/list-last-container-commits
@@ -76899,6 +76919,8 @@ POST /job/{jobId}/deploy
 
 You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall job
 Source: https://www.qovery.com/docs/api-reference/job-actions/uninstall-job
 
@@ -76906,15 +76928,21 @@ POST /job/{jobId}/uninstall
 
 Delete the resources of the job but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Redeploy job
 Source: https://www.qovery.com/docs/api-reference/job-actions/redeploy-job
 
 POST /job/{jobId}/redeploy
 
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+
 # Stop job
 Source: https://www.qovery.com/docs/api-reference/job-actions/stop-job
 
 POST /job/{jobId}/stop
+
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
 
 # Clean a failed job
 Source: https://www.qovery.com/docs/api-reference/job-actions/clean-a-failed-job
@@ -77093,6 +77121,8 @@ To delete the job you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/get-job-status
 
 GET /job/{jobId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last job commits
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/list-last-job-commits
@@ -80037,6 +80067,63 @@ Deletes a deployment restriction of a service. Works for applications, jobs, Hel
 Works on any container, whatever its source: a container's restrictions survive a switch to an image source, without effect until it switches back to a Git repository source.
 
 Returns 400 when the service is a kind that cannot have deployment restrictions: a database or an agentic workflow.
+
+# Deploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/deploy-service
+
+POST /service/{serviceId}/deploy
+
+Deploys an application, a container or a job from its id alone. It starts the same deployment as the deploy route of the service's kind (`/application/{applicationId}/deploy`, `/container/{containerId}/deploy` or `/job/{jobId}/deploy`) and needs the same permission.
+
+The body is the same for the three kinds. Send `git_commit_id` to deploy another commit of a service with a Git repository source, or `image_tag` to deploy another tag of a service with an image source. When not sent, the stored commit or tag is deployed. A field that does not match the service's source is handled as on the deploy route of the service's kind.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service, or when `forceEvent` is sent for a service that is not a job.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Redeploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/redeploy-service
+
+POST /service/{serviceId}/redeploy
+
+Redeploys an application, a container or a job from its id alone. It behaves as the redeploy route of the service's kind (`/application/{applicationId}/redeploy`, `/container/{containerId}/redeploy` or `/job/{jobId}/redeploy`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Stop service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/stop-service
+
+POST /service/{serviceId}/stop
+
+Stops an application, a container or a job from its id alone. It behaves as the stop route of the service's kind (`/application/{applicationId}/stop`, `/container/{containerId}/stop` or `/job/{jobId}/stop`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Uninstall service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/uninstall-service
+
+POST /service/{serviceId}/uninstall
+
+Deletes the resources of an application, a container or a job but keeps its Qovery configuration, from its id alone. It behaves as the uninstall route of the service's kind (`/application/{applicationId}/uninstall`, `/container/{containerId}/uninstall` or `/job/{jobId}/uninstall`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Get service status
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/get-service-status
+
+GET /service/{serviceId}/status
+
+Returns the status of an application, a container or a job from its id alone. It answers as the status route of the service's kind (`/application/{applicationId}/status`, `/container/{containerId}/status` or `/job/{jobId}/status`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
 
 # Cancel deployment request
 Source: https://www.qovery.com/docs/api-reference/deployment-queue-actions/cancel-deployment-request

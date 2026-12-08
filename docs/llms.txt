@@ -96,8 +96,8 @@
 
 ##### Ephemeral Environments
 
-- [Ephemeral Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment.md): Create on-demand temporary environments for development, testing, and E2E testing with automated CI/CD workflows
-- [Set Up Preview Environments for Every Pull Request](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments.md): Create a full-stack preview environment (services, databases, configuration) for every pull request on your own Kubernetes cluster, such as EKS, and delete it when the pull request is merged or closed.
+- [Ephemeral Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment.md): Create ephemeral environments (preview environments) on demand: one per pull request, CI test run or coding agent change, deleted when no longer needed.
+- [Set Up Preview Environments (Ephemeral Environments) for Every Pull Request](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments.md): Create a full-stack preview environment (services, databases, configuration) for every pull request on your own Kubernetes cluster, such as EKS, and delete it when the pull request is merged or closed.
 - [Build E2E Testing Environments with GitHub Actions](https://www.qovery.com/docs/getting-started/guides/use-cases/e2e-testing.md): Create an ephemeral environment per pull request with GitHub Actions and Qovery, run E2E tests with K6, report results on the pull request, and clean up.
 
 #### Tutorials
@@ -424,7 +424,7 @@
 ##### Advanced Configuration
 
 - [Labels & Annotations](https://www.qovery.com/docs/configuration/organization/labels-annotations.md): Manage Kubernetes labels and annotations for your organization
-- [Disaster Recovery](https://www.qovery.com/docs/configuration/disaster-recovery.md): Best practices for building resilient, reproducible, and tested DR strategies leveraging Qovery's Infrastructure as Code capabilities
+- [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery.md): Plan, run and test disaster recovery and failover with Qovery: standby environments on another cluster, database replication, traffic switching and regular DR drills.
 
 ##### Infrastructure as Code
 
@@ -515,7 +515,7 @@
 - [qovery organization](https://www.qovery.com/docs/cli/commands/organization.md): List the organizations your login or API token can access, with their ID, name and plan
 - [qovery port-forward](https://www.qovery.com/docs/cli/commands/port-forward.md): Forward a local port to a service running on Qovery, such as a database or a private API
 - [qovery project](https://www.qovery.com/docs/cli/commands/project.md): List projects and create, update or delete project-level variables and secrets from the terminal
-- [qovery service](https://www.qovery.com/docs/cli/commands/service.md): List all services of an environment, and deploy one or several services by name whatever their type
+- [qovery service](https://www.qovery.com/docs/cli/commands/service.md): List all services of an environment, deploy one or several services by name whatever their type, and switch a service between a Git repository and a container image
 - [qovery shell](https://www.qovery.com/docs/cli/commands/shell.md): Open a shell or run a command in a service container, or in an ephemeral clone pod or debug container
 - [qovery status](https://www.qovery.com/docs/cli/commands/status.md): Print the deployment status of the application or container selected in your CLI context
 - [qovery terraform](https://www.qovery.com/docs/cli/commands/terraform.md): List, plan, apply and delete Terraform services, and manage their state and external secrets

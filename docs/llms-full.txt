@@ -64,10 +64,10 @@ Deploy on Kubernetes, AWS, GCP, Scaleway, or Azure without picking a lane. Descr
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Ready to build the future of your infrastructure?</h3>
-    <p className="cta-banner-subtitle">Kubernetes on AWS, GCP, Azure, or Scaleway. Managed by Qovery. No expertise required. 14-day free trial, no credit card required.</p>
+    <h3>Deploy on your own cloud</h3>
+    <p className="cta-banner-subtitle">No credit card to sign up. The Free plan runs on a cluster you already have.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Start for free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=introduction" className="cta-banner-button">Start free</a>
 </div>
 
 # Get Started with Qovery
@@ -151,10 +151,10 @@ Choose your deployment path. To try Qovery first, [ask your coding agent to depl
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Your own Kubernetes cluster, ready in 30 minutes</h3>
-    <p className="cta-banner-subtitle">No cloud expertise needed. Qovery handles provisioning, upgrades, and guardrails. Free to start, no credit card required.</p>
+    <h3>Get started on your own cloud</h3>
+    <p className="cta-banner-subtitle">No credit card to sign up. The Free plan is for a cluster you already run.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Start for free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=quickstart" className="cta-banner-button">Start free</a>
 </div>
 
 # Deploy with AI Agent
@@ -373,10 +373,10 @@ The Skill deploys. The MCP Server operates. Use both together. [→ MCP Server](
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Let your AI agent deploy, under your control</h3>
-    <p className="cta-banner-subtitle">Qovery runs on your cloud, your cluster, your rules. Set guardrails and RBAC. Your agent operates within them. No vendor lock-in.</p>
+    <h3>Let your coding agent deploy, under your rules</h3>
+    <p className="cta-banner-subtitle">Qovery runs on your cloud. Set guardrails and RBAC, then the agent works inside them. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Create free account →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=ai-agent" className="cta-banner-button">Start free</a>
 </div>
 
 # Try Qovery on Your Laptop with a Coding Agent
@@ -903,6 +903,14 @@ This means **one control plane** for your entire cloud infrastructure.
   </Card>
 </CardGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Try this on your own account</h3>
+    <p className="cta-banner-subtitle">Same control plane as above, on your cloud. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=how-it-works" className="cta-banner-button">Start free</a>
+</div>
+
 # Core Concepts
 Source: https://www.qovery.com/docs/getting-started/basic-concepts
 
@@ -1210,6 +1218,14 @@ QOVERY_DATABASE_MY_DB_CONNECTION_URI
   </Card>
 </CardGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy using these building blocks</h3>
+    <p className="cta-banner-subtitle">Create an account and launch your first app. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=basic-concepts" className="cta-banner-button">Start free</a>
+</div>
+
 # Test & Learn Locally
 Source: https://www.qovery.com/docs/getting-started/quickstart/docker
 
@@ -1480,6 +1496,14 @@ This command removes the local k3s cluster and all Qovery components from your m
     Learn about projects, environments, and services
   </Card>
 </CardGroup>
+
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>When the local demo is enough, move to your cloud</h3>
+    <p className="cta-banner-subtitle">Same CLI and same workflow. The Free plan covers a cluster you already run. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=docker" className="cta-banner-button">Start free</a>
+</div>
 
 # Create Your Cluster
 Source: https://www.qovery.com/docs/getting-started/quickstart/cloud
@@ -5742,6 +5766,8 @@ Qovery implements comprehensive encryption strategies to protect your data throu
 
 Backups and restore are frequently a nightmare to setup, especially for databases. Qovery helps you get this part **always automatically managed by the Cloud provider**.
 
+Backups cover data loss. To keep serving traffic when a zone, a region or a cloud provider fails, see [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery), including how to [run a disaster recovery drill](https://www.qovery.com/docs/configuration/disaster-recovery#run-a-disaster-recovery-drill).
+
 <AccordionGroup>
   <Accordion title="Application Rollback" icon="container-storage">
     Container applications maintain rollback capabilities through **container image retention**:
@@ -9634,13 +9660,15 @@ You can use both: the EKS MCP Server for cluster-level investigation by the plat
 # Ephemeral Environments
 Source: https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment
 
-> Create on-demand temporary environments for development, testing, and E2E testing with automated CI/CD workflows
+> Create ephemeral environments (preview environments) on demand: one per pull request, CI test run or coding agent change, deleted when no longer needed.
 
 ## Overview
 
 Ephemeral environments are temporary, isolated environments that are automatically created for specific purposes (like feature development or testing) and destroyed when no longer needed. They provide developers with production-like environments without the cost and complexity of maintaining permanent infrastructure.
 
 Ephemeral environments (also called Preview Environments) are automatically created when you open a pull request and deleted when it's merged or closed, giving you on-demand testing environments that mirror your production setup.
+
+Related: [Qovery ephemeral environments](https://www.qovery.com/solutions/ephemeral-environments), for an overview of how they work and a FAQ.
 
 <Card title="Try it in the demo console" icon="play" href="https://console-demo.qovery.com/?tour=preview&utm_source=docs&utm_medium=try-it&utm_content=preview" horizontal>
   A 1-minute guided tour: one environment for every pull request. No account needed. Sample data, every feature turned on.
@@ -9728,22 +9756,39 @@ Qovery offers **two approaches** to create and manage ephemeral environments, de
   </Card>
 </CardGroup>
 
+## Coding Agents and Pull Requests
+
+A preview environment is created for every pull request that targets the blueprint's base branch, whoever opened it. A pull request opened by a coding agent such as Claude Code, Cursor or Codex therefore gets its own isolated environment and URL, like one opened by a developer, and it is deleted when the pull request is merged or closed. Reviewers check the running change before merging, without sharing staging with the agent's work.
+
+An agent can also set up and manage preview environments itself:
+
+- With the [Qovery Agent Skills](https://www.qovery.com/docs/getting-started/quickstart/agent-skills), the `qovery-preview` skill finds or creates the blueprint environment, enables previews and creates a preview for a given pull request. See [Preview Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#quick-path-preview-environments-on-your-existing-cluster).
+- Give the agent a scoped [API Policy Token](https://www.qovery.com/docs/configuration/organization/api-policy-token) instead of an admin token.
+
+<Warning>
+A preview environment runs the pull request's code with the blueprint's variables and secrets. Keep secrets out of the blueprint if pull requests can come from people or agents you do not trust.
+</Warning>
+
+For the overview of preview environments for agent pull requests, see [AI CI/CD](https://www.qovery.com/solutions/ai-cicd).
+
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Stop configuring ephemeral environments manually</h3>
-    <p className="cta-banner-subtitle">Qovery auto-creates a full-stack preview environment for every pull request and destroys it on merge. Enable it in 10-15 minutes, no CI/CD changes required.</p>
+    <h3>A preview environment for every pull request</h3>
+    <p className="cta-banner-subtitle">Qovery creates a full-stack preview on open and destroys it on merge. About 10-15 minutes to enable the built-in option, no CI/CD rewrite. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Start for free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=ephemeral-environment" className="cta-banner-button">Start free</a>
 </div>
 
-# Set Up Preview Environments for Every Pull Request
+# Set Up Preview Environments (Ephemeral Environments) for Every Pull Request
 Source: https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments
 
 > Create a full-stack preview environment (services, databases, configuration) for every pull request on your own Kubernetes cluster, such as EKS, and delete it when the pull request is merged or closed.
 
 It is critical to have testing and staging environments accurately reflect production, but achieving this can be a major operational hassle. Most engineering teams use a single staging environment which makes it hard for developers to test their changes in isolation; the alternative is for DevOps teams to spin up new testing or staging environments manually and tear them down after testing is done.
 
-Qovery's Preview Environments solve this problem by automatically creating a clone of your production environment (including applications, databases and configuration) on every pull request, so you can test your changes with confidence without affecting your production.
+Qovery's Preview Environments solve this problem by automatically creating a clone of your production environment (including applications, databases and configuration) on every pull request, so you can test your changes with confidence without affecting your production. A preview environment is an ephemeral environment tied to one pull request: it is created when the pull request opens and deleted when it is merged or closed. For ephemeral environments driven from CI instead, see [Ephemeral Environments](https://www.qovery.com/docs/getting-started/guides/use-cases/ephemeral-environment).
+
+Related: [Qovery ephemeral environments](https://www.qovery.com/solutions/ephemeral-environments), for an overview of how they work and a FAQ.
 
 Use Qovery when each pull request needs the whole stack (backend, database, configuration), not only the frontend, running on a cluster in your own cloud account.
 
@@ -9812,7 +9857,7 @@ Use Qovery when each pull request needs the whole stack (backend, database, conf
           | qovery api "environment/$ENV_ID/deploymentRule/$RULE_ID" --method PUT --input -
         ```
 
-        Each service takes the environment value unless its own `auto_preview` is set. In the Console, **Settings** > **Preview environments** > **Activate preview environment for all apps** turns it on for every service. To create a preview only when someone comments `/qovery preview` on the pull request, see [Preview Environment Workflows](https://www.qovery.com/docs/configuration/environment#preview-environment-workflows).
+        Each service takes the environment value unless its own `auto_preview` is set, except containers built from a Git repository: they follow only their own `auto_preview`, `false` unless you set it, and this command does not change it. In the Console, **Settings** > **Preview environments** > **Activate preview environment for all apps** turns it on for every service except those containers. To set it on a Git container, see [Enable Preview Environment](#enable-preview-environment). To create a preview only when someone comments `/qovery preview` on the pull request, see [Preview Environment Workflows](https://www.qovery.com/docs/configuration/environment#preview-environment-workflows).
       </Step>
 
       <Step title="Open a pull request against the base branch">
@@ -9919,9 +9964,17 @@ Now, you can go to turn on Preview Environments by:
   </Tab>
 
   <Tab title="Terraform">
-    Set `auto_preview = true` on each `qovery_application` of the blueprint environment, then run `terraform apply`.
+    Set `auto_preview = true` on each `qovery_application` of the blueprint environment, and on each `qovery_container` built from Git (`source.git_repository`, provider 1.11.0 and later), then run `terraform apply`.
   </Tab>
 </Tabs>
+
+A preview environment copies every service of the blueprint, containers built from a Git repository included. For such a container, its own `auto_preview` decides what the copy runs: on, the copy builds the pull request's branch and commit; off, the copy stays unchanged on its base branch. `auto_preview` is `false` unless you set it, and the Console does not set it for these containers yet: use Terraform, or `PUT /container/{containerId}` as shown for `auto_deploy` in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation).
+
+The preview's copy takes `auto_deploy` from the blueprint container, so it follows later pushes to the pull request only when the blueprint container has `auto_deploy` on. The steps in [Validate your Blueprint Environment](#validate-your-blueprint-environment) turn auto-deploy off for applications only. To turn it off on such a container, set `auto_deploy = false` on its `qovery_container`, or send the body of `GET /container/{containerId}` back with `PUT /container/{containerId}` and `auto_deploy` set to `false`, as shown in [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#activation). Its previews then no longer follow later pushes to the pull request.
+
+<Warning>
+A preview environment builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets, so that code can read and expose them. If people you do not trust can open pull requests on the repository, keep secrets out of the blueprint environment.
+</Warning>
 
 <div className="video-container">
   <iframe src="https://www.loom.com/embed/55b9d99a59524e1cb7875f7db7691fbe" width="100%" height="400px" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
@@ -11023,6 +11076,14 @@ Watch your application come to life:
 <Tip>
 **Check Logs First**: When troubleshooting, always check application logs - they contain valuable debugging information.
 </Tip>
+
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy your first app on your own cloud</h3>
+    <p className="cta-banner-subtitle">Create an account and follow the steps on this page. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=deploy-your-first-application" className="cta-banner-button">Start free</a>
+</div>
 
 # Create a Database
 Source: https://www.qovery.com/docs/getting-started/guides/getting-started/connect-database
@@ -18403,6 +18464,14 @@ Part 2 will compare this Rust implementation's performance against an equivalent
   </Card>
 </CardGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy this Rust API on your own cluster</h3>
+    <p className="cta-banner-subtitle">Create an account and ship it with Qovery. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=rust-api-part-1" className="cta-banner-button">Start free</a>
+</div>
+
 # Run a Microservices Monorepo Without Rebuilding Everything
 Source: https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/microservices-monorepo
 
@@ -21887,7 +21956,7 @@ Source: https://www.qovery.com/docs/configuration/organization/members-rbac
 
 ## Organization Members
 
-You can invite someone to join your organization by email. Once they accept the invitation, they will have access to the organization and all its projects based on their assigned role.
+You can invite someone to join your organization by email. Their assigned roles determine which projects they can access and what they can do.
 
 ### Accessing Members Settings
 
@@ -21972,9 +22041,13 @@ qovery api "organization/$ORGANIZATION_ID/inviteMember"
 
 The invitation appears with `invitation_status` set to `PENDING` and its `role_name`. Once the person accepts it, they appear in `GET /organization/{organizationId}/member` instead.
 
-<Info>
-  Each user can only hold **one** role at a time. Changing the role of a member requires the user to logout/login to make the changes effective or wait a few minutes (max 1 hour).
-</Info>
+### Editing Member Roles
+
+An invitation includes one role. Once the member joins, you can assign additional roles.
+
+In **Organization Settings** → **Team** → **Members**, click the pencil icon next to the member. Select the roles they should have, then click **Save roles**.
+
+The member can sign out and back in for the changes to take effect immediately, or wait up to an hour.
 
 ## Default Roles
 
@@ -27348,6 +27421,75 @@ Changing this setting after the cluster has been deployed, requires manual inter
 {"tls_crt":"-----BEGIN CERTIFICATE-----\nMIIXXXXX\n-----END CERTIFICATE-----\n","tls_key":"-----BEGIN RSA PRIVATE KEY-----\nMIIXXXXX\n-----END RSA PRIVATE KEY-----\n"}
 ```
 
+<a id="envoy-enable-post-quantum-key-exchange"></a>
+
+### envoy.enable_post_quantum_key_exchange
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Offers the hybrid post-quantum TLS key exchange `X25519MLKEM768` on the cluster's Envoy Gateway HTTPS listener, before `X25519` and `P-256`.
+
+It is available on non-production clusters only. Setting it to `true` on a production cluster is refused, and a cluster with it on can't be switched to production until it is turned off.
+
+It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway). That setting deploys Gateway API but does not move services to it: a service gets the new key exchange only if it is exposed through Gateway API. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on. Services still exposed through Ingress NGINX keep their key exchange.
+
+- `true`: clients that support `X25519MLKEM768` negotiate it. Other clients keep using `X25519` or `P-256`.
+- `false`: only the classic curves `X25519` and `P-256` are offered.
+- TLS 1.2 connections are unchanged: `X25519MLKEM768` is a TLS 1.3 group.
+
+**When it applies:**
+- On the next cluster deploy.
+- Plus an environment redeploy for services that have their own TLS policy. That is a service with a Qovery-generated certificate and one of:
+  - several custom domains,
+  - a wildcard domain,
+  - more than one public HTTP or gRPC port.
+
+  Redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. Turning the setting off follows the same steps.
+
+<Warning>
+Turning this setting on or off closes long-lived connections (WebSocket, gRPC streams, SSE) on the affected hostnames within about 60 seconds, and clients have to reconnect. Apply it in a quiet window.
+</Warning>
+
+<Info>
+This setting is not available on clusters deployed from the self-managed platform catalog (Engine v2): Qovery does not return the key there and does not keep it if sent.
+</Info>
+
+**How to check:** with OpenSSL 3.5 or later, offer only `X25519MLKEM768` to the cluster's Envoy Gateway load balancer (the Gateway API one, not the Ingress NGINX one):
+
+```bash
+openssl s_client -groups X25519MLKEM768 -connect <Envoy Gateway load balancer address>:443 -servername <host>
+```
+
+With the setting on, the handshake completes and the output names `X25519MLKEM768` as the negotiated group. With the setting off, the handshake fails. Connect to the load balancer directly, not through a proxy such as Cloudflare: a proxy ends TLS itself and shows its own key exchange.
+
+**Default Value:** `false`
+
+#### FAQ
+
+##### How do I turn on post-quantum key exchange?
+
+On a non-production cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
+
+##### Why is it refused on a production cluster?
+
+The setting is available on non-production clusters only. Qovery refuses `true` on a production cluster, and a cluster with the setting on can't be switched to production until it is turned off. For the plan for every cluster, see the [post-quantum TLS security advisory](https://www.qovery.com/security/advisories/2026-12-01-post-quantum-tls).
+
+##### Do I need to redeploy after changing it?
+
+Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) also need an environment redeploy after the cluster deploy, and keep the previous key exchange until then. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
+
+##### How do I check that it works?
+
+With OpenSSL 3.5 or later, connect to the cluster's Envoy Gateway load balancer directly, not through a proxy such as Cloudflare, and offer only `X25519MLKEM768`:
+
+```bash
+openssl s_client -groups X25519MLKEM768 -connect <Envoy Gateway load balancer address>:443 -servername <host>
+```
+
+With the setting on, the handshake completes and the output names `X25519MLKEM768` as the negotiated group. With the setting off, the handshake fails.
+
 <a id="envoy-controller-custom-http-errors"></a>
 
 ### envoy.controller.custom_http_errors
@@ -30165,6 +30307,12 @@ Once Restricted Credentials is enabled for your organization, the **Use restrict
   </Tab>
 </Tabs>
 
+<Warning>
+  Do not change the cluster credentials while a cluster deployment is in progress. Wait for the running deployment to finish before you turn **Use restrictive permissions** on or off.
+
+  Changing the credentials will block the next application deployments until the cluster deployment has re-applied the new credentials access to your cluster (less than 5 minutes after a cluster deployment is launched).
+</Warning>
+
 You can also configure Restricted Credentials with the [`qovery_cluster`](https://registry.terraform.io/providers/qovery/qovery/latest/docs/resources/cluster) resource of the Qovery Terraform provider.
 
 #### Turn off Restricted Credentials
@@ -32404,6 +32552,14 @@ Deleting the cluster in Qovery removes only its Qovery configuration. The Operat
   </Accordion>
 </AccordionGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Connect the cluster you already run</h3>
+    <p className="cta-banner-subtitle">BYOK is available on the Free plan. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=byok" className="cta-banner-button">Start free</a>
+</div>
+
 # Supported cluster setups for your own cluster
 Source: https://www.qovery.com/docs/configuration/integrations/kubernetes/byok-supported-setups
 
@@ -34562,6 +34718,14 @@ GHCR integrates seamlessly with GitHub Actions for CI/CD workflows:
   </Card>
 </CardGroup>
 
+<div className="cta-banner">
+  <div className="cta-banner-text">
+    <h3>Deploy a GHCR image to your own cluster</h3>
+    <p className="cta-banner-subtitle">Connect GitHub Container Registry and ship the image from this guide. No credit card to sign up.</p>
+  </div>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=github-cr" className="cta-banner-button">Start free</a>
+</div>
+
 # GitLab Container Registry
 Source: https://www.qovery.com/docs/configuration/integrations/container-registries/gitlab-cr
 
@@ -35678,7 +35842,7 @@ Configure automatic cleanup of Preview Environments to control costs:
 
 ## Clone Environment
 
-Duplicate an existing environment to quickly create a copy across projects or clusters:
+Duplicate an existing environment to quickly create a copy across projects or clusters. Cloning production to another cluster is one way to create a disaster recovery standby: see [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery#keep-a-standby-environment-ready).
 
 ![Clone Environment](https://www.qovery.com/docs/images/configuration/environment/clone_environment.png)
 
@@ -35843,6 +36007,194 @@ Qovery pulls a pre-built container image from your configured registry and deplo
   Management](https://www.qovery.com/docs/configuration/organization/container-registry).
 </Note>
 
+An application can change its source after creation, in either direction, without being recreated: see [Switch Between Git and a Registry Image](#switch-between-git-and-a-registry-image).
+
+## Build a Container from Git
+
+A container service can also take its image from a Git repository with a Dockerfile: Qovery builds the image from the deployed commit. Set `source.git_repository` with the API (`POST /environment/{environmentId}/container` or `PUT /container/{containerId}`), or on the Terraform `qovery_container` resource (provider 1.10.0 or later, 1.11.0 for `auto_deploy`, `auto_preview` and deployment restrictions). The environment's cluster needs a build registry, or the API returns 400, and Qovery engine v1.417.0 or later, or the deployment fails. Two settings start at `false` when you create the container from Git or switch it to Git without them. With the API, an update that keeps the Git source and leaves them out keeps their values:
+
+- `auto_deploy`: each push to the branch deploys the container. See [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy).
+- `auto_preview`: in a pull request's preview environment, the container's copy builds the pull request's branch and commit. Off, the copy stays unchanged on the container's branch. On, the preview builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the copy only when the container's `auto_deploy` is on: see [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment).
+
+Switching the container to an image without them sets `auto_preview` to `false` and `auto_deploy` to `true`. The Console does not set them for containers built from Git yet: use the API or Terraform.
+
+With Terraform, leaving `deployment_restrictions` out of a `qovery_container` deletes the restrictions Qovery holds for it, rules added through the API included. To keep rules managed outside Terraform, add `lifecycle { ignore_changes = [deployment_restrictions] }`: see [Filtering Commits](https://www.qovery.com/docs/configuration/deployment/auto-deploy#filtering-commits).
+
+## Switch Between Git and a Registry Image
+
+An application can move from a Git repository that Qovery builds to a prebuilt image from a container registry, and back, without being recreated. A container can switch too, with the CLI (`qovery service switch-source --container`) or the API. Jobs switch the same way: see [Cron Job](https://www.qovery.com/docs/configuration/cronjob#switch-between-git-and-a-registry-image) and [Lifecycle Job](https://www.qovery.com/docs/configuration/lifecycle-job#switch-between-git-and-a-registry-image).
+
+### What stays and what changes
+
+The application stays the same service. It keeps its ID, internal host, domains and certificates, variables and secrets, volumes and Kubernetes names, and its built-in variables keep the `QOVERY_APPLICATION_` prefix.
+
+The switch does not deploy. The next deployment uses the new source.
+
+- A switch to an image deletes the Git repository link and the build settings.
+- `QOVERY_APPLICATION_<ID>_GIT_COMMIT_ID` and `QOVERY_APPLICATION_<ID>_GIT_BRANCH` exist with either source. With an image source, their values are empty.
+- The image must be in a container registry of the application's organization. A registry of another organization returns 404, without its name.
+
+<Warning>
+  An application that runs an image needs Qovery engine v1.425.0 or later on the cluster. Creating, switching and cloning an application with an image source work with any engine version. On an older engine, the deployment fails and the application does not change in the cluster. Other services in the same deployment may not be deployed either.
+</Warning>
+
+### Auto-deploy and auto-preview
+
+A switch never turns a trigger on by itself. When the request leaves them out:
+
+- A switch to Git sets `auto_deploy` and `auto_preview` to `false`.
+- A switch to an image sets `auto_preview` to `false`.
+
+On a switch, a value sent equal to the stored one counts as left out. A request built from the response of `GET /application/{applicationId}` therefore turns nothing on. A different value is applied: `auto_preview: true` on any switch, or `auto_deploy: true` on a switch to Git. To turn a trigger back on after a switch, update the application again.
+
+What a trigger does depends on the source:
+
+- With a Git source, `auto_deploy` deploys the application on each push to its branch (see [Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy)).
+- With a Git source, `auto_preview` makes a pull request's preview environment build the pull request's code, pull requests from forks included, and run it with the environment's variables and secrets. Later pushes to the pull request redeploy the preview's copy of the application only when its `auto_deploy` is on (see [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment)).
+- With an image source, `auto_deploy` is always `false`: nothing redeploys the application when a new tag is pushed. Sending `auto_deploy: true` with an image source returns 400, on create and on update. Deploy a new tag yourself, as described in [Deploy an image tag](#deploy-an-image-tag).
+
+### Switch the source
+
+<Tabs>
+  <Tab title="Console">
+<Steps>
+  <Step title="Open the source settings">
+    Open the application, then **Settings** > **General**. The **Source** section shows the current source in the **Application source** field.
+  </Step>
+
+  <Step title="Choose the new source">
+    Select **Git provider** or **Container Registry**, then fill in the source:
+
+    - **Git provider**: provider, repository, branch, root application path and Dockerfile path.
+    - **Container Registry**: registry, image name and image tag.
+  </Step>
+
+  <Step title="Save and confirm">
+    Save the settings. Console asks you to confirm the source change by entering the application name. If auto-deploy or preview environments are on, the confirmation warns that the switch turns them off. The new source is used from the next deployment.
+  </Step>
+
+  <Step title="Deploy">
+    Deploy the application to run the new source.
+  </Step>
+</Steps>
+
+For an application that runs an image, the **Build settings** and **Deployment restrictions** pages are not available: Console redirects to **General**.
+  </Tab>
+
+  <Tab title="CLI">
+    `qovery service switch-source` needs CLI v1.189.1 or later. Switch to an image:
+
+    ```bash
+    qovery service switch-source \
+      --application "my-app" \
+      --image-registry "my-registry" \
+      --image-name "my-org/my-app" \
+      --image-tag "1.4.2"
+    ```
+
+    Switch back to Git. Add `--deploy --watch` to deploy right after the switch:
+
+    ```bash
+    qovery service switch-source \
+      --application "my-app" \
+      --git-repository "https://github.com/my-org/my-app" \
+      --git-branch "main" \
+      --deploy --watch
+    ```
+
+    See [`qovery service`](https://www.qovery.com/docs/cli/commands/service#switch-service-source) for all flags and their defaults.
+  </Tab>
+
+  <Tab title="API">
+    Send `source` in `PUT /application/{applicationId}`. The snippets below show only the `source` property: merge it into the full request body, where `healthchecks` is required. Send exactly one of `image` or `git_repository`: both, or neither, returns 400.
+
+    To an image:
+
+    ```json
+    "source": {
+      "image": {
+        "registry_id": "REPLACE_WITH_REGISTRY_ID",
+        "image_name": "my-org/my-app",
+        "tag": "1.4.2"
+      }
+    }
+    ```
+
+    To a Git repository:
+
+    ```json
+    "source": {
+      "git_repository": {
+        "url": "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO.git",
+        "provider": "GITHUB",
+        "branch": "main",
+        "root_path": "/",
+        "dockerfile_path": "Dockerfile"
+      }
+    }
+    ```
+
+    - `source` switches the source. The flat `git_repository`, `dockerfile_path`, `docker_target_build_stage`, `build_mode` and `build_settings` fields never do.
+    - When `source` is not sent, the stored source is kept. A `source` that repeats the stored source is ignored.
+    - With an image source, send none of the flat `git_repository`, `dockerfile_path`, `docker_target_build_stage` or `build_settings`: the API returns 400 naming `source`. `build_mode` is ignored. A `null` value counts as not sent.
+    - With a Git source, the flat fields are accepted. `source` and the flat fields both asking for a change returns 400, unless both name the same repository and Dockerfile.
+    - On an application that already has an image source, `source.image.registry_id` can be left out: the stored registry is kept. A switch from Git requires it.
+    - A body built from the `GET /application/{applicationId}` response is accepted as is, with either source.
+
+    You can also create an application from an image: send `source` instead of `git_repository` in `POST /environment/{environmentId}/application`. Sending both, or neither, returns 400.
+  </Tab>
+
+  <Tab title="Terraform">
+    Provider 1.12.0 or later. On a [`qovery_application`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/application), set `source.image` instead of `git_repository`:
+
+    ```hcl
+    resource "qovery_application" "my_app" {
+      environment_id = "<environmentId>"
+      name           = "my-app"
+
+      source = {
+        image = {
+          registry_id = "<registryId>"
+          image_name  = "my-org/my-app"
+          tag         = "1.4.2"
+        }
+      }
+
+      ports = [
+        {
+          internal_port       = 8080
+          publicly_accessible = false
+        }
+      ]
+
+      healthchecks = {}
+    }
+    ```
+
+    Going from `git_repository` to `source.image`, and back, updates the application in place. It keeps its ID, domains and variables, and the next deployment uses the new source. To go back to Git, remove `source` and add `git_repository`.
+
+    - `auto_deploy` defaults to `false` with `source.image`.
+    - The plan rejects `build_mode`, `dockerfile_path`, `docker_target_build_stage`, `build_settings`, `deployment_restrictions` and `auto_deploy = true` next to `source.image`.
+    - Qovery turns `auto_preview` off on a switch. The provider sets it back with a second update, so previews stay off until that update lands.
+    - Configurations written with earlier releases plan no change.
+    - The configuration is the desired state. After a switch made with the Console, the CLI or the API, update it to match (add `source.image` and remove `git_repository`, or the reverse), then run `terraform plan` to check that it reports no change.
+  </Tab>
+</Tabs>
+
+### Deploy an image tag
+
+An application with an image source deploys the stored tag. To deploy another tag:
+
+```bash
+qovery application deploy -n my-app --tag 1.4.3 --watch
+```
+
+With the API, send `image_tag` in `POST /application/{applicationId}/deploy` or in `POST /environment/{environmentId}/service/deploy`. When `image_tag` is not sent, the stored tag is deployed.
+
+- `--tag` applies only to an application that runs an image, and cannot be combined with `--commit-id`.
+- `image_tag` for an application with a Git source returns 400. `git_commit_id` is ignored for an application with an image source.
+- `POST /organization/{organizationId}/container/deploy` does not redeploy applications. `POST /organization/{organizationId}/container/preview` clones the environments its containers select. In each clone, an application with an image source running the pushed `image_name` gets the new tag, as a container does.
+
 ## Creating an Application
 
 <Tabs>
@@ -35938,6 +36290,8 @@ Qovery pulls a pre-built container image from your configured registry and deplo
     ```bash
     qovery application deploy -n my-app --watch
     ```
+
+    To run a prebuilt image from the same request instead, send `source.image` (`registry_id`, `image_name` and `tag`) in place of `git_repository`. See [Switch Between Git and a Registry Image](#switch-between-git-and-a-registry-image), which also covers the engine version it needs.
 
     **From a container registry**, use `qovery container create`. Get the registry ID with `qovery container registry list`. `--port` exposes the port publicly:
 
@@ -37458,6 +37812,104 @@ qovery cronjob list --environment "$ENVIRONMENT_NAME"
 
 Your cron job is listed with its status. A status that ends with `ERROR` means the deployment failed: see [Deployment Logs](https://www.qovery.com/docs/configuration/deployment/logs). With the API, `GET /job/{jobId}/status` returns the same value in `state`.
 
+## Switch Between Git and a Registry Image
+
+A cron job can move from a Git repository that Qovery builds to a prebuilt image from a container registry, and back, without being recreated. It keeps its ID, schedule, lifecycle events and variables.
+
+The switch does not deploy. The cron job keeps running its current image on schedule until the next deployment, which uses the new source.
+
+- A switch from Git to an image removes the job's Git repository link and its Dockerfile settings (`dockerfile_path`, `dockerfile_raw` and `docker_target_build_stage`). When `build_settings` is not sent, the build settings reset to the cluster defaults.
+- A switch to Git sends `git_repository` and a Dockerfile, as on create. When `build_settings` is not sent, the job keeps its stored build settings, or the cluster defaults when none are stored.
+- The job gets the built-in variables it is missing for its new source: `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for Git, `QOVERY_JOB_<ID>_TAG` for an image. The variables of the previous source are kept, with empty values. `<ID>` is `Z` followed by the first 8 characters of the job ID, in upper case, not the full job ID.
+- The image must be in a container registry of the job's organization. A registry of another organization returns 404, without its name. An `image_name` with a `tag` that the registry does not have returns 400.
+
+### Auto-deploy and auto-preview
+
+A switch never turns a trigger on by itself. When the request leaves them out, `auto_deploy` and `auto_preview` are set to `false`, on a switch from Git to an image and from an image to Git.
+
+`auto_deploy` deploys the job on each new commit with a Git source. With an image source, it deploys a new image tag only when your CI/CD pipeline announces the tag to Qovery with the `autoDeployJobEnvironments` endpoint: Qovery does not monitor the registry. See [Container Image Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#container-image-auto-deploy). An [application](https://www.qovery.com/docs/configuration/application#auto-deploy-and-auto-preview) with an image source cannot auto-deploy on a new tag at all.
+
+### Switch the source
+
+<Tabs>
+  <Tab title="Console">
+    Open the cron job, then **Settings** > **General**. In the **Source** section, choose **Git provider** or **Container Registry** in the **Application source** field, fill in the source, and save. Console asks you to confirm the source change by entering the job name. If auto-deploy or preview environments are on, the confirmation warns that the switch turns them off. Deploy the cron job to use the new source.
+  </Tab>
+
+  <Tab title="CLI">
+    `qovery service switch-source` needs CLI v1.189.1 or later. Switch to an image:
+
+    ```bash
+    qovery service switch-source \
+      --cronjob "my-cronjob" \
+      --image-registry "my-registry" \
+      --image-name "my-org/my-job" \
+      --image-tag "1.4.2"
+    ```
+
+    Switch back to Git. Add `--deploy --watch` to deploy right after the switch:
+
+    ```bash
+    qovery service switch-source \
+      --cronjob "my-cronjob" \
+      --git-repository "https://github.com/my-org/my-job" \
+      --git-branch "main" \
+      --deploy --watch
+    ```
+
+    See [`qovery service`](https://www.qovery.com/docs/cli/commands/service#switch-service-source) for all flags and their defaults.
+  </Tab>
+
+  <Tab title="API">
+    Send `source` in `PUT /job/{jobId}`. The snippets below show only the `source` property: merge it into the full job payload, where `name` and `healthchecks` are required. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
+
+    To an image:
+
+    ```json
+    "source": {
+      "image": {
+        "registry_id": "REPLACE_WITH_REGISTRY_ID",
+        "image_name": "REPLACE_WITH_IMAGE_NAME",
+        "tag": "REPLACE_WITH_IMAGE_TAG"
+      }
+    }
+    ```
+
+    To a Git repository:
+
+    ```json
+    "source": {
+      "docker": {
+        "git_repository": {
+          "url": "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO.git",
+          "owner": "REPLACE_WITH_OWNER",
+          "name": "REPLACE_WITH_REPO",
+          "branch": "main",
+          "provider": "GITHUB"
+        },
+        "dockerfile_path": "Dockerfile"
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Terraform">
+    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
+
+    The configuration is the desired state. After a switch made with the Console, the CLI or the API, change `source` in the configuration to match, then run `terraform plan` to check that it reports no change.
+
+    ```hcl
+    source = {
+      image = {
+        registry_id = "<registryId>"
+        name        = "<imageName>"
+        tag         = "<tag>"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
 ## Configuration
 
 ### General Settings
@@ -37803,6 +38255,106 @@ qovery lifecycle list --environment "$ENVIRONMENT_NAME"
 ```
 
 Your job is listed with its status. A status that ends with `ERROR` means the run failed: see [Deployment Logs](https://www.qovery.com/docs/configuration/deployment/logs). With the API, `GET /job/{jobId}/status` returns the same value in `state`.
+
+## Switch Between Git and a Registry Image
+
+A lifecycle job can move from a Git repository that Qovery builds to a prebuilt image from a container registry, and back, without being recreated. It keeps its ID, schedule, lifecycle events and variables.
+
+The switch does not deploy. The next deployment uses the new source.
+
+- A switch from Git to an image removes the job's Git repository link and its Dockerfile settings (`dockerfile_path`, `dockerfile_raw` and `docker_target_build_stage`). When `build_settings` is not sent, the build settings reset to the cluster defaults.
+- A switch to Git sends `git_repository` and a Dockerfile, as on create. When `build_settings` is not sent, the job keeps its stored build settings, or the cluster defaults when none are stored.
+- The job gets the built-in variables it is missing for its new source: `QOVERY_JOB_<ID>_GIT_COMMIT_ID` and `QOVERY_JOB_<ID>_GIT_BRANCH` for Git, `QOVERY_JOB_<ID>_TAG` for an image. The variables of the previous source are kept, with empty values. `<ID>` is `Z` followed by the first 8 characters of the job ID, in upper case, not the full job ID.
+- The image must be in a container registry of the job's organization. A registry of another organization returns 404, without its name. An `image_name` with a `tag` that the registry does not have returns 400.
+
+### Auto-deploy and auto-preview
+
+A switch never turns a trigger on by itself. When the request leaves them out, `auto_deploy` and `auto_preview` are set to `false`, on a switch from Git to an image and from an image to Git.
+
+`auto_deploy` deploys the job on each new commit with a Git source. With an image source, it deploys a new image tag only when your CI/CD pipeline announces the tag to Qovery with the `autoDeployJobEnvironments` endpoint: Qovery does not monitor the registry. See [Container Image Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#container-image-auto-deploy). An [application](https://www.qovery.com/docs/configuration/application#auto-deploy-and-auto-preview) with an image source cannot auto-deploy on a new tag at all.
+
+### Switch the source
+
+<Tabs>
+  <Tab title="Console">
+    Open the lifecycle job, then **Settings** > **General**. In the **Source** section, choose **Git provider** or **Container Registry** in the **Application source** field, fill in the source, and save. Console asks you to confirm the source change by entering the job name. If auto-deploy or preview environments are on, the confirmation warns that the switch turns them off. Deploy the environment, or the job, to use the new source.
+
+    Console does not offer the choice for a lifecycle job created from a Terraform or CloudFormation template: it stays on its Git source.
+  </Tab>
+
+  <Tab title="CLI">
+    `qovery service switch-source` needs CLI v1.189.1 or later. Switch to an image:
+
+    ```bash
+    qovery service switch-source \
+      --lifecycle "db-migration" \
+      --image-registry "my-registry" \
+      --image-name "my-org/db-migration" \
+      --image-tag "1.4.2"
+    ```
+
+    Switch back to Git. Add `--deploy --watch` to deploy right after the switch:
+
+    ```bash
+    qovery service switch-source \
+      --lifecycle "db-migration" \
+      --git-repository "https://github.com/my-org/db-migration" \
+      --git-branch "main" \
+      --deploy --watch
+    ```
+
+    See [`qovery service`](https://www.qovery.com/docs/cli/commands/service#switch-service-source) for all flags and their defaults.
+  </Tab>
+
+  <Tab title="API">
+    Send `source` in `PUT /job/{jobId}`. The snippets below show only the `source` property: merge it into the full job payload, where `name` and `healthchecks` are required. Send either `image` or `docker`, not both: a body with both returns 400. A `null` key counts as not sent. Sending the other key than the stored one switches the source.
+
+    To an image:
+
+    ```json
+    "source": {
+      "image": {
+        "registry_id": "REPLACE_WITH_REGISTRY_ID",
+        "image_name": "REPLACE_WITH_IMAGE_NAME",
+        "tag": "REPLACE_WITH_IMAGE_TAG"
+      }
+    }
+    ```
+
+    To a Git repository:
+
+    ```json
+    "source": {
+      "docker": {
+        "git_repository": {
+          "url": "https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO.git",
+          "owner": "REPLACE_WITH_OWNER",
+          "name": "REPLACE_WITH_REPO",
+          "branch": "main",
+          "provider": "GITHUB"
+        },
+        "dockerfile_path": "Dockerfile"
+      }
+    }
+    ```
+  </Tab>
+
+  <Tab title="Terraform">
+    Provider 1.12.0 or later. On a [`qovery_job`](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/resources/job), set exactly one of `source.image` and `source.docker`. Changing from one to the other updates the job in place, and configurations written with earlier releases plan no change. Release 1.12.0 tests the in-place switch: see [terraform-provider-qovery #684](https://github.com/Qovery/terraform-provider-qovery/pull/684) and the release notes in [#685](https://github.com/Qovery/terraform-provider-qovery/pull/685).
+
+    The configuration is the desired state. After a switch made with the Console, the CLI or the API, change `source` in the configuration to match, then run `terraform plan` to check that it reports no change.
+
+    ```hcl
+    source = {
+      image = {
+        registry_id = "<registryId>"
+        name        = "<imageName>"
+        tag         = "<tag>"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
 
 ## Configuration
 
@@ -38599,7 +39151,7 @@ Looking for **Managed mode**? Databases created in Managed mode before Blueprint
 
 ## Managed database (Blueprint)
 
-A managed database is provisioned through a [Blueprint](https://www.qovery.com/docs/configuration/blueprints). With a cloud provider blueprint (the catalog has them for AWS, GCP and Scaleway), the database runs as a managed service in the cloud account backing your cluster. Backup and maintenance behavior depends on the provider and the Blueprint configuration. Helm blueprints run on the cluster itself, and External blueprints provision a third-party SaaS resource (for example MongoDB Atlas).
+A managed database is provisioned through a [Blueprint](https://www.qovery.com/docs/configuration/blueprints). With a cloud provider blueprint (the catalog has them for AWS, GCP and Scaleway), the database runs as a managed service in the cloud account backing your cluster. Backup and maintenance behavior depends on the provider and the Blueprint configuration. For replication to another region or cloud and failover, see [Disaster Recovery and Failover](https://www.qovery.com/docs/configuration/disaster-recovery). Helm blueprints run on the cluster itself, and External blueprints provision a third-party SaaS resource (for example MongoDB Atlas).
 
 The **Databases & Caches** category of the catalog includes, among others, Amazon RDS for PostgreSQL and MySQL, Amazon ElastiCache for Redis and Valkey, Google Cloud Memorystore for Redis, Scaleway Managed PostgreSQL, and Scaleway MySQL. See the [Blueprints catalog](https://www.qovery.com/docs/configuration/blueprints) for the full list and supported versions.
 
@@ -49630,7 +50182,7 @@ Source: https://www.qovery.com/docs/configuration/deployment/auto-deploy
 
 > Turn on auto-deploy so each Git commit redeploys your service, filter which commits trigger it, and call the Qovery API to deploy new container image tags.
 
-Qovery can automatically update your applications to the latest version of your Git branch. Each time a commit is done on your Git repository, Qovery will receive a webhook call with the commit information and will determine which applications should be automatically re-deployed.
+Qovery can automatically update the services that deploy from a Git repository (applications, jobs, Helm charts, Terraform services, and containers built from Git) to the latest version of their Git branch. Each time a commit is done on your Git repository, Qovery will receive a webhook call with the commit information and will determine which services should be automatically re-deployed. With auto-deploy on, anyone who can push to the branch can deploy the service.
 
 ## Activation
 
@@ -49641,6 +50193,8 @@ You can activate the auto-deploy flag either within the application settings or 
 ![Auto-Deploy Settings](https://www.qovery.com/docs/images/deployment/auto-deploy-settings.png)
 
 ![Auto-Deploy Creation Flow](https://www.qovery.com/docs/images/deployment/auto-deploy-creation-flow.png)
+
+The Console does not offer auto-deploy for containers built from Git yet: use the API or Terraform.
   </Tab>
 
   <Tab title="CLI and API">
@@ -49653,6 +50207,18 @@ You can activate the auto-deploy flag either within the application settings or 
     ```
 
     Pass `--auto-deploy=false` to turn it off. The command uses the organization, project and environment of your CLI context (`qovery context set`), or the `--organization`, `--project` and `--environment` flags.
+
+    For a container built from Git, set `auto_deploy` with `PUT /container/{containerId}`. The request replaces the container's settings (ports and storage left out are deleted), so send the body that `GET /container/{containerId}` returns, with `auto_deploy` changed:
+
+    ```bash
+    CONTAINER_ID="REPLACE_WITH_CONTAINER_ID"  # from qovery container list --json
+
+    qovery api "container/$CONTAINER_ID" \
+      | jq '.auto_deploy = true' \
+      | qovery api "container/$CONTAINER_ID" --method PUT --input -
+    ```
+
+    If a deployment of the container finishes between the `GET` and the `PUT`, the `PUT` returns 400: run the command again.
   </Tab>
 
   <Tab title="Terraform">
@@ -49664,6 +50230,8 @@ You can activate the auto-deploy flag either within the application settings or 
       auto_deploy = true
     }
     ```
+
+    On a `qovery_container` built from Git (`source.git_repository`), `auto_deploy` defaults to `false`: set it to `true` to deploy the container on every push (provider 1.11.0 and later).
   </Tab>
 </Tabs>
 
@@ -49693,7 +50261,7 @@ When you save the settings of an application, job, Helm chart, or Terraform serv
 
 ## Filtering Commits
 
-The "Deployment restrictions" feature allows you to better control which commits should trigger a new deployment and which should not.
+The "Deployment restrictions" feature allows you to better control which commits should trigger a new deployment and which should not. It applies to every service that deploys from a Git repository: applications, jobs, Helm charts, Terraform services, and containers built from Git.
 
 ![Deployment Restrictions](https://www.qovery.com/docs/images/deployment/deployment_restrictions.png)
 
@@ -49710,20 +50278,30 @@ Important notes:
 - You can use path prefixes for partial matching (e.g., `docs/` will match any file within the docs folder)
 </Warning>
 
-To add a restriction without the Console, call `POST /application/{applicationId}/deploymentRestriction`. `mode`, `type` (only `PATH`) and `value` are required:
+To add a restriction without the Console, call `POST /service/{serviceId}/deploymentRestriction`, shared by all these services. `mode`, `type` (only `PATH`) and `value` are required:
 
 ```bash
-APPLICATION_ID="REPLACE_WITH_APPLICATION_ID"  # from qovery application list --json
+SERVICE_ID="REPLACE_WITH_SERVICE_ID"  # ID of the application, job, Helm, Terraform or container service
 
-qovery api "application/$APPLICATION_ID/deploymentRestriction" \
+qovery api "service/$SERVICE_ID/deploymentRestriction" \
   --field mode=EXCLUDE \
   --field type=PATH \
   --field value=docs/
 ```
 
-`GET /application/{applicationId}/deploymentRestriction` lists the restrictions of the application. With Terraform, use the `deployment_restrictions` attribute of `qovery_application`, with the same `mode`, `type` and `value` fields.
+`GET /service/{serviceId}/deploymentRestriction` lists the restrictions of the service. `PUT` and `DELETE /service/{serviceId}/deploymentRestriction/{deploymentRestrictionId}` edit and delete one. The per-kind endpoints (`/application/{applicationId}/deploymentRestriction`, `/job/{jobId}/deploymentRestriction`, `/helm/{helmId}/deploymentRestriction` and `/terraform/{terraformId}/deploymentRestriction`) are deprecated but keep working.
+
+A container's restrictions take effect only while it builds from a Git repository, and the Console does not show them yet: use the API or Terraform.
+
+With Terraform, use the `deployment_restrictions` attribute of `qovery_application`, `qovery_job`, `qovery_helm` or `qovery_container`, with the same `mode`, `type` and `value` fields. `qovery_container` accepts it from provider 1.11.0, on a container built from Git: remove the attribute before switching the container to a registry image.
+
+<Warning>
+From provider 1.11.0, leaving `deployment_restrictions` out of a `qovery_application`, `qovery_job`, `qovery_helm` or `qovery_container` deletes the restrictions Qovery holds for the service, those set in the Console included. To keep restrictions managed in the Console, add `lifecycle { ignore_changes = [deployment_restrictions] }` to the resource.
+</Warning>
 
 ## Container Image Auto-Deploy
+
+A container built from a Git repository deploys on push like an application once its `auto_deploy` is `true`: see [Activation](#activation). The rest of this section is for containers that run an image from a registry.
 
 For container images (not Git repositories), you need to configure your CI/CD pipeline to notify Qovery when a new image tag is available. This can be done through:
 
@@ -56257,14 +56835,14 @@ Applicable to applications, cronjobs, lifecycle jobs, and database containers (n
 
 Helm services support direct label/annotation configuration within chart definitions; these centralized groups don't apply.
 
-# Disaster Recovery
+# Disaster Recovery and Failover
 Source: https://www.qovery.com/docs/configuration/disaster-recovery
 
-> Best practices for building resilient, reproducible, and tested DR strategies leveraging Qovery's Infrastructure as Code capabilities
+> Plan, run and test disaster recovery and failover with Qovery: standby environments on another cluster, database replication, traffic switching and regular DR drills.
 
-Disaster Recovery (DR) planning is essential for any organization running production workloads. When Qovery sits at the core of your infrastructure orchestration, it provides powerful primitives that can significantly simplify your DR strategy and reduce the operational burden typically associated with maintaining standby environments.
+Disaster Recovery (DR) planning is essential for any organization running production workloads: when a zone, a region or a cloud provider fails, failover moves your traffic to a standby environment that is already running or ready to start. When Qovery sits at the core of your infrastructure orchestration, it provides powerful primitives that can significantly simplify your DR strategy and reduce the operational burden typically associated with maintaining standby environments.
 
-This guide provides cloud-agnostic best practices for building a robust DR plan with Qovery. Whether you deploy on AWS, Scaleway, GCP, or Azure, the principles and patterns described here apply across all supported cloud providers.
+This guide provides cloud-agnostic best practices for building a robust DR plan with Qovery, and shows how to [run a disaster recovery drill](#run-a-disaster-recovery-drill) to prove that failover works before you need it. Whether you deploy on AWS, Scaleway, GCP, or Azure, the principles and patterns described here apply across all supported cloud providers.
 
 ## Key Concepts: RTO, RPO & DR Tiers
 
@@ -56571,6 +57149,59 @@ A DR plan that has never been tested is a DR plan that does not work. Regular te
 Qovery's environment clone feature and Terraform-based approach make it easy to spin up isolated test environments for DR drills without impacting production. Use the [Qovery API](https://www.qovery.com/docs/api-reference/introduction) to automate test scenarios and measure recovery times programmatically.
 </Info>
 
+## Run a Disaster Recovery Drill
+
+A failover plan that has never been run is not a failover plan. A drill checks that the standby environment starts, that it can reach the database replica, and that the team can switch traffic and switch it back, using the same steps as in [Failover Execution via Qovery API](#failover-execution-via-qovery-api).
+
+### Keep a Standby Environment Ready
+
+Create the standby before you need it, never during an incident. Two ways to get one that matches production:
+
+- **Declared from the same code as production**: instantiate the same Terraform module with your DR values, as described in [Infrastructure as Code: The GitOps Approach](#infrastructure-as-code-the-gitops-approach).
+- **Cloned from production**: [clone the production environment](https://www.qovery.com/docs/configuration/environment#clone-environment) to the DR cluster. In the Console, choose the target cluster in the clone dialog. With the CLI, add `--cluster`:
+
+  ```bash
+  qovery environment clone \
+    --organization "My Org" --project "My Project" \
+    --environment "production" \
+    --new-environment-name "production-dr" \
+    --cluster "my-dr-cluster"
+  ```
+
+  A clone copies the configuration at the time you clone. Later changes to production are not copied, so re-clone or update the standby after each significant change, or move to the Terraform approach. The [preview environments guide](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments) uses the same cloning to create its blueprint environment.
+
+Point the standby's database variables at the replica, and its image references at the registry it will use during a failover (see CI/CD & Container Registry Strategy above).
+
+### Walk Through a Drill
+
+<Steps>
+  <Step title="Start or deploy the standby">
+    Deploy the standby environment from the Console, the [Qovery API](https://www.qovery.com/docs/api-reference/introduction) or the CLI:
+
+    ```bash
+    qovery environment deploy \
+      --organization "My Org" --project "My Project" \
+      --environment "production-dr" --watch
+    ```
+  </Step>
+  <Step title="Promote or point at the replica">
+    Follow your [failover sequence](#failover-execution-via-qovery-api): promote the replica, or point the standby at it, and update the environment variables if the endpoint changes. Promoting a replica usually stops replication from production, so plan how you rebuild it after the drill, or run the drill against a copy restored from a recent backup.
+  </Step>
+  <Step title="Switch a test hostname or run checks">
+    Point a test hostname at the DR cluster instead of the production one, or run your checks against the standby's own URLs. Check that services start, that they connect to the database, and that every image pulls from the DR registry.
+  </Step>
+  <Step title="Measure">
+    Record how long each step took and how much data the replica was behind. Compare the results with your RTO and RPO targets.
+  </Step>
+  <Step title="Revert">
+    Switch the test hostname back, stop the standby and restore replication. Update the runbook with what you found, as listed in [Testing Your DR Plan](#testing-your-dr-plan).
+  </Step>
+</Steps>
+
+### Stop the Standby Between Drills
+
+A standby that runs 24/7 costs as much as the environment it protects. Between drills, stop it with `qovery environment stop`, or let a [Deployment Rule](https://www.qovery.com/docs/configuration/deployment-rule) stop it on a schedule with its auto-stop and auto-start settings. A stopped standby has to start before it can take traffic, which adds to your RTO: keep it running if your RTO does not allow for that start time.
+
 ## Summary of Recommendations
 
 | # | Area | Recommendation |
@@ -56585,6 +57216,24 @@ Qovery's environment clone feature and Terraform-based approach make it easy to 
 | 8 | Monitoring | Monitor replication lag, backup status, DR cluster health, and DNS failover readiness continuously. |
 | 9 | Testing | Test regularly: monthly runbook reviews, quarterly partial drills, bi-annual full failovers. |
 | 10 | Documentation | Maintain up-to-date runbooks, architecture diagrams, and contact lists. Update after every DR test. |
+
+## FAQ
+
+##### What is the difference between RTO and RPO?
+
+RTO (Recovery Time Objective) is the longest downtime you accept before services are restored. RPO (Recovery Point Objective) is the most data you accept to lose, measured in time. A low RTO needs a standby that is ready to take traffic; a low RPO needs continuous database replication rather than periodic dumps. See Key Concepts: RTO, RPO & DR Tiers at the top of this page.
+
+##### How often should we run a disaster recovery drill?
+
+This guide recommends a partial failover drill every quarter, a full failover drill twice a year, and a backup restore test every month. Also run one after any significant change to the DR setup.
+
+##### How do we avoid paying for a standby that runs 24/7?
+
+Choose the DR tier your RTO actually needs: Backup & Restore and Pilot Light keep little or nothing running. A warm standby can run with fewer replicas and smaller resources than production. Between drills, stop the standby, or schedule it with a [Deployment Rule](https://www.qovery.com/docs/configuration/deployment-rule), and include its start time in your RTO.
+
+##### What does Qovery fail over, and what stays on our side?
+
+Qovery does not decide or trigger a failover. It deploys, starts, stops and updates the standby environment on its cluster, from the Console, the API, the CLI or Terraform. Each cluster serves traffic through its own gateway: traffic reaches the standby when you switch DNS or your global load balancer. Database replication, replica promotion, image replication to the DR registry and the decision to fail over stay on your side, as described in [Database Replication Strategies](#database-replication-strategies).
 
 ## Useful Resources
 
@@ -58771,6 +59420,8 @@ The Qovery MCP Server is accessible at `https://mcp.qovery.com/mcp`. You can fin
 The Qovery MCP Server is also available through the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Qovery).
 </Info>
 
+[![Qovery MCP connector](https://glama.ai/mcp/connectors/io.github.Qovery/mcp-server/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.Qovery/mcp-server)
+
 ## Access Modes
 
 | Mode | Default | Description |
@@ -58868,10 +59519,10 @@ The API token has the same permissions as the role you selected during creation:
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Manage your infrastructure and applications with natural language</h3>
-    <p className="cta-banner-subtitle">Ask Claude to list environments, check application status, tail logs, or trigger a deploy. All through Qovery's MCP Server. No kubectl needed.</p>
+    <h3>Talk to your infrastructure from Claude or ChatGPT</h3>
+    <p className="cta-banner-subtitle">List environments, tail logs, or trigger a deploy through the Qovery MCP server. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Try Qovery free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=mcp-server" className="cta-banner-button">Start free</a>
 </div>
 
 # Securing AI Agent Access
@@ -62655,6 +63306,30 @@ The `env create` commands (`application`, `container`, `cronjob`, `environment`,
 qovery application env create --key DATABASE_URL --value "postgres://..." --override-if-exists
 ```
 
+## Switch a Service's Source
+
+`qovery service switch-source` (CLI v1.189.1 or later) moves an application, a container, a cronjob or a lifecycle job between a Git repository and a registry image, without recreating the service:
+
+```bash
+qovery service switch-source \
+  --application "my-app" \
+  --image-registry "my-registry" \
+  --image-name "my-org/my-app" \
+  --image-tag "1.4.2"
+```
+
+Add `--deploy` (`--watch` to follow it) to deploy right after the switch. With CLI v1.189.2 or later, `--auto-deploy` and `--auto-preview` set those triggers in the same command; an application switched to an image cannot have `--auto-deploy` on. See [Switch Between Git and a Registry Image](https://www.qovery.com/docs/configuration/application#switch-between-git-and-a-registry-image) for what each kind of service keeps and changes.
+
+## Deploy an Image Application by Tag
+
+With CLI v1.189.1 or later, an application that runs a registry image ships a new version with `qovery application deploy --tag`, as containers already do with `--tag`:
+
+```bash
+qovery application deploy --application "my-app" --tag "1.4.3"
+```
+
+`--tag` cannot be combined with `--commit-id`, and only applies to an application that runs an image.
+
 ## Key Features
 
 <CardGroup cols={2}>
@@ -62706,10 +63381,10 @@ qovery log
 
 <div className="cta-banner">
   <div className="cta-banner-text">
-    <h3>Your entire infrastructure, one terminal command away</h3>
-    <p className="cta-banner-subtitle">Deploy, manage, and monitor without ever opening a Kubernetes dashboard. Qovery turns complex cluster operations into simple CLI calls.</p>
+    <h3>Deploy from your terminal</h3>
+    <p className="cta-banner-subtitle">Create an account, install the CLI, and ship without opening a Kubernetes dashboard. No credit card to sign up.</p>
   </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Get started free →</a>
+  <a href="https://console.qovery.com/signup?utm_source=docs&utm_medium=inpage&utm_campaign=cli-overview" className="cta-banner-button">Start free</a>
 </div>
 
 # Commands Overview
@@ -63140,6 +63815,14 @@ qovery application deploy \
   --commit-id latest
 ```
 
+Deploy a specific image tag, for an application that runs a registry image (see [Switch Between Git and a Registry Image](https://www.qovery.com/docs/configuration/application#switch-between-git-and-a-registry-image)). Without `--tag`, the stored tag is deployed. `--tag` cannot be combined with `--commit-id`, and applies only to an application that runs an image:
+
+```bash
+qovery application deploy \
+  --application "my-api" \
+  --tag "1.4.3"
+```
+
 Deploy multiple applications at once:
 
 ```bash
@@ -63293,10 +63976,10 @@ The `application` command also has the following subcommand groups for more adva
 - **`qovery application env`**: manage environment variables and secrets (`list`, `create`, `update`, `delete`, `alias`, `override`)
 - **`qovery application external-secret`**: manage external secrets (`create`, `update`, `delete`)
 
-{/* BEGIN GENERATED: qovery application --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery application --help, CLI v1.189.1 */}
 ## Command reference
 
-Generated from `qovery application --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
+Generated from `qovery application --help` (CLI v1.189.1). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
 
 ### `qovery application`
 
@@ -63391,6 +64074,7 @@ qovery application deploy [flags]
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
+| `--tag` | `-t` | string |  |  | Application Image Tag (applications that run an image only) |
 | `--watch` | `-w` | bool |  |  | Watch application status until it's ready or an error occurs |
 
 ### `qovery application domain`
@@ -63787,6 +64471,7 @@ qovery application update [flags]
 |------|-------|------|---------|----------|-------------|
 | `--application` | `-n` | string |  | Yes | Application Name |
 | `--auto-deploy` |  | bool |  |  | Application Auto Deploy |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets |
 | `--branch` |  | string |  |  | Application Git Branch |
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |
@@ -65080,6 +65765,16 @@ qovery container deploy \
   --tag "v1.2.0"
 ```
 
+`--tag` applies to a container that runs an image. To deploy a container built from Git at a given commit, pass the full commit SHA with `--commit-id` (CLI v1.184.2 or later):
+
+```bash
+qovery container deploy \
+  --container "my-container" \
+  --commit-id "0123456789abcdef0123456789abcdef01234567"
+```
+
+`--tag` and `--commit-id` cannot be combined, and `--commit-id latest` is not supported for containers.
+
 Deploy multiple containers at once:
 
 ```bash
@@ -65145,6 +65840,10 @@ qovery container update \
   --tag "v2.0.0"
 ```
 
+`--auto-deploy` on a container built from Git deploys the container on every push to the branch. On a container that runs an image, Qovery does not monitor the registry: a new tag deploys only after your CI/CD pipeline announces it with the `autoDeployContainerEnvironments` endpoint. See [Container Image Auto-Deploy](https://www.qovery.com/docs/configuration/deployment/auto-deploy#container-image-auto-deploy).
+
+On a container built from Git, `--auto-preview` makes a pull request start a preview environment that builds the pull request's code, pull requests from forks included, and runs it with the environment's variables and secrets. Later pushes to the pull request redeploy the container's copy in the preview environment only when `--auto-deploy` is also enabled on the container. See [Enable Preview Environment](https://www.qovery.com/docs/getting-started/guides/use-cases/preview-environments#enable-preview-environment).
+
 ### Clone Container
 
 Clone a container to another environment or project:
@@ -65197,10 +65896,10 @@ qovery container deploy \
 qovery container list --json
 ```
 
-{/* BEGIN GENERATED: qovery container --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery container --help, CLI v1.189.1 */}
 ## Command reference
 
-Generated from `qovery container --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
+Generated from `qovery container --help` (CLI v1.189.1). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
 
 ### `qovery container`
 
@@ -65315,12 +66014,13 @@ qovery container deploy [flags]
 
 | Flag | Short | Type | Default | Required | Description |
 |------|-------|------|---------|----------|-------------|
+| `--commit-id` | `-c` | string |  |  | Container Commit ID (Git containers only) |
 | `--container` | `-n` | string |  |  | Container Name |
 | `--containers` |  | string |  |  | Container Names (comma separated) (ex: --containers "container1,container2") |
 | `--environment` |  | string |  |  | Environment Name |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
-| `--tag` | `-t` | string |  |  | Container Tag |
+| `--tag` | `-t` | string |  |  | Container Tag (image containers only) |
 | `--watch` | `-w` | bool |  |  | Watch container status until it's ready or an error occurs |
 
 ### `qovery container domain`
@@ -65741,6 +66441,8 @@ qovery container update [flags]
 
 | Flag | Short | Type | Default | Required | Description |
 |------|-------|------|---------|----------|-------------|
+| `--auto-deploy` |  | bool |  |  | Deploy on every push to the branch (container built from Git) or on a new image tag |
+| `--auto-preview` |  | bool |  |  | Add the service to pull-request preview environments; previews build pull-request code with the environment's secrets |
 | `--container` | `-n` | string |  | Yes | Container Name |
 | `--environment` |  | string |  |  | Environment Name |
 | `--image-name` |  | string |  |  | Container Image Name |
@@ -69906,11 +70608,11 @@ qovery project list [flags]
 # qovery service
 Source: https://www.qovery.com/docs/cli/commands/service
 
-> List all services of an environment, and deploy one or several services by name whatever their type
+> List all services of an environment, deploy one or several services by name whatever their type, and switch a service between a Git repository and a container image
 
 ## Overview
 
-Manage all types of services within your Qovery environment. This is a unified command to list and deploy services across applications, containers, databases, jobs, and Helm charts.
+Manage all types of services within your Qovery environment. This is a unified command to list and deploy services across applications, containers, databases, jobs, and Helm charts, and to switch an application, container or job between a Git repository and a container image.
 
 ## Commands
 
@@ -69946,8 +70648,52 @@ qovery service deploy --service "my-app" --version "abc123"
 
 The `--version` parameter accepts:
 - Git commit IDs (for applications, git-based jobs, git-based helms)
-- Container image tags (for containers, image-based jobs)
+- Container image tags (for image containers, image-based jobs)
 - Helm chart versions (for helm repository charts)
+
+A Git container takes no `--version`: it deploys its stored commit. To deploy another commit, pass its full commit SHA to `qovery container deploy` (CLI v1.184.2 or later):
+
+```bash
+qovery container deploy -n my-container \
+  --commit-id 0123456789abcdef0123456789abcdef01234567
+```
+
+### Switch Service Source
+
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image, in place. The service keeps its ID and the settings unrelated to its source. Settings tied to the old source, such as build settings, are deleted or reset, and `auto_deploy` and `auto_preview` can change: the pages linked at the end of this section list the rules for each kind of service. The switch does not deploy: the next deployment uses the new source. This command needs CLI v1.189.1 or later.
+
+Name the service with one of `--application`, `--container`, `--cronjob` or `--lifecycle`, then give the new source. Use either the image flags or the Git flags, not both.
+
+Switch to a registry image. `--image-registry`, `--image-name` and `--image-tag` are all required. `--image-registry` takes the name or the ID of the container registry, which `qovery container registry list` shows:
+
+```bash
+qovery service switch-source \
+  --application "my-app" \
+  --image-registry "my-registry" \
+  --image-name "my-org/my-app" \
+  --image-tag "1.4.2"
+```
+
+Switch to a Git repository. `--git-repository` is required:
+
+```bash
+qovery service switch-source \
+  --application "my-app" \
+  --git-repository "https://github.com/my-org/my-app" \
+  --git-branch "main"
+```
+
+For a Git source, the other flags have defaults:
+
+- `--git-branch`: the default branch of the repository.
+- `--git-root-path`: `/`.
+- `--dockerfile-path`: `Dockerfile`.
+- `--git-provider`: taken from the repository host for `github.com`, `gitlab.com` and `bitbucket.org`, or the provider the service already uses. For another host, pass `GITHUB`, `GITLAB` or `BITBUCKET`.
+- `--git-token-id`: the Git token the service already uses, while the provider stays the same. A service that runs an image has no Git token to reuse: pass this flag to switch it to a private repository.
+
+Add `--deploy` to deploy the service right after the switch, and `--watch` to follow the deployment until it ends. `--watch` applies only with `--deploy`. Without `--deploy`, the CLI prints that nothing was deployed.
+
+For what a switch keeps and changes on each kind of service, including auto-deploy and auto-preview, see [Application](https://www.qovery.com/docs/configuration/application#switch-between-git-and-a-registry-image), [Cron Job](https://www.qovery.com/docs/configuration/cronjob#switch-between-git-and-a-registry-image) and [Lifecycle Job](https://www.qovery.com/docs/configuration/lifecycle-job#switch-between-git-and-a-registry-image).
 
 ## Examples
 
@@ -70008,10 +70754,10 @@ The `service list` command displays all the following service types:
 - **Lifecycle** - Lifecycle jobs (run on specific events)
 - **Helm** - Helm charts
 
-{/* BEGIN GENERATED: qovery service --help, CLI v1.180.0 */}
+{/* BEGIN GENERATED: qovery service --help, CLI v1.189.1 */}
 ## Command reference
 
-Generated from `qovery service --help` (CLI v1.180.0). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
+Generated from `qovery service --help` (CLI v1.189.1). Every command also accepts `-h, --help` and the [global flags](https://www.qovery.com/docs/cli/commands/overview#global-flags).
 
 ### `qovery service`
 
@@ -70026,6 +70772,7 @@ qovery service [command]
 |------------|-------------|
 | `qovery service deploy` | Deploy a service (application, container, database, job, or helm) |
 | `qovery service list` | List services |
+| `qovery service switch-source` | Switch a service between a Git repository and a container image |
 
 No command-specific flags.
 
@@ -70039,8 +70786,11 @@ This command works with applications, containers, databases, jobs (cronjobs and 
 
 The --version parameter accepts:
   - Git commit IDs (for applications, git-based jobs, git-based helms)
-  - Container image tags (for containers, image-based jobs)
+  - Container image tags (for image containers, image-based jobs)
   - Helm chart versions (for helm repository charts)
+
+A Git container takes no --version: it deploys its current commit. To deploy another
+commit, use: qovery container deploy -n my-container --commit-id abc123
 
 For helm charts, you can also specify:
   - --values-override-version: Git commit ID for helm values override
@@ -70089,6 +70839,47 @@ qovery service list [flags]
 | `--markdown` |  | bool |  |  | Markdown output |
 | `--organization` |  | string |  |  | Organization Name |
 | `--project` |  | string |  |  | Project Name |
+
+### `qovery service switch-source`
+
+Switch a service between a Git repository and a container image
+
+```text Description from qovery service switch-source --help
+Switch an application, a container, a cronjob or a lifecycle job between a Git repository and a container image.
+The service keeps its id and its other settings. The switch does not deploy: the next deployment uses the new source.
+```
+
+```text Usage
+qovery service switch-source [flags]
+```
+
+| Flag | Short | Type | Default | Required | Description |
+|------|-------|------|---------|----------|-------------|
+| `--application` |  | string |  |  | Name of the application to switch |
+| `--container` |  | string |  |  | Name of the container to switch |
+| `--cronjob` |  | string |  |  | Name of the cronjob to switch |
+| `--deploy` |  | bool |  |  | Deploy the service with its new source |
+| `--dockerfile-path` |  | string | `"Dockerfile"` |  | Path of the Dockerfile from the root path |
+| `--environment` |  | string |  |  | Environment Name |
+| `--git-branch` |  | string |  |  | Git branch (default: the repository's default branch) |
+| `--git-provider` |  | string |  |  | Git provider: GITHUB, GITLAB or BITBUCKET (default: from the repository host, or the provider the service already uses) |
+| `--git-repository` |  | string |  |  | Git repository URL |
+| `--git-root-path` |  | string | `"/"` |  | Root path of the service in the Git repository |
+| `--git-token-id` |  | string |  |  | Id of the Qovery Git token to read the repository (default: the token the service already uses) |
+| `--image-name` |  | string |  |  | Image name |
+| `--image-registry` |  | string |  |  | Name or id of the container registry of the image |
+| `--image-tag` |  | string |  |  | Image tag |
+| `--lifecycle` |  | string |  |  | Name of the lifecycle job to switch |
+| `--organization` |  | string |  |  | Organization Name |
+| `--project` |  | string |  |  | Project Name |
+| `--watch` | `-w` | bool |  |  | Watch the deployment until it ends (with --deploy) |
+
+Examples printed by `qovery service switch-source --help`, verbatim.
+
+```text qovery service switch-source --help
+qovery service switch-source --application web --image-registry docker-hub --image-name acme/web --image-tag 1.4.2
+qovery service switch-source --container api --git-repository https://github.com/acme/api --git-branch main --deploy --watch
+```
 {/* END GENERATED */}
 
 ## Related Commands
@@ -75424,7 +76215,10 @@ Source: https://www.qovery.com/docs/api-reference/application-actions/deploy-app
 
 POST /application/{applicationId}/deploy
 
-You must provide a git commit id
+- For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
+- For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
+
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
 
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
@@ -75433,15 +76227,21 @@ POST /application/{applicationId}/uninstall
 
 Delete the resources of an application but keep the Qovery config.
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop application
 Source: https://www.qovery.com/docs/api-reference/application-actions/stop-application
 
 POST /application/{applicationId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy application
 Source: https://www.qovery.com/docs/api-reference/application-actions/redeploy-application
 
 POST /application/{applicationId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot application
 Source: https://www.qovery.com/docs/api-reference/application-actions/reboot-application
@@ -75630,6 +76430,8 @@ Source: https://www.qovery.com/docs/api-reference/application-main-calls/get-app
 
 GET /application/{applicationId}/status
 
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+
 # List last commits
 Source: https://www.qovery.com/docs/api-reference/application-main-calls/list-last-commits
 
@@ -75742,6 +76544,8 @@ For a container with a Git repository source, you can provide a commit in `git_c
 Returns 400 when:
 - `image_tag` is sent for a container with a Git repository source, or `git_commit_id` for a container with an image source.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall container
 Source: https://www.qovery.com/docs/api-reference/container-actions/uninstall-container
 
@@ -75749,15 +76553,21 @@ POST /container/{containerId}/uninstall
 
 Delete the resources of the container but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop container
 Source: https://www.qovery.com/docs/api-reference/container-actions/stop-container
 
 POST /container/{containerId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy container
 Source: https://www.qovery.com/docs/api-reference/container-actions/redeploy-container
 
 POST /container/{containerId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot container
 Source: https://www.qovery.com/docs/api-reference/container-actions/reboot-container
@@ -75904,6 +76714,8 @@ To delete the container you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/get-container-status
 
 GET /container/{containerId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last container commits
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/list-last-container-commits
@@ -76107,6 +76919,8 @@ POST /job/{jobId}/deploy
 
 You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall job
 Source: https://www.qovery.com/docs/api-reference/job-actions/uninstall-job
 
@@ -76114,15 +76928,21 @@ POST /job/{jobId}/uninstall
 
 Delete the resources of the job but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Redeploy job
 Source: https://www.qovery.com/docs/api-reference/job-actions/redeploy-job
 
 POST /job/{jobId}/redeploy
 
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+
 # Stop job
 Source: https://www.qovery.com/docs/api-reference/job-actions/stop-job
 
 POST /job/{jobId}/stop
+
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
 
 # Clean a failed job
 Source: https://www.qovery.com/docs/api-reference/job-actions/clean-a-failed-job
@@ -76282,6 +77102,13 @@ Source: https://www.qovery.com/docs/api-reference/job-main-calls/edit-job
 PUT /job/{jobId}
 
 - To edit the job you must have the admin permission.
+- `source` can switch the job between `image` and `docker` in place. The job keeps its id, schedule, lifecycle events and variables. A switch from `docker` to `image` removes the job's Git repository link and resets its build settings. See `source` in the request body for the details.
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # Delete job
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/delete-job
@@ -76294,6 +77121,8 @@ To delete the job you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/get-job-status
 
 GET /job/{jobId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last job commits
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/list-last-job-commits
@@ -76374,6 +77203,12 @@ GET /environment/{environmentId}/job
 Source: https://www.qovery.com/docs/api-reference/jobs/create-a-job
 
 POST /environment/{environmentId}/job
+
+Returns 404 when `source.image.registry_id` is a registry of another organization. The response does not name the registry.
+
+Returns 400 when:
+- `source` has both `image` and `docker`;
+- `source.image.image_name` with `source.image.tag` is not found in the registry.
 
 # List all environment job statuses
 Source: https://www.qovery.com/docs/api-reference/jobs/list-all-environment-job-statuses
@@ -77663,6 +78498,22 @@ POST /environment/{environmentId}/clone
 
 You must provide a name. This will create a new environment, with the same configuration, and same applications and databases. Database data is not cloned.
 
+# Migrate the environment routing mode
+Source: https://www.qovery.com/docs/api-reference/environment-actions/migrate-the-environment-routing-mode
+
+POST /environment/{environmentId}/routingMode/migrate
+
+Move the environment from `PER_ROUTER_LISTENER_SET` (one router per service) to `PER_HOSTNAME_LISTENER_SET` (one router for the environment), so several services can share a custom domain by path.
+
+Beta: only organizations enabled by Qovery support can migrate. For the others, the response lists the `BETA_FEATURE_NOT_ENABLED` blocker.
+Needs the same permission as deploying the environment.
+
+With `dryRun=true`, nothing changes: the response lists the blockers and what the migration would change. Call it first.
+
+Without `dryRun`, the migration is refused with a 409 while any blocker applies. Otherwise it switches the routing mode, updates the services' `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables to the new hostnames, and queues a deploy of the whole environment.
+The deploy installs the environment router next to the service routers, then uninstalls the service routers once the new hostnames serve. Until then the old routing keeps serving.
+Legacy Qovery hostnames listed in `legacy_hostnames` stay served until the service is deleted. There is no reverse migration.
+
 # Deploy services
 Source: https://www.qovery.com/docs/api-reference/environment-actions/deploy-services
 
@@ -78025,7 +78876,7 @@ Source: https://www.qovery.com/docs/api-reference/members/edit-an-organization-m
 
 PUT /organization/{organizationId}/member
 
-Edit an organization member role
+Set the roles of a member of the organization with `role_ids`. The list replaces every role the member had in the organization. The organization owner cannot be given roles: ownership only changes through the transfer of ownership endpoint. The rules of the body (exactly one of `role_id` and `role_ids`, number of roles, unknown roles) are described on `MemberRoleUpdateRequest`.
 
 # Remove a member
 Source: https://www.qovery.com/docs/api-reference/members/remove-a-member
@@ -78302,6 +79153,16 @@ GET /organization/{organizationId}/customDomain
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
 Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+
+# Check the DNS of the organization's custom domains
+Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
+
+GET /organization/{organizationId}/customDomain/check
+
+Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
+The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+There is one result per domain name of one environment, and one check per service the domain routes to.
+A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 
 # Delete custom domains of several environments
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/delete-custom-domains-of-several-environments
@@ -79206,6 +80067,63 @@ Deletes a deployment restriction of a service. Works for applications, jobs, Hel
 Works on any container, whatever its source: a container's restrictions survive a switch to an image source, without effect until it switches back to a Git repository source.
 
 Returns 400 when the service is a kind that cannot have deployment restrictions: a database or an agentic workflow.
+
+# Deploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/deploy-service
+
+POST /service/{serviceId}/deploy
+
+Deploys an application, a container or a job from its id alone. It starts the same deployment as the deploy route of the service's kind (`/application/{applicationId}/deploy`, `/container/{containerId}/deploy` or `/job/{jobId}/deploy`) and needs the same permission.
+
+The body is the same for the three kinds. Send `git_commit_id` to deploy another commit of a service with a Git repository source, or `image_tag` to deploy another tag of a service with an image source. When not sent, the stored commit or tag is deployed. A field that does not match the service's source is handled as on the deploy route of the service's kind.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service, or when `forceEvent` is sent for a service that is not a job.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Redeploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/redeploy-service
+
+POST /service/{serviceId}/redeploy
+
+Redeploys an application, a container or a job from its id alone. It behaves as the redeploy route of the service's kind (`/application/{applicationId}/redeploy`, `/container/{containerId}/redeploy` or `/job/{jobId}/redeploy`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Stop service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/stop-service
+
+POST /service/{serviceId}/stop
+
+Stops an application, a container or a job from its id alone. It behaves as the stop route of the service's kind (`/application/{applicationId}/stop`, `/container/{containerId}/stop` or `/job/{jobId}/stop`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Uninstall service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/uninstall-service
+
+POST /service/{serviceId}/uninstall
+
+Deletes the resources of an application, a container or a job but keeps its Qovery configuration, from its id alone. It behaves as the uninstall route of the service's kind (`/application/{applicationId}/uninstall`, `/container/{containerId}/uninstall` or `/job/{jobId}/uninstall`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Get service status
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/get-service-status
+
+GET /service/{serviceId}/status
+
+Returns the status of an application, a container or a job from its id alone. It answers as the status route of the service's kind (`/application/{applicationId}/status`, `/container/{containerId}/status` or `/job/{jobId}/status`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
 
 # Cancel deployment request
 Source: https://www.qovery.com/docs/api-reference/deployment-queue-actions/cancel-deployment-request

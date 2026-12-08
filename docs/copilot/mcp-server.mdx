@@ -2,6 +2,7 @@
 title: "MCP Server"
 description: "Set up the Qovery MCP Server so Claude, ChatGPT, or another MCP-compatible client can manage your existing Qovery infrastructure in natural language."
 ---
+import SignupCta from "/snippets/signup-cta.mdx";
 
 ## Overview
 
@@ -22,7 +23,7 @@ The Qovery MCP Server lets you interact with your Qovery infrastructure from any
 
 ## Setup
 
-The Qovery MCP Server is accessible at `https://mcp.qovery.com/mcp`. You can find this URL and manage your MCP access in the Console under **Settings > MCP Server**. Choose one of the two authentication methods below to connect your MCP client.
+The Qovery MCP Server is accessible at `https://mcp.qovery.com/mcp`. You can find this URL, with the setup for each coding agent (Claude Code, Codex, Cursor, Gemini CLI and VS Code), in the Console: open the **Agents** tab, click **Connect an agent** in the Skills registry header, and pick the **MCP server** tab. Choose one of the two authentication methods below to connect your MCP client.
 
 <Tabs>
   <Tab title="OAuth (recommended)">
@@ -59,15 +60,15 @@ The Qovery MCP Server is accessible at `https://mcp.qovery.com/mcp`. You can fin
       </Step>
 
       <Step title="Navigate to Settings">
-        Click on the settings icon in your organization
+        Open the **Settings** tab of your organization
       </Step>
 
       <Step title="Access API Tokens">
-        Go to **API Tokens** section
+        Open **API token**. For a policy token instead, open **Agents → Settings → Policy tokens**
       </Step>
 
       <Step title="Generate Token">
-        Click "Generate Token" and copy it
+        Click **Add new**, pick a role, create the token and copy it
 
         <Warning>
         Save this token securely. You won't be able to see it again!
@@ -108,6 +109,8 @@ The Qovery MCP Server is accessible at `https://mcp.qovery.com/mcp`. You can fin
 The Qovery MCP Server is also available through the [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.Qovery).
 </Info>
 
+[![Qovery MCP connector](https://glama.ai/mcp/connectors/io.github.Qovery/mcp-server/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.Qovery/mcp-server)
+
 ## Access Modes
 
 | Mode | Default | Description |
@@ -120,6 +123,8 @@ The `devops_copilot` tool depends on two settings in your Qovery Console:
 
 1. **Copilot must be enabled** — if disabled, the tool will not be accessible at all, regardless of your MCP configuration
 2. **Write access must be enabled** — required to use the tool in read/write mode (in addition to the `read_write=true` URL parameter)
+
+Both are set on **Agents → Settings → Copilot**.
 </Info>
 
 <Warning>
@@ -201,10 +206,4 @@ The API token has the same permissions as the role you selected during creation:
 - **Claude**: [claude.ai](https://claude.ai)
 - **Technical Blog**: [How We Built an Agentic DevOps Copilot](https://www.qovery.com/blog/how-we-built-an-agentic-devops-copilot-to-automate-infrastructure-tasks-and-beyond)
 
-<div className="cta-banner">
-  <div className="cta-banner-text">
-    <h3>Manage your infrastructure and applications with natural language</h3>
-    <p className="cta-banner-subtitle">Ask Claude to list environments, check application status, tail logs, or trigger a deploy. All through Qovery's MCP Server. No kubectl needed.</p>
-  </div>
-  <a href="https://console.qovery.com" className="cta-banner-button">Try Qovery free →</a>
-</div>
+<SignupCta title="Talk to your infrastructure from Claude or ChatGPT" subtitle="List environments, tail logs, or trigger a deploy through the Qovery MCP server. No credit card to sign up." campaign="mcp-server" />

@@ -29,10 +29,14 @@
   "navbar": {
     "primary": {
       "type": "button",
-      "label": "Console",
-      "href": "https://console.qovery.com"
+      "label": "Start free",
+      "href": "https://console.qovery.com/signup?utm_source=docs&utm_medium=topbar"
     },
     "links": [
+      {
+        "label": "Console",
+        "href": "https://console.qovery.com"
+      },
       {
         "label": "GitHub",
         "icon": "github",
@@ -592,7 +596,9 @@
               "copilot/slack-bot",
               "copilot/mcp-server",
               "copilot/securing-ai-access",
-              "getting-started/quickstart/agent-skills"
+              "getting-started/quickstart/agent-skills",
+              "copilot/skill-presets",
+              "copilot/skill-presets-api"
             ]
           },
           {

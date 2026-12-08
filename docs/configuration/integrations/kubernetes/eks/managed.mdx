@@ -99,7 +99,7 @@ You can read our [blog post](https://www.qovery.com/blog/save-up-to-60-on-aws-co
         <Info>
         If you work in a sensitive business area such as financial technology, enabling the **Static IP** feature can help fulfil the security requirements of some of the external services you use, therefore making it easier for you to get whitelisted by them.
 
-        This feature has been activated by default. Since February 1, 2024, AWS charge public IPv4 Addresses. Disabling it may cost you more, depending on the number of nodes in your cluster. Check this [link](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/) for more information.
+        This feature has been activated by default. Since February 1, 2024, AWS charges public IPv4 Addresses. Disabling it may cost you more, depending on the number of nodes in your cluster. Check this [link](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/) for more information.
         </Info>
 
         ### Custom VPC Subnet
@@ -130,7 +130,7 @@ You can read our [blog post](https://www.qovery.com/blog/save-up-to-60-on-aws-co
 
         This section is exclusively for enabling managed databases (container databases will be enabled by default).
 
-        Depending on the managed databases you want to you use (**MongoDB**, **RDS:MySQL/PostgreSQL** and **Redis**), specify at least one subnet id per zone.
+        Depending on the managed databases you want to use (**MongoDB**, **RDS:MySQL/PostgreSQL** and **Redis**), specify at least one subnet id per zone.
       </Tab>
     </Tabs>
 
@@ -213,7 +213,7 @@ The `General` tab allows you to define high-level information on your cluster:
 
 ### Credentials
 
-Here you can manage here the cloud provider credentials associated with your cluster.
+Here you can manage the cloud provider credentials associated with your cluster.
 
 If you need to change the credentials:
 
@@ -254,10 +254,10 @@ For an overview of the instance types each cloud provider offers, see **What ins
 
 ### Mirroring registry
 
-In this tab, you will see that a container registry already exist (called `registry-{$UIID}`).
+In this tab, you will see that a container registry already exists (called `registry-{$UIID}`).
 This is your cloud provider container registry used by Qovery to manage the deployment of your applications by mirroring the docker images.
 
-The credentials configured on this registry are the one used to create the cluster. But you can still update them if you prefer to manage them separately (dedicated pair of creds just to access the registry).
+The credentials configured on this registry are the ones used to create the cluster. But you can still update them if you prefer to manage them separately (dedicated pair of creds just to access the registry).
 
 Check [this link](/configuration/deployment/image-mirroring) for more information.
 

@@ -9982,7 +9982,7 @@ A preview environment builds the pull request's code, pull requests from forks i
 
 ### Change your base branch
 
-Now that you have turned on the Preview Environment feature, you need to change the base branch from your applications inside your Blueprint Environment. Let's say, every new feature branch you create are coming from `staging`. Then you will need to change all your applications to target the `staging` branch.
+Now that you have turned on the Preview Environment feature, you need to change the base branch from your applications inside your Blueprint Environment. Let's say, every new feature branch you create is coming from `staging`. Then you will need to change all your applications to target the `staging` branch.
 
 From the CLI, run this for each application of the blueprint:
 
@@ -9995,13 +9995,13 @@ qovery application update --project "My Project" --environment "blueprint" \
   <iframe src="https://www.loom.com/embed/67df458d340d484fa1e675cc20e36caf" width="100%" height="400px" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
 </div>
 
-Here is a flow example showing what happen when you create a new Pull Request from a `feat/xxx` branch that has been created from the base branch `staging`.
+Here is a flow example showing what happens when you create a new Pull Request from a `feat/xxx` branch that has been created from the base branch `staging`.
 
 <Frame>
   <img src="/images/preview-environment/preview_env_branching.jpg" alt="Flow on how Qovery Preview Environment Branching works" />
 </Frame>
 
-1. A developer creates a git branch `feat/xxx` is created from `staging`.
+1. A developer creates a git branch `feat/xxx` from `staging`.
 2. A developer creates a Pull Request for `feat/xxx`.
 3. Qovery creates a Preview Environment `feat/xxx` from the `blueprint` environment. **The frontend, backend, PostgreSQL and Redis instances are cloned!**
 4. The frontend app from the environment `feat/xxx` is accessible via a dedicated URL.
@@ -10049,7 +10049,7 @@ To create a Preview Environment, here are the steps:
 3. Create a Pull Request/Merge Request.
 
 <Check>
-Qovery take care of cloning all your services and the configuration as well (Environment Variables and Secrets included).
+Qovery takes care of cloning all your services and the configuration as well (Environment Variables and Secrets included).
 </Check>
 
 <div className="video-container">
@@ -10082,7 +10082,7 @@ By merging into `staging`, Qovery will auto-redeploy the new version in your `st
 
 ## Advanced
 
-Eager to know how to go integrate Qovery Preview Environments with your CI and much more? Check out our the following guides:
+Eager to know how to integrate Qovery Preview Environments with your CI and much more? Check out the following guides:
 
 * [Seed your Preview Environment database](https://github.com/qovery/lifecycle-job-examples/tree/main/examples/seed-postgres-database-with-sql-script)
 * [Integrate your CI platform](https://www.qovery.com/docs/configuration/integrations/ci-cd/github-actions)
@@ -29960,7 +29960,7 @@ You now have your AWS `access key id` and `secret access key`, and your permissi
         <Info>
         If you work in a sensitive business area such as financial technology, enabling the **Static IP** feature can help fulfil the security requirements of some of the external services you use, therefore making it easier for you to get whitelisted by them.
 
-        This feature has been activated by default. Since February 1, 2024, AWS charge public IPv4 Addresses. Disabling it may cost you more, depending on the number of nodes in your cluster. Check this [link](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/) for more information.
+        This feature has been activated by default. Since February 1, 2024, AWS charges public IPv4 Addresses. Disabling it may cost you more, depending on the number of nodes in your cluster. Check this [link](https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/) for more information.
         </Info>
 
         ### Custom VPC Subnet
@@ -29991,7 +29991,7 @@ You now have your AWS `access key id` and `secret access key`, and your permissi
 
         This section is exclusively for enabling managed databases (container databases will be enabled by default).
 
-        Depending on the managed databases you want to you use (**MongoDB**, **RDS:MySQL/PostgreSQL** and **Redis**), specify at least one subnet id per zone.
+        Depending on the managed databases you want to use (**MongoDB**, **RDS:MySQL/PostgreSQL** and **Redis**), specify at least one subnet id per zone.
       </Tab>
     </Tabs>
 
@@ -30074,7 +30074,7 @@ The `General` tab allows you to define high-level information on your cluster:
 
 ### Credentials
 
-Here you can manage here the cloud provider credentials associated with your cluster.
+Here you can manage the cloud provider credentials associated with your cluster.
 
 If you need to change the credentials:
 
@@ -30115,10 +30115,10 @@ For an overview of the instance types each cloud provider offers, see **What ins
 
 ### Mirroring registry
 
-In this tab, you will see that a container registry already exist (called `registry-{$UIID}`).
+In this tab, you will see that a container registry already exists (called `registry-{$UIID}`).
 This is your cloud provider container registry used by Qovery to manage the deployment of your applications by mirroring the docker images.
 
-The credentials configured on this registry are the one used to create the cluster. But you can still update them if you prefer to manage them separately (dedicated pair of creds just to access the registry).
+The credentials configured on this registry are the ones used to create the cluster. But you can still update them if you prefer to manage them separately (dedicated pair of creds just to access the registry).
 
 Check [this link](https://www.qovery.com/docs/configuration/deployment/image-mirroring) for more information.
 
@@ -50267,7 +50267,7 @@ The "Deployment restrictions" feature allows you to better control which commits
 
 There are two modes:
 
-- **EXCLUDE**: the deployment will be triggered for all commits EXCEPT the one that have changed ONLY the specified files/folders
+- **EXCLUDE**: the deployment will be triggered for all commits EXCEPT the ones that have changed ONLY the specified files/folders
 - **MATCH**: the deployment will be triggered ONLY if the commit has changed the specified files/folders. If multiple MATCH conditions exist, only one of them has to be true to trigger the deployment.
 
 <Warning>
@@ -60313,7 +60313,7 @@ Each rule finding names a rule ID. The table maps the IDs to what they block.
 | Text a reviewer cannot see | `invisible-characters`, `html-comment`, `encoded-blob` | Invisible or direction-changing Unicode characters, HTML comments, and long encoded blobs. |
 | Pasted credentials | `credential` | API keys, access tokens and private keys. Presets are readable by every member they apply to. |
 
-Links are allowed only to `qovery.com` and its subdomains, `github.com/Qovery`, and a short list of documentation hosts: `kubernetes.io`, `docs.aws.amazon.com`, `cloud.google.com`, `learn.microsoft.com`, `docs.docker.com` and `agentskills.io`. A link is refused when it contains a variable or a template placeholder, even on an allowed host, lookalike hosts such as `qovery.com.example.net` are refused, and so is a link that carries a user name or password before the host. A link with a `.` or `..` path segment, or with an encoded dot, slash or backslash, is refused too, so `github.com/Qovery/../another-org` does not pass. Links to internal documentation hosts are refused too: keep that content in your own repositories, where your agents already read it.
+Links are allowed only to `qovery.com` and its subdomains, `github.com/Qovery`, and a short list of documentation hosts: `kubernetes.io`, `docs.aws.amazon.com`, `cloud.google.com`, `learn.microsoft.com`, `docs.docker.com` and `agentskills.io`. A link is refused when it contains a variable or a template placeholder, even on an allowed host. Lookalike hosts such as `qovery.com.example.net` are refused, and so is a link that carries a user name or password before the host. A link with a `.` or `..` path segment, or with an encoded dot, slash or backslash, is refused too, so `github.com/Qovery/../another-org` does not pass. Links to internal documentation hosts are refused too: keep that content in your own repositories, where your agents already read it.
 
 Upload flags are matched as written, because command-line flags are case sensitive: `curl -d`, `-F` and `-T` send data and are refused, while `curl -f` and `curl -D` do not and pass.
 
@@ -76218,6 +76218,8 @@ POST /application/{applicationId}/deploy
 - For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
 - For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
 
@@ -76225,15 +76227,21 @@ POST /application/{applicationId}/uninstall
 
 Delete the resources of an application but keep the Qovery config.
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop application
 Source: https://www.qovery.com/docs/api-reference/application-actions/stop-application
 
 POST /application/{applicationId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy application
 Source: https://www.qovery.com/docs/api-reference/application-actions/redeploy-application
 
 POST /application/{applicationId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot application
 Source: https://www.qovery.com/docs/api-reference/application-actions/reboot-application
@@ -76422,6 +76430,8 @@ Source: https://www.qovery.com/docs/api-reference/application-main-calls/get-app
 
 GET /application/{applicationId}/status
 
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+
 # List last commits
 Source: https://www.qovery.com/docs/api-reference/application-main-calls/list-last-commits
 
@@ -76534,6 +76544,8 @@ For a container with a Git repository source, you can provide a commit in `git_c
 Returns 400 when:
 - `image_tag` is sent for a container with a Git repository source, or `git_commit_id` for a container with an image source.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall container
 Source: https://www.qovery.com/docs/api-reference/container-actions/uninstall-container
 
@@ -76541,15 +76553,21 @@ POST /container/{containerId}/uninstall
 
 Delete the resources of the container but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop container
 Source: https://www.qovery.com/docs/api-reference/container-actions/stop-container
 
 POST /container/{containerId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy container
 Source: https://www.qovery.com/docs/api-reference/container-actions/redeploy-container
 
 POST /container/{containerId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot container
 Source: https://www.qovery.com/docs/api-reference/container-actions/reboot-container
@@ -76696,6 +76714,8 @@ To delete the container you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/get-container-status
 
 GET /container/{containerId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last container commits
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/list-last-container-commits
@@ -76899,6 +76919,8 @@ POST /job/{jobId}/deploy
 
 You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall job
 Source: https://www.qovery.com/docs/api-reference/job-actions/uninstall-job
 
@@ -76906,15 +76928,21 @@ POST /job/{jobId}/uninstall
 
 Delete the resources of the job but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Redeploy job
 Source: https://www.qovery.com/docs/api-reference/job-actions/redeploy-job
 
 POST /job/{jobId}/redeploy
 
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+
 # Stop job
 Source: https://www.qovery.com/docs/api-reference/job-actions/stop-job
 
 POST /job/{jobId}/stop
+
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
 
 # Clean a failed job
 Source: https://www.qovery.com/docs/api-reference/job-actions/clean-a-failed-job
@@ -77093,6 +77121,8 @@ To delete the job you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/get-job-status
 
 GET /job/{jobId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last job commits
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/list-last-job-commits
@@ -80037,6 +80067,63 @@ Deletes a deployment restriction of a service. Works for applications, jobs, Hel
 Works on any container, whatever its source: a container's restrictions survive a switch to an image source, without effect until it switches back to a Git repository source.
 
 Returns 400 when the service is a kind that cannot have deployment restrictions: a database or an agentic workflow.
+
+# Deploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/deploy-service
+
+POST /service/{serviceId}/deploy
+
+Deploys an application, a container or a job from its id alone. It starts the same deployment as the deploy route of the service's kind (`/application/{applicationId}/deploy`, `/container/{containerId}/deploy` or `/job/{jobId}/deploy`) and needs the same permission.
+
+The body is the same for the three kinds. Send `git_commit_id` to deploy another commit of a service with a Git repository source, or `image_tag` to deploy another tag of a service with an image source. When not sent, the stored commit or tag is deployed. A field that does not match the service's source is handled as on the deploy route of the service's kind.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service, or when `forceEvent` is sent for a service that is not a job.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Redeploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/redeploy-service
+
+POST /service/{serviceId}/redeploy
+
+Redeploys an application, a container or a job from its id alone. It behaves as the redeploy route of the service's kind (`/application/{applicationId}/redeploy`, `/container/{containerId}/redeploy` or `/job/{jobId}/redeploy`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Stop service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/stop-service
+
+POST /service/{serviceId}/stop
+
+Stops an application, a container or a job from its id alone. It behaves as the stop route of the service's kind (`/application/{applicationId}/stop`, `/container/{containerId}/stop` or `/job/{jobId}/stop`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Uninstall service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/uninstall-service
+
+POST /service/{serviceId}/uninstall
+
+Deletes the resources of an application, a container or a job but keeps its Qovery configuration, from its id alone. It behaves as the uninstall route of the service's kind (`/application/{applicationId}/uninstall`, `/container/{containerId}/uninstall` or `/job/{jobId}/uninstall`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Get service status
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/get-service-status
+
+GET /service/{serviceId}/status
+
+Returns the status of an application, a container or a job from its id alone. It answers as the status route of the service's kind (`/application/{applicationId}/status`, `/container/{containerId}/status` or `/job/{jobId}/status`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
 
 # Cancel deployment request
 Source: https://www.qovery.com/docs/api-reference/deployment-queue-actions/cancel-deployment-request

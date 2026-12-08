@@ -177,3 +177,15 @@ Mintlify supports importing snippets as MDX components (`import Foo from "/snipp
 - Update the snippet file, and every page that imports it picks up the change automatically. No manual copying.
 - This directory is the **single source of truth**: never hand-duplicate its content into a page.
 - The `configuration/organization/cloud-credentials.mdx` usages listed above are inline (not yet converted to imports) — converting them is a good follow-up to fully retire manual copying for this content.
+
+## Signup CTA
+
+**File:** `signup-cta.mdx`
+
+Bottom-of-page signup banner. Props: `title`, `subtitle`, `campaign` (the page slug, sent as `utm_campaign`). It keeps the `.cta-banner` classes that `custom.js` uses for the subtitle experiment and click tracking. Use one per page, at the very end.
+
+```mdx
+import SignupCta from "/snippets/signup-cta.mdx";
+
+<SignupCta title="..." subtitle="..." campaign="page-slug" />
+```

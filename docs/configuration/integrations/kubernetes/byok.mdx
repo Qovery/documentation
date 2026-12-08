@@ -3,6 +3,7 @@ title: "Bring Your Own Kubernetes (BYOK)"
 description: "Connect an EKS, GKE or Kapsule cluster with the Qovery Operator, or try it on local k3s with qovery demo up. Other clusters you run use the Qovery CLI."
 tag: "PREVIEW"
 ---
+import SignupCta from "/snippets/signup-cta.mdx";
 
 The Qovery Operator connects a Kubernetes cluster you already run to Qovery. You create the cluster in the Qovery Console, install the Operator once with Helm, and Qovery then installs and updates the Qovery stack on the cluster from a platform profile.
 
@@ -456,3 +457,5 @@ Deleting the cluster in Qovery removes only its Qovery configuration. The Operat
     Qovery checks that the credential can use the registry of the provider in the cluster region before it creates anything. Compare the credential with [Credential permissions](#credential-permissions).
   </Accordion>
 </AccordionGroup>
+
+<SignupCta title="Connect the cluster you already run" subtitle="BYOK is available on the Free plan. No credit card to sign up." campaign="byok" />

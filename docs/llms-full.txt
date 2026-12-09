@@ -27444,7 +27444,7 @@ It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy
   - a wildcard domain,
   - more than one public HTTP or gRPC port.
 
-  Redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. An environment deploy of these services before the cluster deploy also picks up the saved value (an auto-deploy on git push counts), so save the setting right before the planned cluster deploy. Turning the setting off follows the same steps.
+  Redeploy their environment after the cluster deploy. Until their next environment deploy they keep the previous key exchange, and that includes a deploy before the cluster deploy (an auto-deploy on git push counts), so save the setting right before the planned cluster deploy. Turning the setting off follows the same steps.
 
 <Warning>
 Turning this setting on or off closes long-lived connections (WebSocket, gRPC streams, SSE) on the affected hostnames within about 60 seconds, and clients have to reconnect. Apply it in a quiet window.

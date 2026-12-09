@@ -27472,7 +27472,7 @@ On a cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, se
 
 ##### Do I need to redeploy after changing it?
 
-Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) also need an environment redeploy after the cluster deploy, and keep the previous key exchange until then. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
+Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) keep the previous key exchange until their next environment deploy, which can come before the cluster deploy. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
 
 ##### How do I check that it works?
 

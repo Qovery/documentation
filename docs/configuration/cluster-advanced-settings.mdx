@@ -1864,8 +1864,6 @@ Changing this setting after the cluster has been deployed, requires manual inter
 
 **Description:** Offers the hybrid post-quantum TLS key exchange `X25519MLKEM768` on the cluster's Envoy Gateway HTTPS listener, before `X25519` and `P-256`.
 
-It is available on non-production clusters only. Setting it to `true` on a production cluster is refused, and a cluster with it on can't be switched to production until it is turned off.
-
 It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway). That setting deploys Gateway API but does not move services to it: a service gets the new key exchange only if it is exposed through Gateway API. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on. Services still exposed through Ingress NGINX keep their key exchange.
 
 - `true`: clients that support `X25519MLKEM768` negotiate it. Other clients keep using `X25519` or `P-256`.
@@ -1879,7 +1877,7 @@ It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy
   - a wildcard domain,
   - more than one public HTTP or gRPC port.
 
-  Redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. Turning the setting off follows the same steps.
+  Redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. An environment deploy of these services before the cluster deploy also picks up the saved value (an auto-deploy on git push counts), so save the setting right before the planned cluster deploy. Turning the setting off follows the same steps.
 
 <Warning>
 Turning this setting on or off closes long-lived connections (WebSocket, gRPC streams, SSE) on the affected hostnames within about 60 seconds, and clients have to reconnect. Apply it in a quiet window.
@@ -1903,11 +1901,7 @@ With the setting on, the handshake completes and the output names `X25519MLKEM76
 
 ##### How do I turn on post-quantum key exchange?
 
-On a non-production cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
-
-##### Why is it refused on a production cluster?
-
-The setting is available on non-production clusters only. Qovery refuses `true` on a production cluster, and a cluster with the setting on can't be switched to production until it is turned off. For the plan for every cluster, see the [post-quantum TLS security advisory](https://www.qovery.com/security/advisories/2026-12-01-post-quantum-tls).
+On a cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
 
 ##### Do I need to redeploy after changing it?
 

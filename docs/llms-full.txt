@@ -27431,8 +27431,6 @@ Changing this setting after the cluster has been deployed, requires manual inter
 
 **Description:** Offers the hybrid post-quantum TLS key exchange `X25519MLKEM768` on the cluster's Envoy Gateway HTTPS listener, before `X25519` and `P-256`.
 
-It is available on non-production clusters only. Setting it to `true` on a production cluster is refused, and a cluster with it on can't be switched to production until it is turned off.
-
 It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway). That setting deploys Gateway API but does not move services to it: a service gets the new key exchange only if it is exposed through Gateway API. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on. Services still exposed through Ingress NGINX keep their key exchange.
 
 - `true`: clients that support `X25519MLKEM768` negotiate it. Other clients keep using `X25519` or `P-256`.
@@ -27446,7 +27444,7 @@ It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy
   - a wildcard domain,
   - more than one public HTTP or gRPC port.
 
-  Redeploy their environment after the cluster deploy. Until then they keep the previous key exchange. Turning the setting off follows the same steps.
+  Redeploy their environment after the cluster deploy. Until their next environment deploy they keep the previous key exchange, and that includes a deploy before the cluster deploy (an auto-deploy on git push counts), so save the setting right before the planned cluster deploy. Turning the setting off follows the same steps.
 
 <Warning>
 Turning this setting on or off closes long-lived connections (WebSocket, gRPC streams, SSE) on the affected hostnames within about 60 seconds, and clients have to reconnect. Apply it in a quiet window.
@@ -27470,15 +27468,11 @@ With the setting on, the handshake completes and the output names `X25519MLKEM76
 
 ##### How do I turn on post-quantum key exchange?
 
-On a non-production cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
-
-##### Why is it refused on a production cluster?
-
-The setting is available on non-production clusters only. Qovery refuses `true` on a production cluster, and a cluster with the setting on can't be switched to production until it is turned off. For the plan for every cluster, see the [post-quantum TLS security advisory](https://www.qovery.com/security/advisories/2026-12-01-post-quantum-tls).
+On a cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
 
 ##### Do I need to redeploy after changing it?
 
-Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) also need an environment redeploy after the cluster deploy, and keep the previous key exchange until then. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
+Yes. The change applies on the next cluster deploy. Services with their own TLS policy (a Qovery-generated certificate with several custom domains, a wildcard domain, or more than one public HTTP or gRPC port) keep the previous key exchange until their next environment deploy, which can come before the cluster deploy. Turning the setting off follows the same steps. Either way, long-lived connections on the affected hostnames are closed within about 60 seconds.
 
 ##### How do I check that it works?
 
@@ -30105,6 +30099,10 @@ Additional optional node pools can be enabled:
 - **Consolidation schedule** _(Stable and Cronjob nodepools only)_: Optimizes resource usage by consolidating workloads onto fewer nodes. This feature is not available for the default nodepool, as consolidation can happen at any time. We recommend enabling this option; otherwise, nodes will never be consolidated, leading to unnecessary infrastructure costs.
 - **Block node drift** _(Stable nodepool only)_: Define one daily UTC window during which Karpenter does not replace drifted stable nodes. A node drifts when its configuration no longer matches the node pool spec, for example after an instance type change, a Kubernetes upgrade or an AMI security update. By default Karpenter replaces drifted nodes as soon as it detects them, which restarts the single-instance workloads and containerized databases running on the stable node pool. With this option enabled, replacements wait until the window ends. Set a start time (UTC) and a duration using `H` for hours and `M` for minutes (e.g. `2H10M` in the Console, `PT2H10M` in ISO-8601 format through the API); the maximum is 23 hours, so at least one hour per day remains available for drift. The window repeats every day. New nodes created during the window already use the updated configuration, only the replacement of existing nodes is deferred.
 - **Node pool limits**: Configure CPU and memory limits to ensure nodes stay within defined resource constraints, preventing excessive costs.
+- **Capacity reservations** _(GPU nodepool only)_: List the [EC2 On-Demand Capacity Reservations](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html) (`cr-…` ids, at most 30) the GPU nodepool launches its nodes into, so GPU workloads get instances you have already reserved. Set it in the GPU nodepool settings of the Console (non-production clusters), through the API or with the Terraform provider (`capacity_reservation_ids` in `gpu_override`).
+  - Spot instances must be disabled on the GPU nodepool: reserved capacity is on-demand capacity.
+  - Create the reservation in the cluster region, for an instance type the GPU nodepool allows and in a zone the cluster uses. A GPU service with storage stays in the zone of its volume, so its reservation must be in that zone. A reservation that matches no launch (other zone, other instance type, expired) is skipped and nodes fall back to on-demand instances. AWS bills a reservation at the On-Demand rate whether it is used or not, so a mismatch leaves you paying for the reservation and the fallback instances.
+  - The change applies at the next [cluster update](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster). Adding ids moves no running node: GPU nodes launched afterwards go into the reservation. Removing or changing ids replaces the GPU nodes running in a reservation that is no longer listed, each new node starting before the old one is drained.
 
 <Warning>
 Instance type selection from your Qovery Console has direct consequences on your cloud provider's bill. While Qovery allows you to switch to a different instance type whenever you want, it is your sole responsibility to keep an eye on your infrastructure costs, especially when you want to upsize.
@@ -76218,6 +76216,8 @@ POST /application/{applicationId}/deploy
 - For an application with a Git repository source, send `git_commit_id` to deploy another commit; when not sent, the stored commit is deployed.
 - For an application with an image source, send `image_tag` to deploy another tag; when not sent, the stored tag is deployed.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall application
 Source: https://www.qovery.com/docs/api-reference/application-actions/uninstall-application
 
@@ -76225,15 +76225,21 @@ POST /application/{applicationId}/uninstall
 
 Delete the resources of an application but keep the Qovery config.
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop application
 Source: https://www.qovery.com/docs/api-reference/application-actions/stop-application
 
 POST /application/{applicationId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy application
 Source: https://www.qovery.com/docs/api-reference/application-actions/redeploy-application
 
 POST /application/{applicationId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot application
 Source: https://www.qovery.com/docs/api-reference/application-actions/reboot-application
@@ -76422,6 +76428,8 @@ Source: https://www.qovery.com/docs/api-reference/application-main-calls/get-app
 
 GET /application/{applicationId}/status
 
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
+
 # List last commits
 Source: https://www.qovery.com/docs/api-reference/application-main-calls/list-last-commits
 
@@ -76534,6 +76542,8 @@ For a container with a Git repository source, you can provide a commit in `git_c
 Returns 400 when:
 - `image_tag` is sent for a container with a Git repository source, or `git_commit_id` for a container with an image source.
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall container
 Source: https://www.qovery.com/docs/api-reference/container-actions/uninstall-container
 
@@ -76541,15 +76551,21 @@ POST /container/{containerId}/uninstall
 
 Delete the resources of the container but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Stop container
 Source: https://www.qovery.com/docs/api-reference/container-actions/stop-container
 
 POST /container/{containerId}/stop
 
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
+
 # Redeploy container
 Source: https://www.qovery.com/docs/api-reference/container-actions/redeploy-container
 
 POST /container/{containerId}/redeploy
+
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
 
 # Reboot container
 Source: https://www.qovery.com/docs/api-reference/container-actions/reboot-container
@@ -76696,6 +76712,8 @@ To delete the container you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/get-container-status
 
 GET /container/{containerId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last container commits
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/list-last-container-commits
@@ -76899,6 +76917,8 @@ POST /job/{jobId}/deploy
 
 You must provide a git commit id or an image tag depending on the source location of your code (git vs image repository).
 
+Deprecated: use `POST /service/{serviceId}/deploy` (operationId `deployService`), which takes any application, container or job id.
+
 # Uninstall job
 Source: https://www.qovery.com/docs/api-reference/job-actions/uninstall-job
 
@@ -76906,15 +76926,21 @@ POST /job/{jobId}/uninstall
 
 Delete the resources of the job but keep Qovery configuration
 
+Deprecated: use `POST /service/{serviceId}/uninstall` (operationId `uninstallService`), which takes any application, container or job id.
+
 # Redeploy job
 Source: https://www.qovery.com/docs/api-reference/job-actions/redeploy-job
 
 POST /job/{jobId}/redeploy
 
+Deprecated: use `POST /service/{serviceId}/redeploy` (operationId `redeployService`), which takes any application, container or job id.
+
 # Stop job
 Source: https://www.qovery.com/docs/api-reference/job-actions/stop-job
 
 POST /job/{jobId}/stop
+
+Deprecated: use `POST /service/{serviceId}/stop` (operationId `stopService`), which takes any application, container or job id.
 
 # Clean a failed job
 Source: https://www.qovery.com/docs/api-reference/job-actions/clean-a-failed-job
@@ -77093,6 +77119,8 @@ To delete the job you must have the admin permission
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/get-job-status
 
 GET /job/{jobId}/status
+
+Deprecated: use `GET /service/{serviceId}/status` (operationId `getServiceStatus`), which takes any application, container or job id.
 
 # List last job commits
 Source: https://www.qovery.com/docs/api-reference/job-main-calls/list-last-job-commits
@@ -80037,6 +80065,63 @@ Deletes a deployment restriction of a service. Works for applications, jobs, Hel
 Works on any container, whatever its source: a container's restrictions survive a switch to an image source, without effect until it switches back to a Git repository source.
 
 Returns 400 when the service is a kind that cannot have deployment restrictions: a database or an agentic workflow.
+
+# Deploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/deploy-service
+
+POST /service/{serviceId}/deploy
+
+Deploys an application, a container or a job from its id alone. It starts the same deployment as the deploy route of the service's kind (`/application/{applicationId}/deploy`, `/container/{containerId}/deploy` or `/job/{jobId}/deploy`) and needs the same permission.
+
+The body is the same for the three kinds. Send `git_commit_id` to deploy another commit of a service with a Git repository source, or `image_tag` to deploy another tag of a service with an image source. When not sent, the stored commit or tag is deployed. A field that does not match the service's source is handled as on the deploy route of the service's kind.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service, or when `forceEvent` is sent for a service that is not a job.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Redeploy service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/redeploy-service
+
+POST /service/{serviceId}/redeploy
+
+Redeploys an application, a container or a job from its id alone. It behaves as the redeploy route of the service's kind (`/application/{applicationId}/redeploy`, `/container/{containerId}/redeploy` or `/job/{jobId}/redeploy`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Stop service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/stop-service
+
+POST /service/{serviceId}/stop
+
+Stops an application, a container or a job from its id alone. It behaves as the stop route of the service's kind (`/application/{applicationId}/stop`, `/container/{containerId}/stop` or `/job/{jobId}/stop`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Uninstall service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/uninstall-service
+
+POST /service/{serviceId}/uninstall
+
+Deletes the resources of an application, a container or a job but keeps its Qovery configuration, from its id alone. It behaves as the uninstall route of the service's kind (`/application/{applicationId}/uninstall`, `/container/{containerId}/uninstall` or `/job/{jobId}/uninstall`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Get service status
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/get-service-status
+
+GET /service/{serviceId}/status
+
+Returns the status of an application, a container or a job from its id alone. It answers as the status route of the service's kind (`/application/{applicationId}/status`, `/container/{containerId}/status` or `/job/{jobId}/status`) and needs the same permission.
+
+Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
 
 # Cancel deployment request
 Source: https://www.qovery.com/docs/api-reference/deployment-queue-actions/cancel-deployment-request

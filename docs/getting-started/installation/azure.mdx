@@ -209,6 +209,16 @@ Enable private cluster mode to remove public API endpoints (requires VPN or Expr
 
 </Accordion>
 
+### Availability Zones
+
+Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones cost less, but a zone outage takes down a larger share of the cluster. Each zone gets its own NAT Gateway and egress IP.
+
+<Warning>
+You can't change the number of zones after the cluster is created: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.
+</Warning>
+
+See [`cluster.zones_count`](/configuration/cluster-advanced-settings#cluster-zones-count) for what changes with fewer zones.
+
 ## Step 3: Deploy Your Cluster
 
 <Steps>

@@ -358,7 +358,7 @@ Once Restricted Credentials is enabled and your cluster is redeployed, the follo
 Each role is created by its own CloudFormation template, in the AWS account of your cluster. The two templates do not take the same parameters, and the order in which you create the stacks matters.
 
 <Warning>
-Create the restricted role first, then the extended role. The template of the extended role requires the name of the restricted role, because it denies any change to it. This prevents the extended role from being used to give more access to the restricted role.
+Create the restricted role first, then the extended role. Set the `RestrictedQoveryUserRole` parameter of the extended role to the name of the restricted role: the extended role is then denied any change to it, which prevents it from being used to give more access to the restricted role.
 </Warning>
 
 | Order | Role | Default name | CloudFormation |
@@ -383,7 +383,7 @@ The template of the extended role has two more parameters:
 
 | Parameter | Required | Default | Description |
 | --- | --- | --- | --- |
-| `RestrictedQoveryUserRole` | Yes | None | Name of the restricted role: the `RoleName` of the restricted role stack (`qovery-restricted-user-role` by default). Enter the name only, not the ARN, without any path or wildcard. The extended role is denied any change to this role. |
+| `RestrictedQoveryUserRole` | No | Empty | Name of the restricted role: the `RoleName` of the restricted role stack (`qovery-restricted-user-role` by default). Enter the name only, not the ARN, without any path or wildcard. When set, the extended role is denied any change to this role. Leave it empty if you do not use a restricted role. |
 | `AllowQoveryDeployerAssumeRole` | No | `false` | Whether Qovery can assume the role. When `false`, the trust policy denies `sts:AssumeRole` to everyone, so nobody can assume the role. Set it to `true` to let Qovery deploy and manage your clusters with it. It must be `true` when you create the cloud credentials in Qovery, otherwise the creation fails with an error. Once the credentials are created, you can set it back to `false` and to `true` again on demand. |
 
 <Steps>
@@ -392,14 +392,14 @@ The template of the extended role has two more parameters:
 
     Fill in the [common parameters](#template-parameters), check **I acknowledge that AWS CloudFormation might create IAM resources** and click **Create stack**. Wait for the status to change from `CREATE_IN_PROGRESS` to `CREATE_COMPLETE`.
 
-    Open the **Outputs** tab and copy the value of the **RoleARN** key. Note the role name too (the `RoleName` parameter): the extended role needs it.
+    Open the **Outputs** tab and copy the value of the **RoleARN** key. Note the role name too (the `RoleName` parameter): you can set it as `RestrictedQoveryUserRole` in the extended role stack.
   </Step>
 
   <Step title="Create the extended role">
     Click the **Launch stack** link of the extended role and fill in the parameters:
 
     - The [common parameters](#template-parameters).
-    - **RestrictedQoveryUserRole**: the name of the restricted role created in the previous step.
+    - **RestrictedQoveryUserRole** (optional): the name of the restricted role created in the previous step. When set, the extended role cannot change the restricted role.
     - **AllowQoveryDeployerAssumeRole**: set it to `true`. Qovery must be able to assume the role to create its credentials (see the next step).
 
     Check **I acknowledge that AWS CloudFormation might create IAM resources** and click **Create stack**. Wait for the status to change to `CREATE_COMPLETE`, then copy the value of the **RoleARN** key from the **Outputs** tab.

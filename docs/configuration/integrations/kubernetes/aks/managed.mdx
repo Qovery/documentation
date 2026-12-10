@@ -33,6 +33,7 @@ import AzureCredentials from "/snippets/azure-credentials.mdx";
 
     * **Instance type**: select the type of [worker nodes](/configuration/clusters#what-is-a-cluster) you want to deploy to your cluster.
     * **Node auto-scaling**: define the minimum and the maximum number of worker nodes that your cluster can run. The lowest number is the number of worker nodes running on your infrastructure at any time, while the highest number is the maximum number of worker nodes that can automatically be deployed as traffic grows. Please note that a minimum of 3 worker nodes is required to deploy your AKS cluster.
+    * **Availability zones**: Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones. You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster. See [`cluster.zones_count`](/configuration/cluster-advanced-settings#cluster-zones-count).
   </Step>
 </Steps>
 

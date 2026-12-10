@@ -145,6 +145,16 @@ Node Pool Settings:
 **Multi-architecture Support:** Scaleway Kapsule supports both x86_64 and ARM instances. You can mix both in the same cluster by using node selectors.
 </Info>
 
+### Availability Zones
+
+Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes; the cluster keeps its single Public Gateway. In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones.
+
+<Warning>
+You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.
+</Warning>
+
+See [`cluster.zones_count`](/configuration/cluster-advanced-settings#cluster-zones-count) for what changes with fewer zones.
+
 ## Step 3: Configure Network
 
 <Steps>
@@ -252,7 +262,7 @@ Qovery automatically provisions these Scaleway resources:
     - **Instances**: DEV1, GP1, or Cost-Optimized instances
     - **Block Storage**: SSD volumes for persistent data
     - **Auto-scaling**: Cluster autoscaler for node provisioning
-    - **Multi-AZ**: Nodes spread across availability zones
+    - **Multi-AZ**: Nodes spread across the availability zones picked at creation
   </Accordion>
 
   <Accordion title="Qovery Components">
@@ -393,7 +403,7 @@ Take advantage of ARM instances for better price-to-performance:
 
 Increase reliability with multi-AZ deployment:
 
-1. Configure node pools across multiple AZs
+1. Pick 2 or 3 availability zones when you create the cluster: the number can't change once the cluster is deployed
 2. Use pod anti-affinity to spread replicas
 3. Configure topology spread constraints
 4. Test failover scenarios

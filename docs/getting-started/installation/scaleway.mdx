@@ -147,7 +147,7 @@ Node Pool Settings:
 
 ### Availability Zones
 
-Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones mean less cross-zone traffic; the cluster keeps its single Public Gateway. In exchange, a zone outage takes down a larger share of the cluster.
+Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes; the cluster keeps its single Public Gateway. In exchange, a zone outage takes down a larger share of the cluster.
 
 <Warning>
 You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.

@@ -164,10 +164,10 @@ Configure the VM sizes for your AKS node pools:
 <Accordion title="Availability Zones">
   All Azure regions supported by Qovery have **3 availability zones** (zones 1, 2, and 3).
 
-Qovery creates one node group per zone the cluster runs in, starting from Zone 1. You pick the number of zones when you create the cluster (see [Availability Zones](#availability-zones) below): 2 by default, 3 on a production cluster.
+Qovery creates one node pool per zone the cluster runs in, starting from Zone 1. You pick the number of zones when you create the cluster (see [Availability Zones](#availability-zones) below): 2 by default, 3 on a production cluster.
 
 - Nodes are evenly distributed across those zones, with any remainder assigned to Zone 1
-- With 2 or 3 zones, the cluster has **zone-level redundancy**: it keeps running if one zone fails
+- With 2 or 3 zones, a zone outage leaves the nodes of the other zones: applications with replicas in several zones keep running
 
 </Accordion>
 
@@ -208,7 +208,7 @@ Enable private cluster mode to remove public API endpoints (requires VPN or Expr
 
 ### Availability Zones
 
-Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones mean less cross-zone traffic and fewer NAT Gateways and egress IPs (one per zone). In exchange, a zone outage takes down a larger share of the cluster.
+Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage takes down a larger share of the cluster.
 
 <Warning>
 You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.

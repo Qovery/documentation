@@ -149,6 +149,20 @@ Under **Agents → Settings**, Owners and Admins manage what's shared with every
 Qovery's own MCP server is added here automatically, organization-scoped and read-only, as soon as any agent task adds a Qovery service as Context, see [Add MCP Servers](/configuration/agent-tasks/overview#creating-an-agent). To add it yourself instead, for example with write access, use `https://mcp.qovery.com/mcp` and authenticate with an [API Policy Token](/configuration/organization/api-policy-token) (a regular API token works too).
 </Info>
 
+## Domains
+
+<Info>
+  The **Domains** tab is not available to every organization yet.
+</Info>
+
+The **Domains** tab of your organization lists the custom domains of every project and environment. Only organization admins and owners can open it.
+
+- **New domain**: enter the domain, choose whether to generate a certificate and whether it is behind a CDN, then add one route per service. All the routes of a domain must be in the same environment. The modal shows the CNAME record to create.
+- **Edit** and **Delete**: change or remove a domain on every service that serves it. Creating, editing or deleting a domain does not deploy anything: redeploy the impacted services to apply the change. When editing, **Save and redeploy** does both.
+- **Check DNS records**: check the DNS records of the domains on the page.
+
+To route one domain to several services by path, the environment must use one router for all its services. See [Share a Custom Domain Between Services](/configuration/environment#share-a-custom-domain-between-services).
+
 ## Organization Admin Settings
 
 ### Accessing Settings

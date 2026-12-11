@@ -166,6 +166,93 @@ Configure the deployment pipeline to be executed when a deployment on the enviro
 
 Learn more about [deployment pipelines](/configuration/deployment/pipeline).
 
+## Share a Custom Domain Between Services
+
+<Info>
+  **Preview**: migrating an existing environment is only available to organizations enabled by Qovery support. Contact Qovery support to enable it. The set of supported environments will widen over time.
+</Info>
+
+An environment routes its traffic in one of two routing modes:
+
+- **One router per service** (`PER_ROUTER_LISTENER_SET`): a custom domain belongs to one service only.
+- **One router for the environment** (`PER_HOSTNAME_LISTENER_SET`): several services can share a custom domain, each on its own path.
+
+New environments on eligible clusters use one router for the environment. Older environments use one router per service until you migrate them. The environment's `routing_capabilities.can_share` field in the API tells you whether its services can share a domain.
+
+### What the Migration Changes
+
+- The environment switches to one router for all its services.
+- Each service with a public HTTP or gRPC port gets a new Qovery hostname. Its `HOST_EXTERNAL` and `HOSTS_EXTERNAL` variables move to the new hostname.
+- The current Qovery hostnames keep working until the service is deleted, except the hostname of a port renamed since the last deployment.
+- A service with a router but no public HTTP or gRPC port loses its host variables.
+- The whole environment is redeployed, including pending changes. Services skipped in the [deployment pipeline](/configuration/deployment/pipeline#skipped-services) are not deployed.
+- The old routing keeps serving until the new hostnames serve. If the new certificates are not ready in time, the deployment ends with a warning, the old routing keeps serving, and the next deployment of the environment finishes the migration. Fix what blocks the certificates first, such as a missing DNS record.
+
+<Warning>
+  The migration cannot be undone. An environment cannot go back to one router per service.
+</Warning>
+
+A [cloned environment](#clone-environment) keeps the routing mode of its source.
+
+### Requirements
+
+You need the permission to deploy the environment. The migration is not offered while one of these applies:
+
+- The organization is not enabled for the preview.
+- The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](/configuration/cluster-advanced-settings#k8s.deploy_api_gateway) and [`k8s.use_api_gateway`](/configuration/cluster-advanced-settings#k8s.use_api_gateway) cluster settings), or the cluster is not ready for a deployment.
+- The environment is stopped. Start it first.
+- A deployment of the environment is queued or running.
+- A public HTTP port uses a regex path. The environment router matches path prefixes only.
+- A service has more than one public port. Not supported yet.
+- A Helm service has a public port. Not supported yet.
+- A service with a public HTTP or gRPC port has a private port marked as default. Make the public port the default one. A service with no default port is not blocked.
+
+### Migrate the Environment
+
+<Tabs>
+  <Tab title="Console">
+<Steps>
+  <Step title="Start a domain">
+    In your organization, open the **Domains** tab (see [Domains](/configuration/organization#domains)), click **New domain**, enter the domain and add a route to the first service.
+  </Step>
+
+  <Step title="Open the migration">
+    If the environment uses one router per service, the routes show "Only one service can use this domain". Click **Migrate environment**. If your organization is not enabled for the preview, the button is **Contact us** instead.
+  </Step>
+
+  <Step title="Review">
+    The review lists the new Qovery hostname of each service, the services that lose their host variables, and how many services have pending changes. To get their IDs, read `services_with_pending_changes` from an API dry run. If the environment cannot be migrated now, it lists the reasons and the migration stays disabled.
+  </Step>
+
+  <Step title="Migrate">
+    Click **Migrate and redeploy**. Back in the domain, **Add route** is available again: add the routes of the other services and create the domain. Each route is served by the service's default port. Qovery checks each route for conflicts with the other routes of the domain before adding it.
+  </Step>
+
+  <Step title="Configure DNS and redeploy">
+    Create the CNAME record shown in the modal. Creating the domain does not deploy anything: redeploy the impacted services so the new routes serve traffic.
+  </Step>
+</Steps>
+  </Tab>
+
+  <Tab title="CLI and API">
+    Call `POST /environment/{environmentId}/routingMode/migrate` with `dryRun=true` first. Nothing changes: the response lists the `blockers` and what the migration would change (`services`, `unrouted_services`, `services_with_pending_changes`).
+
+    ```bash
+    ENVIRONMENT_ID="REPLACE_WITH_ENVIRONMENT_ID"  # from qovery environment list --json
+
+    qovery api "environment/$ENVIRONMENT_ID/routingMode/migrate?dryRun=true" --method POST
+    ```
+
+    When `blockers` is empty, run the migration. It switches the routing mode, updates the host variables and queues a deployment of the environment:
+
+    ```bash
+    qovery api "environment/$ENVIRONMENT_ID/routingMode/migrate" --method POST
+    ```
+
+    The call returns a 409, and changes nothing, while a blocker applies. If it returns a 500 saying the deployment could not be queued, the migration is saved: deploy the environment to finish it.
+  </Tab>
+</Tabs>
+
 ## Preview Environments
 
 Preview Environments are temporary, isolated environments automatically created from your blueprint environment when you open a pull request. They enable you to test changes in production-like conditions before merging.
@@ -509,6 +596,7 @@ Cloning excludes:
 - Certain built-in environment variables
 
 Cloning preserves:
+- The environment's [routing mode](#share-a-custom-domain-between-services)
 - [Deployment pipeline](/configuration/deployment/pipeline) stage configuration
 - [Skipped services](/configuration/deployment/pipeline#skipped-services) status — services that were skipped in the source environment will also be skipped in the cloned environment
 </Info>

@@ -2099,6 +2099,15 @@ You now have your AWS `access key id` and `secret access key`, and your permissi
 
     You can adjust these selections later in cluster settings!
   </Step>
+  <Step title="Choose Availability Zones">
+    Once Karpenter is enabled, the **Availability zones** field lets you pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and, with static IPs on a VPC managed by Qovery, mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones.
+
+    <Warning>
+      You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.
+    </Warning>
+
+    See [`cluster.zones_count`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#cluster-zones-count) for what changes with fewer zones.
+  </Step>
   <Step title="Review and Create">
     Review your settings and click **Create and Deploy**
 
@@ -3449,13 +3458,10 @@ Configure the VM sizes for your AKS node pools:
 <Accordion title="Availability Zones">
   All Azure regions supported by Qovery have **3 availability zones** (zones 1, 2, and 3).
 
-Qovery automatically spreads node groups across all available zones for high availability:
+Qovery creates one node pool per zone the cluster runs in, starting from Zone 1. You pick the number of zones when you create the cluster (see [Availability Zones](#availability-zones) below): 2 by default, 3 on a production cluster.
 
-- **Zone 1, Zone 2, Zone 3**: each gets a dedicated node group
-- Nodes are evenly distributed across zones with any remainder assigned to Zone 1
-- This provides **zone-level redundancy** and automatic failover at no extra cost
-
-No manual zone configuration is required: Qovery handles this automatically during cluster creation.
+- Nodes are evenly distributed across those zones, with any remainder assigned to Zone 1
+- With 2 or 3 zones, a zone outage leaves the nodes of the other zones: applications with replicas in several zones keep running
 
 </Accordion>
 
@@ -3493,6 +3499,16 @@ Change the default VNet CIDR if it conflicts with your existing networks.
 Enable private cluster mode to remove public API endpoints (requires VPN or ExpressRoute).
 
 </Accordion>
+
+### Availability Zones
+
+Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones.
+
+<Warning>
+You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.
+</Warning>
+
+See [`cluster.zones_count`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#cluster-zones-count) for what changes with fewer zones.
 
 ## Step 3: Deploy Your Cluster
 
@@ -4054,6 +4070,16 @@ Node Pool Settings:
 **Multi-architecture Support:** Scaleway Kapsule supports both x86_64 and ARM instances. You can mix both in the same cluster by using node selectors.
 </Info>
 
+### Availability Zones
+
+Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes; the cluster keeps its single Public Gateway. In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones.
+
+<Warning>
+You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.
+</Warning>
+
+See [`cluster.zones_count`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#cluster-zones-count) for what changes with fewer zones.
+
 ## Step 3: Configure Network
 
 <Steps>
@@ -4161,7 +4187,7 @@ Qovery automatically provisions these Scaleway resources:
     - **Instances**: DEV1, GP1, or Cost-Optimized instances
     - **Block Storage**: SSD volumes for persistent data
     - **Auto-scaling**: Cluster autoscaler for node provisioning
-    - **Multi-AZ**: Nodes spread across availability zones
+    - **Multi-AZ**: Nodes spread across the availability zones picked at creation
   </Accordion>
 
   <Accordion title="Qovery Components">
@@ -4302,7 +4328,7 @@ Take advantage of ARM instances for better price-to-performance:
 
 Increase reliability with multi-AZ deployment:
 
-1. Configure node pools across multiple AZs
+1. Pick 2 or 3 availability zones when you create the cluster: the number can't change once the cluster is deployed
 2. Use pod anti-affinity to spread replicas
 3. Configure topology spread constraints
 4. Test failover scenarios
@@ -21795,7 +21821,7 @@ To delete an organization:
 
 Manage your organization's billing and subscription:
 
-- **View Invoices**: Access all past and current invoices
+- **View Invoices**: Access all past and current invoices. An invoice credited by Qovery shows the credited amount and one line per credit note, both in the invoices list and in the invoice details
 - **Payment Methods**: Add or update credit cards and payment details
 - **Subscription**: Upgrade or downgrade your plan
 - **Usage**: Monitor resource usage and costs
@@ -21807,6 +21833,10 @@ When you create an organization or add a payment card, you must provide your bil
 </Info>
 
 For pricing details, visit the [pricing page](https://www.qovery.com/pricing).
+
+### Promo Codes
+
+On the billing settings page, billing roles can redeem a promo code under **Redeem a code**: enter the code and **Check code** to preview what it gives (plan, discount, how long it runs and what happens after), then **Redeem** to apply it. Once redeemed, an **Active promotion** card shows the same details until the offer ends. A refused code shows the reason in plain words.
 
 ## Agents
 
@@ -25778,12 +25808,34 @@ Only list the settings you override. Removing a key from `advanced_settings_json
 
 **Type:** `boolean`
 
-**Description:** Enable a secondary Elastic IP (EIP) per NAT Gateway. When enabled, each of the 3 NAT Gateways in your VPC receives an additional EIP, doubling the number of outbound public IP addresses from 3 to 6. This is useful when your workloads interact with external services that have IP-based rate limits — more IPs means higher aggregate limits.
+**Description:** Enable a secondary Elastic IP (EIP) per NAT Gateway. When enabled, each NAT Gateway in your VPC receives an additional EIP, doubling the number of outbound public IP addresses (from 3 to 6 with the default 3 NAT Gateways; on a VPC managed by Qovery, [`cluster.zones_count`](#cluster-zones-count) can lower the number of NAT Gateways). This is useful when your workloads interact with external services that have IP-based rate limits — more IPs means higher aggregate limits.
 
 **Default Value:** `false`
 
 <Warning>
-Enabling this setting creates 3 additional Elastic IPs in your AWS account. Each EIP incurs standard AWS charges. This setting only takes effect when the cluster uses NAT Gateways. Before enabling, verify that your AWS account has sufficient EIP quota (default is 5 per region). You can check and request an increase in the AWS Service Quotas console.
+Enabling this setting creates one additional Elastic IP per NAT Gateway in your AWS account (3 by default). Each EIP incurs standard AWS charges. This setting only takes effect when the cluster uses NAT Gateways. Before enabling, verify that your AWS account has sufficient EIP quota (default is 5 per region). You can check and request an increase in the AWS Service Quotas console.
+</Warning>
+
+<a id="cluster-zones-count"></a>
+
+### cluster.zones_count
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20" style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20" style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20" style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `integer` (`1`, `2` or `3`)
+
+**Description:** Number of availability zones the cluster nodes run in.
+
+- **AWS** (clusters using Karpenter): Karpenter only starts nodes in the first `N` zones of the region. On a VPC managed by Qovery that uses NAT Gateways, the cluster also gets one NAT Gateway per selected zone instead of three, each with its Elastic IP (two with [`aws.vpc.enable_nat_gateway_secondary_eip`](#aws-vpc-enable-nat-gateway-secondary-eip)). The VPC still has one subnet in every zone of the region. Subnets in zones without a NAT Gateway reach the internet through the NAT Gateway of the first zone. Managed databases keep their subnets in every zone, so a database can still run in a zone without nodes. On an existing VPC, the setting only limits where nodes run; your subnets and NAT Gateways stay as you manage them.
+- **Azure**: the cluster gets its node subnets, NAT Gateways and node pools in the first `N` zones of the region only.
+- **Scaleway**: the cluster gets node pools in that many zones, starting with its own zone, where the public gateway runs.
+
+Running in fewer zones cuts the cross-zone traffic between nodes and, on AWS and Azure, the number of NAT Gateways. Scaleway keeps its single Public Gateway whatever the value. In exchange, the cluster tolerates fewer zone failures. With 2 zones, a zone outage leaves the nodes of the other zone: applications with replicas in both zones keep running, on less capacity until the nodes are replaced. With a single zone, a zone outage takes your applications down.
+
+**Default Value:** `3`. When you create a cluster in the Console, the **Resources** step lets you pick the number of zones (on AWS, once Karpenter is enabled): it defaults to `2`, or `3` on a production cluster.
+
+<Warning>
+Set this value before the first deployment of the cluster. It cannot be changed afterwards. To change the number of zones, create a new cluster and clone your environments into it. Production clusters run in `2` or `3` zones: a single zone is refused on a production cluster, and a cluster created with a single zone can't be switched to production. A value below `3` is also refused on AWS clusters that do not use Karpenter.
 </Warning>
 
 <a id="loki-log-retention-in-week"></a>
@@ -29912,6 +29964,7 @@ You now have your AWS `access key id` and `secret access key`, and your permissi
       * **Sizes**: by default all sizes are selected.
     * **Spot instances**: In order to reduce even more your costs, you can also enable the spot instances on your clusters. Spot instances cost up to 90% less compared to On-Demand prices. But keep in mind that spot instances can be terminated by the cloud provider at any time. Check this [documentation](https://aws.amazon.com/ec2/spot/) for more information. This enables spot on the default node pool; the stable node pool stays on on-demand instances. Each node pool can be tuned later in the cluster settings.
     * **Enable GPU Nodepool configuration**: If you want to run GPU workloads on your cluster, you can enable this option to create a dedicated nodepool for GPU instances. You will then be able to select the GPU instance types you want to use on this nodepool. To enable spot instances, toggle the spot instance flag.
+    * **Availability zones**: shown once Karpenter is enabled (without Karpenter, the cluster runs in 3 zones). Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and, with static IPs on a VPC managed by Qovery, mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones. You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster. See [`cluster.zones_count`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#cluster-zones-count).
 
     <Warning>
     Instance type selection from your Qovery Console has direct consequences on your cloud provider's bill. While Qovery allows you to switch to a different instance type whenever you want, it is your sole responsibility to keep an eye on your infrastructure costs, especially when you want to upsize.
@@ -31671,6 +31724,7 @@ Qovery needs credentials to manage resources in your Azure subscription. We use 
 
     * **Instance type**: select the type of [worker nodes](https://www.qovery.com/docs/configuration/clusters#what-is-a-cluster) you want to deploy to your cluster.
     * **Node auto-scaling**: define the minimum and the maximum number of worker nodes that your cluster can run. The lowest number is the number of worker nodes running on your infrastructure at any time, while the highest number is the maximum number of worker nodes that can automatically be deployed as traffic grows. Please note that a minimum of 3 worker nodes is required to deploy your AKS cluster.
+    * **Availability zones**: Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones. You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster. See [`cluster.zones_count`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#cluster-zones-count).
   </Step>
 </Steps>
 
@@ -31962,6 +32016,7 @@ Qovery needs API credentials to manage resources in your Scaleway account. We us
     * **Instance type**: select the type of [worker nodes](https://www.qovery.com/docs/configuration/clusters#what-is-a-cluster) you want to deploy to your cluster.
     * **Node auto-scaling**: define the minimum and the maximum number of worker nodes that your cluster can run. The lowest number is the number of worker nodes running on your infrastructure at any time, while the highest number is the maximum number of worker nodes that can automatically be deployed as traffic grows. Please note that a minimum of 3 worker nodes is required to deploy your Kapsule cluster.
     * **Control plane type**: select the type of control plane managing your cluster. [Click here to know more](https://www.scaleway.com/en/docs/kubernetes/reference-content/kubernetes-control-plane-offers/)
+    * **Availability zones**: Pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes; the cluster keeps its single Public Gateway. In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones. You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster. See [`cluster.zones_count`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#cluster-zones-count).
 
     <Warning>
     Instance type selection from your Qovery Console has direct consequences on your cloud provider's bill. While Qovery allows you to switch to a different instance type whenever you want, it is your sole responsibility to keep an eye on your infrastructure costs, especially when you want to upsize.
@@ -37974,6 +38029,56 @@ Configure optional health checks:
 Control when deployments should be triggered:
 - **File path filters**: Deploy only when specific files change
 - **Branch filters**: Deploy only from specific branches
+
+## KEDA Jobs (Event-Driven)
+
+Instead of a cron schedule, a job can be triggered by [KEDA](https://keda.sh) through a `ScaledJob`: KEDA polls one or more scalers (a queue, a stream, a metric, ...) and starts one Kubernetes Job per pending event, up to a maximum number running at the same time. This is the same KEDA integration used for [event-driven autoscaling of applications and containers](https://www.qovery.com/docs/configuration/application#event-driven-autoscaling-with-keda): the scaler types, metadata and authentication are the same.
+
+<Info>
+KEDA must be enabled on the job's cluster. See [Event-Driven Autoscaling with KEDA](https://www.qovery.com/docs/configuration/application#event-driven-autoscaling-with-keda) for how to enable it.
+</Info>
+
+<Tabs>
+  <Tab title="Console">
+    When creating a new job, under **When should this job run?**, choose **On queue or metric activity (KEDA)** instead of **On a schedule (Cron)**. This option is disabled until KEDA is enabled on the environment's cluster.
+
+    Configure:
+    - **Polling interval (seconds)**: How often KEDA checks the scalers for pending events. Default: 30 seconds.
+    - **Max parallel jobs**: Maximum number of jobs running at the same time. KEDA starts one job per pending event.
+    - **Min jobs kept running** (optional): Jobs kept running even without events; the job's code must then wait for work instead of exiting. Default: 0.
+    - **Successful jobs kept** / **Failed jobs kept** (optional): Finished jobs kept for inspection. Default: 1 each.
+    - **Scaling strategy**: How KEDA counts the jobs to start from the pending events and the jobs already running (`Default`, `Accurate` or `Eager`).
+    - **Multiple scalers calculation**: How the pending events of several scalers are combined (`Max`, `Min`, `Average` or `Sum`). Default: `Max`.
+    - One or more **scalers**, configured the same way as for [application and container KEDA autoscaling](https://www.qovery.com/docs/configuration/application#scaler-configuration).
+
+    An existing job's **Settings** > **Configuration** page lets you switch its trigger between **Cron schedule** and **Event-driven (KEDA)** with the **Run this job** field. Switching a KEDA job back to a cron schedule deletes its KEDA settings and scalers on save.
+  </Tab>
+
+  <Tab title="API">
+    Fill only `schedule.keda` in the job payload, instead of `schedule.cronjob`. `max_replica_count` and `scalers` are required:
+
+    ```json
+    "schedule": {
+      "keda": {
+        "polling_interval_seconds": 30,
+        "max_replica_count": 5,
+        "min_replica_count": 0,
+        "scaling_strategy": "DEFAULT",
+        "multiple_scalers_calculation": "MAX",
+        "scalers": [
+          {
+            "scaler_type": "REPLACE_WITH_SCALER_TYPE",
+            "role": "REPLACE_WITH_ROLE",
+            "metadata": {}
+          }
+        ]
+      }
+    }
+    ```
+
+    `schedule.keda` cannot be combined with `schedule.cronjob`, `on_start`, `on_stop` or `on_delete`. Moving the job to another schedule deletes these settings. KEDA must be enabled on the cluster of the job's environment, otherwise the request is refused.
+  </Tab>
+</Tabs>
 
 ## Force Run
 
@@ -50477,11 +50582,11 @@ The **Deploy by version** action, in the environment actions menu, deploys a spe
 
 The action opens a modal that lists the services of the environment in two groups, **outdated services** and **up to date services**. For each service, the modal shows the version currently deployed, then a version selector:
 
-- Outdated services are preselected, with the latest available version chosen. Use **Select all** or **Unselect all** to change the selection of the outdated services.
+- Outdated services are preselected, with the latest available version chosen. The preselected version is never older than the one currently deployed. Use **Select all** or **Unselect all** to change the selection of the outdated services.
 - Changing the version of a service selects it. You can also select an up to date service to deploy another version of it.
 - The button at the bottom of the modal shows the number of selected services, for example **Update 3 services**. Click it to deploy the selected services at the versions you chose.
 
-The version is a git commit for services deployed from a Git repository, an image tag for container images, and a chart version for Helm charts deployed from a Helm repository. A container image tagged `latest` cannot be selected, to ensure consistent deployments.
+The version is a git commit for services deployed from a Git repository, an image tag for container images, and a chart version for Helm charts deployed from a Helm repository. For container images, you can also type a tag that is not in the list. A container image tagged `latest` cannot be selected, to ensure consistent deployments.
 
 Some services cannot be selected:
 
@@ -76696,10 +76801,10 @@ PUT /container/{containerId}
 
 Returns 400 when:
 - `source` and `registry_id`, `image_name` or `tag` both ask for a change, unless both name the same image;
-- `source` has both `image` and `git_repository`, or neither;
+- `source` has two of `image`, `git_repository` and `build`, or none. An `image` beside `build` is ignored;
 - the container has an image source, only some of `registry_id`, `image_name` and `tag` are sent, and either `source` is not sent or one of them differs from the image the container runs: send all three, or none to keep the image;
-- the container has a Git repository source, `source.image` is not sent, and `registry_id`, `image_name` or `tag` differ from the `registry.id`, `image_name` and `tag` that `GET /container/{containerId}` returns. A deployment that finishes between the GET and the PUT changes these values, so the PUT gets a 400: get the container again and retry;
-- `build_settings` is sent while the container keeps, or switches to, an image source.
+- the container has a Git repository or a `build` source, `source.image` is not sent, and `registry_id`, `image_name` or `tag` differ from the `registry.id`, `image_name` and `tag` that `GET /container/{containerId}` returns. A deployment that finishes between the GET and the PUT changes these values, so the PUT gets a 400: get the container again and retry;
+- `build_settings` is sent while the container keeps, or switches to, an image or a `build` source.
 
 # Delete container
 Source: https://www.qovery.com/docs/api-reference/container-main-calls/delete-container
@@ -76805,9 +76910,10 @@ Source: https://www.qovery.com/docs/api-reference/containers/create-a-container
 
 POST /environment/{environmentId}/container
 
-A container is created from an image or from a Git repository:
+A container is created from an image, from a Git repository or from a Build:
 - image: send `registry_id`, `image_name` and `tag`, or `source.image`;
-- Git repository: send `source.git_repository`, and optionally `build_settings`. The repository, its token, the Dockerfile and the build settings go through the same checks, with the same errors, as a switch to `git_repository` with `PUT /container/{containerId}`. Nothing is created when a check fails.
+- Git repository: send `source.git_repository`, and optionally `build_settings`. The repository, its token, the Dockerfile and the build settings go through the same checks, with the same errors, as a switch to `git_repository` with `PUT /container/{containerId}`. Nothing is created when a check fails;
+- Build: send `source.build`. See `BuildSource` for the rules.
 
 On a container created from a Git repository, `auto_deploy` and `auto_preview` are false when not sent. When true:
 - with `auto_deploy`, a push to the source branch deploys the container, so anyone who can push to that branch can deploy it;
@@ -76815,9 +76921,9 @@ On a container created from a Git repository, `auto_deploy` and `auto_preview` a
 
 Returns 400 when:
 - `source` is sent together with `registry_id`, `image_name` or `tag`;
-- `source` has both `image` and `git_repository`, or neither;
+- `source` has two of `image`, `git_repository` and `build`, or none. An `image` beside `build` is ignored;
 - `source` is not sent and `registry_id`, `image_name` and `tag` are not all sent;
-- `build_settings` is sent with an image source;
+- `build_settings` is sent with an image or a `build` source;
 - `source.git_repository` is sent and the environment's cluster has no build registry.
 
 Returns 404 when the registry in `registry_id` or `source.image.registry_id` does not exist in the environment's organization.
@@ -80008,6 +80114,63 @@ Persists new values for a deployed blueprint service. Intended to be called afte
 
 **Note:** `name`, `tag`, and `icon` are required on every call.
 
+# List project services
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/list-project-services
+
+GET /project/{projectId}/service
+
+Lists the services of a project that the generic service routes serve, with their `kind`. Only Builds are served for now. Requires VIEWER role on the project.
+
+Applications, containers, jobs and the other kinds are not listed here: list them per environment with `GET /environment/{environmentId}/services`, which never lists a Build.
+
+# Create a service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/create-a-service
+
+POST /project/{projectId}/service
+
+Creates a service of the given `kind` in the project. Only `BUILD` is served for now. Applications, containers, jobs and the other kinds keep their own create routes, such as `POST /environment/{environmentId}/application`.
+
+Requires MANAGER role on every environment type of the project, and ENV_CREATOR role on the cluster `cluster_id`.
+
+A Build belongs to the project and to no environment. Its home cluster `cluster_id` is set here and never changes: Qovery pushes the Build's images to that cluster's registry. Its own variables have `variable_scope` `BUILD` and the Build's id as `variable_parent_id` (`POST /variable`); `APIVariableScopeEnum` says which variables are its build arguments.
+
+The repository, its token, the branch, the Dockerfile and the build settings go through the same checks, with the same errors, as a container created from a Git repository with `POST /environment/{environmentId}/container`. Nothing is created when a check fails.
+
+Returns 400 when:
+- `kind` is not `BUILD`;
+- `cluster_id` is not a cluster of the project's organization. An unknown cluster and a cluster of another organization get the same answer, before any role or setting of the cluster is checked;
+- `cluster_id` names a cluster with no build registry;
+- `cluster_id` names a cluster whose engine runs client side or is self-managed: a Build's home cluster needs an engine that Qovery runs.
+
+# Get service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/get-service
+
+GET /service/{serviceId}
+
+Returns a service from its id alone, with its `kind`. Only Builds are served for now. Requires VIEWER role on the service's project.
+
+Returns 400 when the service is of another kind, such as an application, a container or a job: get it with the route of its kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
+
+# Edit service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/edit-service
+
+PUT /service/{serviceId}
+
+Edits a service from its id alone. Only Builds are served for now, and `kind` must be the service's kind. Requires MANAGER role on every environment type of the service's project.
+
+On a Build, the body replaces the stored name and Git repository. The repository, its token, the branch, the Dockerfile and the build settings go through the same checks as on create. The home cluster `cluster_id` is read-only: the body has none, and a `cluster_id` sent anyway is ignored.
+
+Returns 400 when the service is of another kind, or when `kind` is not the service's kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
+
+# Delete service
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/delete-service
+
+DELETE /service/{serviceId}
+
+Deletes a service from its id alone. Only Builds are served for now. Requires MANAGER role on every environment type of the service's project. Deleting a Build also deletes its variables, its Git repository link and its build settings. A Build that an application, a container or a job still uses can't be deleted.
+
+Returns 400 when the service is of another kind: delete it with the route of its kind. The kind is checked after the caller's access: a service the caller can't access answers 403 or 404, whatever its kind.
+
 # Get git webhook status for a service
 Source: https://www.qovery.com/docs/api-reference/service-main-calls/get-git-webhook-status-for-a-service
 
@@ -80120,6 +80283,29 @@ GET /service/{serviceId}/status
 Returns the status of an application, a container or a job from its id alone. It answers as the status route of the service's kind (`/application/{applicationId}/status`, `/container/{containerId}/status` or `/job/{jobId}/status`) and needs the same permission.
 
 Returns 400 when the service is of another kind, such as a database, a Helm or a Terraform service.
+
+Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
+
+# Create a pod access credential
+Source: https://www.qovery.com/docs/api-reference/service-main-calls/create-a-pod-access-credential
+
+POST /service/{serviceId}/podAccessCredential
+
+Returns a credential for one action, a shell or a port-forward, on one pod of an application or a container, valid until `expires_at` (at most 1 hour). The response also holds the cluster's Kubernetes API URL and CA, so the client connects to the pod through the cluster's API instead of the Qovery relay. `qovery shell --direct` and `qovery port-forward --direct` use it. Ask for a new credential for each connection; never reuse one.
+
+Requires the shell right for `SHELL`, or the port-forward right for `PORT_FORWARD`, on the service's environment: the same check as the relay. Every credential issued and every permission denial (403) is written to the audit log before the answer. A 409 or a 429 grants nothing: it is counted and logged, not audited.
+
+Works for applications and containers, on managed AWS EKS clusters, not catalog-managed, on Kubernetes 1.30 or later with the cluster advanced setting `k8s.api.pod_access.enabled`. Anything else answers 409 with a `reason`.
+
+Limits of a credential:
+- it is pinned to the pod's name, not to one instance of the pod: a StatefulSet pod recreated under the same name stays reachable until `expires_at`;
+- right after the issue, the cluster can refuse a connection for up to 3 seconds, until every API server knows the credential's pod: retry within that time;
+- removing the caller's role in Qovery doesn't revoke a credential already issued;
+- a connection already open stays open after a role removal and after `expires_at`, until the client closes it or the pod stops: clients close it at `expires_at`.
+
+Any answer other than 201, 401 or 403 means "use the Qovery relay and print why": a 409 with any `reason`, one the client doesn't know included, a 404, a 429 or a 500. On `agent_timeout` and `agent_error`, a client may first retry with backoff, then use the relay.
+
+Returns 400 when `action` is missing or unknown, when `pod_name` is not a DNS-1123 subdomain of at most 253 characters, or when `container_name` is not a DNS-1123 label of at most 63 characters.
 
 Policy api tokens: a policy that refuses requests by path must also cover `/service/{serviceId}/...`, or test the service kind in `input.qovery_metadata.service_type`.
 

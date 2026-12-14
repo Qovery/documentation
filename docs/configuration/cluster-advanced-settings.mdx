@@ -2329,6 +2329,56 @@ It won't be possible to go back once this feature is activated.
 
 **Default Value:** `required`
 
+<a id="aws-eks-vpc-cni-enable-policy-event-logs"></a>
+
+### aws.eks.vpc_cni.enable_policy_event_logs
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** Turn on the event logs of the VPC CNI network policy agent (EKS only, Kubernetes 1.34 or later). Each node writes the network policy decisions for its pods to `/var/log/aws-routed-eni/network-policy-agent.log`. The logs are not sent to CloudWatch. Use [`aws.eks.vpc_cni.network_policy_log_level`](#aws-eks-vpc-cni-network-policy-log-level) to choose what is logged.
+
+**Valid values:**
+- `"false"` — Event logs off.
+- `"true"` — Event logs on. Send the value as a string (`"true"`, not `true`).
+
+`deny-only` is not available yet.
+
+**Default Value:** `"false"`
+
+<Warning>
+The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node, and uses more CPU as the connection rate grows.
+</Warning>
+
+To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`:
+
+```bash
+kubectl debug node/<node-name> -it --image=busybox -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
+```
+
+The file lives on the node: it is lost when the node is replaced.
+
+<a id="aws-eks-vpc-cni-network-policy-log-level"></a>
+
+### aws.eks.vpc_cni.network_policy_log_level
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** Log level of the VPC CNI network policy agent (EKS only). Applied only when [`aws.eks.vpc_cni.enable_policy_event_logs`](#aws-eks-vpc-cni-enable-policy-event-logs) is `"true"`.
+
+**Valid values:**
+- `info` — Logs denied connections.
+- `debug` — Also logs accepted connections. Writes much more.
+- `warn`
+- `error`
+
+At `info`, the agent [writes DENY flow logs but not ACCEPT ones](https://github.com/aws/aws-network-policy-agent#log-level), which only appear at `debug`.
+
+**Default Value:** `info`
+
 <a id="aws-eks-ec2-ami"></a>
 
 ### aws.eks.ec2.ami

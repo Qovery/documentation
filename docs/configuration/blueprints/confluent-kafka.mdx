@@ -66,12 +66,14 @@ Qovery creates it in your account with a third-party provider, using credentials
     EOF
     BLUEPRINT_ID=$(qovery api "environment/$ENV_ID/blueprint" --method POST --input - < blueprint.json | jq -r .id)
     rm blueprint.json   # it can hold secret values
+    until qovery api "blueprint/$BLUEPRINT_ID" | jq -e .service_id > /dev/null; do sleep 5; done   # wait for the service
+    qovery api "blueprint/$BLUEPRINT_ID/deploy" --method POST   # first deployment
     qovery api "blueprint/$BLUEPRINT_ID"   # status of the latest deployment
     ```
 
     Replace each `REPLACE_WITH_` value. Add optional variables to `variables` the same way.
 
-    Creating the service starts its first deployment. To deploy it again later, run `qovery api "blueprint/$BLUEPRINT_ID/deploy" --method POST`.
+    Creating the service does not deploy it. Qovery creates it in the background: the loop waits for it, then the `deploy` call starts the first deployment. Run the same `deploy` call to redeploy later.
   </Tab>
   <Tab title="Coding agent">
     Paste this into Claude Code, Cursor, Codex or another coding agent with the [Qovery agent skills](/getting-started/quickstart/agent-skills) installed (`curl -fsSL https://skill.qovery.com/install.sh | bash`).

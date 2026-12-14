@@ -16629,7 +16629,7 @@ Add this item to the same `resources` list, below the Step 2 policy. It is a lis
       policyTypes: [Ingress]
       ingress:
         - ports:
-            - { protocol: TCP, port: <public-port> }
+            - { protocol: TCP, port: <container-port> }
 ```
 
 `<label-key>: <label-value>` is the label of the service's labels group, for example `public-ports: <service>`.
@@ -16638,7 +16638,8 @@ The Step 2 policy stays in the list. Replacing the list with this item alone rem
 
 - Add one item per exposing service, each with its own `metadata.name`.
 - List every port with its protocol (`TCP` or `UDP`) and a number. Don't use `endPort` or named ports.
-- For an application or a container, the public port and the container port are the same number. Public container databases use the same rule, with their port (not tested).
+- For an application or a container, list the container port. For a public TCP or UDP port, it is the same number as the public port. Public container databases use the same rule, with their port (not tested).
+- Public HTTP and gRPC ports need no item: they reach the service through the cluster gateway or NGINX, in a system namespace the Step 2 policy already allows.
 - A `LoadBalancer` Service created by a chart of your own: labels groups don't apply to Helm services. Select its pods by a label the chart sets that isn't the release name, and list the container port its `targetPort` points to, as a number, as for [webhooks](#webhooks) below.
 
 ### Webhooks

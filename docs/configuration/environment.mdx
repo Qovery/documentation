@@ -200,7 +200,7 @@ You need the permission to deploy the environment. The migration is not offered 
 
 - The organization is not enabled for the preview.
 - The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](/configuration/cluster-advanced-settings#k8s.deploy_api_gateway) and [`k8s.use_api_gateway`](/configuration/cluster-advanced-settings#k8s.use_api_gateway) cluster settings), or the cluster is not ready for a deployment.
-- The environment is stopped. Start it first.
+- The environment is stopped or uninstalled. Start it first.
 - A deployment of the environment is queued or running.
 - A public HTTP port uses a regex path. The environment router matches path prefixes only.
 - A service has more than one public port. Not supported yet.

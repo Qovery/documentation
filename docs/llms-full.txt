@@ -20901,7 +20901,7 @@ Source: https://www.qovery.com/docs/getting-started/useful-resources/faq
   </Accordion>
 
   <Accordion title="Can several services share one custom domain?">
-    Yes, each service on its own path, when the services are in the same environment and the environment uses one router for all its services. Older environments use one router per service and must be migrated first. See [Share a Custom Domain Between Services](https://www.qovery.com/docs/configuration/environment#share-a-custom-domain-between-services).
+    Yes, each service on its own path, when the services are in the same environment and the environment uses one router for all its services. Older environments use one router per service and must be migrated first. The migration is in Preview: it is only available to organizations enabled by Qovery support, and some environments cannot be migrated yet. See the [requirements](https://www.qovery.com/docs/configuration/environment#requirements) in [Share a Custom Domain Between Services](https://www.qovery.com/docs/configuration/environment#share-a-custom-domain-between-services).
   </Accordion>
 
   <Accordion title="How do you support new Kubernetes version?">
@@ -21878,7 +21878,7 @@ The **Domains** tab of your organization lists the custom domains of every proje
 
 - **New domain**: enter the domain, choose whether to generate a certificate and whether it is behind a CDN, then add one route per service. All the routes of a domain must be in the same environment. The modal shows the CNAME record to create.
 - **Edit** and **Delete**: change or remove a domain on every service that serves it. Creating, editing or deleting a domain does not deploy anything: redeploy the impacted services to apply the change. When editing, **Save and redeploy** does both.
-- **Check DNS records**: check the DNS records of the domains on the page.
+- **Check DNS records**: re-check the DNS records of the domains on the page. Each domain shows a **Valid**, **Failing** or **Unknown** status. Hover a failing or unknown status to see why, fix the record at your DNS provider, then check again.
 
 To route one domain to several services by path, the environment must use one router for all its services. See [Share a Custom Domain Between Services](https://www.qovery.com/docs/configuration/environment#share-a-custom-domain-between-services).
 
@@ -35621,7 +35621,7 @@ You need the permission to deploy the environment. The migration is not offered 
 
 - The organization is not enabled for the preview.
 - The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s.deploy_api_gateway) and [`k8s.use_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s.use_api_gateway) cluster settings), or the cluster is not ready for a deployment.
-- The environment is stopped. Start it first.
+- The environment is stopped or uninstalled. Start it first.
 - A deployment of the environment is queued or running.
 - A public HTTP port uses a regex path. The environment router matches path prefixes only.
 - A service has more than one public port. Not supported yet.

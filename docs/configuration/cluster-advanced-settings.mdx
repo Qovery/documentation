@@ -2351,7 +2351,7 @@ It won't be possible to go back once this feature is activated.
 The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
 </Warning>
 
-To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`:
+To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](/configuration/connect-to-cluster)):
 
 ```bash
 kubectl debug node/<node-name> -it --image=busybox -- cat /host/var/log/aws-routed-eni/network-policy-agent.log

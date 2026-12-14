@@ -27941,7 +27941,7 @@ It won't be possible to go back once this feature is activated.
 **Default Value:** `"false"`
 
 <Warning>
-The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node, and uses more CPU as the connection rate grows.
+The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
 </Warning>
 
 To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`:
@@ -27949,6 +27949,8 @@ To read the logs, open a debug pod on the node (requires cluster admin access) a
 ```bash
 kubectl debug node/<node-name> -it --image=busybox -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
 ```
+
+The command prints the name of the debug pod it creates (`node-debugger-<node-name>-<suffix>`). The pod stays after the command ends: delete it with `kubectl delete pod <pod-name>`.
 
 The file lives on the node: it is lost when the node is replaced.
 
@@ -27965,12 +27967,16 @@ The file lives on the node: it is lost when the node is replaced.
 **Valid values:**
 - `info` — Logs denied connections.
 - `debug` — Also logs accepted connections. Writes much more.
-- `warn`
-- `error`
+- `warn` — No flow lines in the log file.
+- `error` — No flow lines in the log file.
 
-At `info`, the agent [writes DENY flow logs but not ACCEPT ones](https://github.com/aws/aws-network-policy-agent#log-level), which only appear at `debug`.
+At `info`, the agent [writes DENY flow logs but not ACCEPT ones](https://github.com/aws/aws-network-policy-agent#log-level), which only appear at `debug`. At `warn` and `error`, the log file gets no flow lines at all.
 
 **Default Value:** `info`
+
+<Warning>
+While event logs are on, changing the level changes the VPC CNI add-on configuration: the next cluster update restarts the `aws-node` pods on every node. Switching to `debug` and back means two restarts.
+</Warning>
 
 <a id="aws-eks-ec2-ami"></a>
 

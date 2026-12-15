@@ -47,7 +47,7 @@
 - [Create Your Cluster](https://www.qovery.com/docs/getting-started/quickstart/cloud.md): Set up a managed Kubernetes cluster as the foundation for your Qovery deployment
 - [Install Qovery on AWS](https://www.qovery.com/docs/getting-started/installation/aws.md): Connect your AWS account to Qovery and create a production-ready EKS cluster with Karpenter, then check what gets created and deploy your first application.
 - [Install Qovery on GCP](https://www.qovery.com/docs/getting-started/installation/gcp.md): Complete guide to installing Qovery on Google Cloud Platform with GKE Autopilot
-- [Install Qovery on Azure](https://www.qovery.com/docs/getting-started/installation/azure.md): Complete guide to installing Qovery on Microsoft Azure with AKS
+- [Install Qovery on Azure](https://www.qovery.com/docs/getting-started/installation/azure.md): Connect your Azure account to Qovery and create a managed AKS cluster with node pools, networking and availability zones, then check what gets created.
 - [Install Qovery on Scaleway](https://www.qovery.com/docs/getting-started/installation/scaleway.md): Complete guide to installing Qovery on Scaleway with Kapsule Kubernetes
 
 ##### Installation (continued)
@@ -210,7 +210,7 @@
 ##### AWS EKS
 
 - [AWS EKS Integration](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/overview.md): Run workloads on Amazon EKS with Qovery, on a Qovery-managed EKS cluster or your existing cluster with BYOK: features, supported configurations, and costs.
-- [AWS EKS](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed.md): Connect your AWS account and create an EKS cluster managed by Qovery with Karpenter, then tune node pools, check network options and place services.
+- [Qovery-Managed EKS](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed.md): Connect your AWS account and create an EKS cluster managed by Qovery with Karpenter, then tune node pools, check network options and place services.
 - [AWS Cluster Preflight Checks](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/preflight-checks.md): Understand the automatic prerequisite validation checks that run before AWS EKS cluster creation
 - [AWS EKS Anywhere](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/eks-anywhere.md): Create and manage AWS EKS Anywhere clusters from the Qovery Console to run EKS on-premise, at the edge or in private data centers. Available on request.
 

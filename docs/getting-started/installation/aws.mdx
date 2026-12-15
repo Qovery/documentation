@@ -214,6 +214,15 @@ Follow these steps to create your first Qovery cluster on AWS:
 
     You can adjust these selections later in cluster settings!
   </Step>
+  <Step title="Choose Availability Zones">
+    Once Karpenter is enabled, the **Availability zones** field lets you pick how many availability zones the cluster nodes run in: `1`, `2` or `3`. It defaults to `2`, or `3` on a production cluster, which can't run in a single zone. Fewer zones can reduce cross-zone traffic between nodes and, with static IPs on a VPC managed by Qovery, mean fewer NAT Gateways and egress IPs (one NAT Gateway per zone). In exchange, a zone outage removes a larger share of the nodes: applications keep running, on less capacity, only if they have replicas in the remaining zones.
+
+    <Warning>
+      You can't change the number of zones once the cluster is deployed: changing it means creating a new cluster. A cluster created with 1 zone can't become a production cluster.
+    </Warning>
+
+    See [`cluster.zones_count`](/configuration/cluster-advanced-settings#cluster-zones-count) for what changes with fewer zones.
+  </Step>
   <Step title="Review and Create">
     Review your settings and click **Create and Deploy**
 

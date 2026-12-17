@@ -22115,7 +22115,7 @@ Can manage billing only. Has read-only access to cluster information but no acce
 
 ### Viewer
 
-Read-only access to all organization resources, clusters, and projects.
+Read-only access to all organization resources, clusters, and projects. On projects it has the [**Read-Only** level](#project-level-permissions), so it can't read variables or environment deployment logs.
 
 ## Default Roles - Permissions Matrix
 
@@ -22131,6 +22131,7 @@ Read-only access to all organization resources, clusters, and projects.
 | Manage organization setup (API tokens, webhooks, SSO) | yes | yes | yes | no | no |
 | Create project | yes | yes | yes | no | no |
 | Read any project & environment | yes | yes | yes | no | yes |
+| Read variables and environment deployment logs | yes | yes | yes | no | no |
 | Deploy, manage, and configure any environment | yes | yes | yes | no | no |
 | Open a shell and port-forward on any service | yes | yes | yes | no | no |
 | Read cluster info | yes | yes | yes | yes | yes |
@@ -22176,10 +22177,12 @@ Set per project, independently for each environment type (Development, Preview, 
 | Level | What it allows |
 | --- | --- |
 | **No Access** | No visibility or interaction with this environment type. |
-| **Read-Only** | View environments, services, logs, and variables. No write access. |
-| **Deploy** | Everything in Read-Only, plus trigger deployments and stop services. Cannot modify service configuration or environment variables. |
-| **Manage** | Everything in Deploy, plus edit service configuration, manage environment variables and secrets, and create or delete services. |
+| **Read-Only** | View environments and services, their statuses and deployment history, and application logs. No access to variables or environment deployment logs. No write access. |
+| **Deploy** | Everything in Read-Only, plus read and change variables and secrets (project, environment and service scopes), read environment deployment logs, trigger deployments and stop services. Cannot modify service configuration. |
+| **Manage** | Everything in Deploy, plus edit service configuration and create or delete services. |
 | **Full Access** | Everything in Manage, plus delete environments and manage project-level settings. |
+
+These levels apply the same way to members in the Console and to API tokens: a Read-Only member or API token gets a `403` when it reads variables or environment deployment logs.
 
 ### Shell and Port-forward Permissions
 
@@ -79376,7 +79379,7 @@ GET /organization/{organizationId}/customDomain
 
 List the custom domains of every environment of the organization. Only organization admins can call it.
 Each result is one domain name of one environment, with every route that serves it: a domain shared by several services of an environment is a single result.
-Results are sorted by project name, environment name, environment id, then domain. A page never splits a domain.
+By default, results are sorted by project name, environment name, environment id, then domain. `sortBy` and `sortOrder` change that order. A page never splits a domain.
 
 # Check the DNS of the organization's custom domains
 Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/check-the-dns-of-the-organizations-custom-domains
@@ -79384,7 +79387,7 @@ Source: https://www.qovery.com/docs/api-reference/organization-custom-domain/che
 GET /organization/{organizationId}/customDomain/check
 
 Check the DNS of the custom domains of a page of the organization domains list, in one call. Only organization admins can call it.
-The query parameters are the ones of `listOrganizationCustomDomain`: the same values select the same domains, in the same order.
+The query parameters are the ones of `listOrganizationCustomDomain`, `sortBy` and `sortOrder` included: the same values select the same domains, in the same order.
 There is one result per domain name of one environment, and one check per service the domain routes to.
 A check that could not run (cluster unreachable, timeout, service never deployed) has a `null` `status`; the other checks are still returned.
 

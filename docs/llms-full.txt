@@ -56391,8 +56391,12 @@ This page covers alerts. For deployment events, see [Webhooks](https://www.qover
     Copy the URL from the tool that receives the alerts. Qovery accepts it when it:
 
     - uses `https`;
-    - has a public hostname: an IP address, `localhost` or a cluster-internal name such as `*.svc` or `*.cluster.local` is refused;
-    - is at most 2048 characters long.
+    - has a public hostname with a dot in it: an IP address, `localhost`, and hosts under `*.localhost`, `*.local`, `*.internal`, `*.cluster.local` or `*.svc` are refused;
+    - has no `user:password@` part and no `#fragment`;
+    - uses no port, port 443, or a port from 1024 to 65535;
+    - is at most 2048 printable ASCII characters, with no spaces.
+
+    Any other URL is refused with a `400` error.
 
     <Warning>
     Treat the URL as a secret: many tools put a token in it, and anyone who has it can post to your endpoint. Qovery stores it as a secret and never shows it again.
@@ -56470,10 +56474,11 @@ Each request is an HTTP POST with the Alertmanager webhook JSON, version 4. The 
 ```json
 {
   "version": "4",
-  "groupKey": "{}/{qovery_alert_receiver_z66666666=\"true\"}:{qovery_target_id=\"44444444-4444-4444-8444-444444444444\"}",
+  "groupKey": "{}/{namespace=\"prometheus\"}/{qovery_alert_receiver_z66666666=\"true\"}:{qovery_target_id=\"44444444-4444-4444-8444-444444444444\"}",
   "truncatedAlerts": 0,
   "status": "firing",
-  "receiver": "qovery-alert-receiver-z66666666",
+  "receiver": "prometheus/qovery-alert-manager-config/qovery-alert-receiver-z66666666",
+  "notification_reason": "first notification",
   "groupLabels": {
     "qovery_target_id": "44444444-4444-4444-8444-444444444444"
   },
@@ -56494,6 +56499,7 @@ Each request is an HTTP POST with the Alertmanager webhook JSON, version 4. The 
     "severity": "High",
     "summary": "CPU above 80% for 5 minutes"
   },
+  "routeLabels": {},
   "externalURL": "http://kube-prometheus-stack-alertmanager.prometheus:9093",
   "alerts": [
     {
@@ -56524,7 +56530,7 @@ Each request is an HTTP POST with the Alertmanager webhook JSON, version 4. The 
 }
 ```
 
-`status` is `firing` or `resolved`, for the whole message and for each alert. `commonLabels` and `commonAnnotations` hold the values every alert of the message shares. Ignore the fields you don't use: newer Alertmanager versions add some, such as `notification_reason`.
+`status` is `firing` or `resolved`, for the whole message and for each alert. `commonLabels` and `commonAnnotations` hold the values every alert of the message shares. `notification_reason` says why Alertmanager sent the message, for example `first notification` or `repeat interval elapsed`. Later Alertmanager versions can add fields: ignore the ones you don't use.
 
 ### Fields to rely on
 
@@ -56543,13 +56549,13 @@ Each request is an HTTP POST with the Alertmanager webhook JSON, version 4. The 
 Other labels and annotations, `receiver` and the content of `groupKey` are internal names: don't parse them.
 
 <Warning>
-`externalURL` and each alert's `generatorURL` point to Alertmanager and Prometheus inside your cluster: your endpoint can't open them. Link to the Console with `qovery_target_base_url` instead. The payload reaches your endpoint as it is, with these addresses and the names and IDs of your services: only use an endpoint you trust with them.
+By default, `externalURL` and each alert's `generatorURL` point to Alertmanager and Prometheus inside your cluster: your endpoint can't open them. Link to the Console with `qovery_target_base_url` instead. The payload reaches your endpoint as it is, with these addresses and the names and IDs of your services: only use an endpoint you trust with them.
 </Warning>
 
 ## Delivery
 
 - **Grouping**: alerts are grouped by service. One request carries every alert of that service routed to the channel.
-- **Repeat**: while an alert keeps firing, Alertmanager sends the notification again every 4 hours.
+- **Repeat**: while an alert keeps firing, Alertmanager sends the notification again every 12 hours (the cluster's default repeat interval).
 - **Resolved**: with `send_resolved` set to `true`, the channel also receives a `resolved` notification when the alerts stop firing. With `false`, it receives firing notifications only.
 - **Answer**: reply with a `2xx` status. Alertmanager retries after a `5xx` answer, a network error or a timeout. Any other answer fails the notification without a retry.
 - **Timeout**: 10 seconds per request.

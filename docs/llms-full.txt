@@ -27141,11 +27141,13 @@ Setting or unsetting this value drains every open connection on the cluster's pu
 This setting is available on managed AWS, GCP, Scaleway and Azure clusters only. It is not available on self-managed clusters, on EKS Anywhere clusters, or on clusters deployed from the self-managed platform catalog (Engine v2), where Qovery does not return the key and does not keep it if sent.
 </Info>
 
-**How to check:** after the cluster deploy, the `PROGRAMMED` column shows `True`:
+**How to check:** after the cluster deploy, read the policy's status:
 
 ```bash
-kubectl get envoypatchpolicy -n qovery qovery-cluster-public-gateway-max-headers-patch
+kubectl get envoypatchpolicy -n qovery qovery-cluster-public-gateway-max-headers-patch -o yaml
 ```
+
+Under `status.ancestors`, the entry for the `qovery-cluster-public-gateway` Gateway must show both the `Accepted` and the `Programmed` conditions with `status: "True"`. Each condition's `observedGeneration` must equal the policy's `metadata.generation`. A lower `observedGeneration` means the status is from before your last change and Envoy Gateway is still applying the new value: check again in a minute.
 
 **Learn More:** See [Envoy `max_headers_count` reference](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto#envoy-v3-api-field-config-core-v3-httpprotocoloptions-max-headers-count).
 

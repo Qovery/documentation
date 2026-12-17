@@ -2351,13 +2351,18 @@ It won't be possible to go back once this feature is activated.
 The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
 </Warning>
 
-To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](/configuration/connect-to-cluster)):
+To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the debug pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it:
 
 ```bash
-kubectl debug node/<node-name> -it --image=busybox -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
-```
+# Start a debug pod on the node; the command prints its name (node-debugger-<node-name>-<suffix>)
+kubectl debug node/<node-name> --image=busybox -- sleep 3600
 
-The command prints the name of the debug pod it creates (`node-debugger-<node-name>-<suffix>`). The pod stays after the command ends: delete it with `kubectl delete pod <pod-name>`.
+# Read the file
+kubectl exec <debug-pod> -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
+
+# Delete the debug pod
+kubectl delete pod <debug-pod>
+```
 
 The file lives on the node: it is lost when the node is replaced.
 

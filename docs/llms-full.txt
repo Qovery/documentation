@@ -27951,7 +27951,7 @@ To read the logs, start a short-lived pod on the node that mounts only the log f
 Before you run the block, check who can reach its namespace. A new namespace has no role bindings, so only cluster-wide roles reach it: only administrators may be bound through ClusterRoleBindings to a cluster role that allows any of the following. Start from `kubectl get clusterrolebindings -o wide`, which lists each binding's role and subjects.
 - `create` on pods, or on workloads that create pods: Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs, ReplicationControllers.
 - `update` or `patch` on pods or on those workloads: a running pod's image can be changed.
-- `create` on the pod subresources `pods/exec`, `pods/attach` and `pods/ephemeralcontainers`.
+- `create` on `pods/exec` and `pods/attach`, or `update` or `patch` on `pods/ephemeralcontainers`: each lets someone run commands in a pod.
 
 The namespace's `privileged` label is needed because Pod Security admission rejects `hostPath` volumes under Baseline and Restricted enforcement.
 

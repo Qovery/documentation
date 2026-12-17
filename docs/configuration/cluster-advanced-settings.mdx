@@ -1553,7 +1553,7 @@ This setting is available on managed AWS, GCP, Scaleway and Azure clusters only.
      | jq '.configs[] | {name, max_headers_count: [.active_state.listener | .. | objects | .max_headers_count // empty]}'
    ```
 
-   The `http` and `https` listeners must each show your count. An empty list or the previous count means the proxy still runs the previous configuration. If `curl` prints an error, the port-forward or the admin request failed: the output says nothing about the configuration.
+   The `http` and `https` listeners must each show your count. For a count you set, an empty list or the previous count means the proxy still runs the previous configuration. If `curl` prints an error, the port-forward or the admin request failed: the output says nothing about the configuration.
 
    After you unset the setting, step 1 answers `NotFound` because the policy is removed, and step 2 shows an empty list for both listeners: Envoy omits `max_headers_count` and uses its default of 100.
 

@@ -2355,21 +2355,37 @@ The setting is applied on the next cluster update, which restarts the `aws-node`
 
 To read the logs, start a short-lived pod on the node that mounts only the log file, read-only, with an image pinned by digest (requires cluster admin access). Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it.
 
-Run the pod in a new namespace of its own, and stop if `kubectl create namespace` fails because the name is taken: an existing namespace may have role bindings. A new namespace has no role bindings, so only cluster-wide roles reach it. Before you start, check that no cluster-wide role lets anyone but administrators create, update, patch or `exec` into pods in every namespace (`pods`, `pods/exec`): updates and patches matter because a running pod's image can be changed. The namespace's `privileged` label is needed because Pod Security admission rejects `hostPath` volumes under Baseline and Restricted enforcement.
+Before you run the block, check who can reach its namespace. A new namespace has no role bindings, so only cluster-wide roles reach it: only administrators may be bound through ClusterRoleBindings to a cluster role that allows any of the following. Start from `kubectl get clusterrolebindings -o wide`, which lists each binding's role and subjects.
+- `create` on pods, or on workloads that create pods: Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs, ReplicationControllers.
+- `update` or `patch` on pods or on those workloads: a running pod's image can be changed.
+- `create` on the pod subresources `pods/exec`, `pods/attach` and `pods/ephemeralcontainers`.
+
+The namespace's `privileged` label is needed because Pod Security admission rejects `hostPath` volumes under Baseline and Restricted enforcement.
+
+The block runs in a subshell, so `set -e` and its cleanup stay out of your shell. It stops by itself if the namespace already exists, since an existing namespace may have role bindings, and a namespace that existed before is never deleted. Once it has created the namespace, it deletes it when it ends, after an error too. Replace `<node-name>` with the node to read.
 
 ```bash
-# Create a new namespace for the read and allow the hostPath mount in it (stop if it already exists)
-kubectl create namespace vpc-cni-logs && \
-  kubectl label namespace vpc-cni-logs pod-security.kubernetes.io/enforce=privileged
+(
+  set -eu
+  ns=vpc-cni-logs
+  node="<node-name>"
 
-# Start a pod on the node that mounts only the log file, read-only
-kubectl apply -n vpc-cni-logs -f - <<'YAML'
+  # Stop here if the namespace already exists: it may have role bindings
+  kubectl create namespace "$ns"
+  # From here on, delete the namespace and its pod when the block ends, even after an error
+  trap 'kubectl delete namespace "$ns"' EXIT
+
+  # Allow the hostPath mount in this namespace only
+  kubectl label namespace "$ns" pod-security.kubernetes.io/enforce=privileged
+
+  # Start a pod on the node that mounts only the log file, read-only
+  kubectl apply -n "$ns" -f - <<YAML
 apiVersion: v1
 kind: Pod
 metadata:
   name: network-policy-log-reader
 spec:
-  nodeName: <node-name>
+  nodeName: ${node}
   restartPolicy: Never
   tolerations:
     - operator: Exists
@@ -2388,17 +2404,12 @@ spec:
         type: File
 YAML
 
-# Wait until it runs
-kubectl wait -n vpc-cni-logs --for=condition=Ready pod/network-policy-log-reader --timeout=60s
-
-# Read the file
-kubectl exec -n vpc-cni-logs network-policy-log-reader -- cat /logs/network-policy-agent.log
-
-# Delete the namespace and the pod in it
-kubectl delete namespace vpc-cni-logs
+  kubectl wait -n "$ns" --for=condition=Ready pod/network-policy-log-reader --timeout=60s
+  kubectl exec -n "$ns" network-policy-log-reader -- cat /logs/network-policy-agent.log
+)
 ```
 
-The file lives on the node: it is lost when the node is replaced. If the node has no log file yet, the pod does not start and `kubectl wait` times out: delete the namespace and check that event logs are on.
+The file lives on the node: it is lost when the node is replaced. If the node has no log file yet, the pod does not start, `kubectl wait` times out, and the block ends and removes the namespace: check that event logs are on.
 
 <a id="aws-eks-vpc-cni-network-policy-log-level"></a>
 

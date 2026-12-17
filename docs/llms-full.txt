@@ -27932,6 +27932,12 @@ It won't be possible to go back once this feature is activated.
 
 **Description:** Turn on the event logs of the VPC CNI network policy agent (EKS only, Kubernetes 1.34 or later). Each node writes the network policy decisions for its pods to `/var/log/aws-routed-eni/network-policy-agent.log`. The logs are not sent to CloudWatch. Use [`aws.eks.vpc_cni.network_policy_log_level`](#aws-eks-vpc-cni-network-policy-log-level) to choose what is logged.
 
+Kubernetes 1.34 is not the only requirement: when the cluster's VPC CNI add-on version is pinned (overridden), event logs stay off even with `"true"`, and the cluster update logs show this warning. Check the cluster update logs for it when the log file is missing:
+
+```text
+`aws.eks.vpc_cni.enable_policy_event_logs` is "true" but the VPC CNI add-on <version> does not accept the node agent logging configuration: network policy event logs stay off.
+```
+
 **Valid values:**
 - `"false"` — Event logs off.
 - `"true"` — Event logs on. Send the value as a string (`"true"`, not `true`).

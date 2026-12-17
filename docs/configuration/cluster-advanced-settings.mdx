@@ -2357,6 +2357,9 @@ To read the logs, open a debug pod on the node (requires cluster admin access) a
 # Start a debug pod on the node; the command prints its name (node-debugger-<node-name>-<suffix>)
 kubectl debug node/<node-name> --image=busybox -- sleep 3600
 
+# Wait until it runs
+kubectl wait --for=condition=Ready pod/<debug-pod> --timeout=60s
+
 # Read the file
 kubectl exec <debug-pod> -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
 

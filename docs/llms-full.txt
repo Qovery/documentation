@@ -27950,20 +27950,20 @@ Kubernetes 1.34 is not the only requirement: when the cluster's VPC CNI add-on v
 The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
 </Warning>
 
-To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the debug pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it:
+To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the debug pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it. Run every command in `kube-system`, an admin-only namespace where Pod Security admission allows node debug pods: the pod is not rejected, and people with `pods/exec` access in a shared namespace cannot enter it while it runs:
 
 ```bash
 # Start a debug pod on the node; the command prints its name (node-debugger-<node-name>-<suffix>)
-kubectl debug node/<node-name> --image=busybox -- sleep 3600
+kubectl debug -n kube-system node/<node-name> --image=busybox -- sleep 3600
 
 # Wait until it runs
-kubectl wait --for=condition=Ready pod/<debug-pod> --timeout=60s
+kubectl wait -n kube-system --for=condition=Ready pod/<debug-pod> --timeout=60s
 
 # Read the file
-kubectl exec <debug-pod> -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
+kubectl exec -n kube-system <debug-pod> -- cat /host/var/log/aws-routed-eni/network-policy-agent.log
 
 # Delete the debug pod
-kubectl delete pod <debug-pod>
+kubectl delete pod -n kube-system <debug-pod>
 ```
 
 The file lives on the node: it is lost when the node is replaced.

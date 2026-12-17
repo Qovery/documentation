@@ -27932,11 +27932,7 @@ It won't be possible to go back once this feature is activated.
 
 **Description:** Turn on the event logs of the VPC CNI network policy agent (EKS only, Kubernetes 1.34 or later). Each node writes the network policy decisions for its pods to `/var/log/aws-routed-eni/network-policy-agent.log`. The logs are not sent to CloudWatch. Use [`aws.eks.vpc_cni.network_policy_log_level`](#aws-eks-vpc-cni-network-policy-log-level) to choose what is logged.
 
-Kubernetes 1.34 is not the only requirement: when the cluster's VPC CNI add-on version is pinned (overridden), event logs stay off even with `"true"`, and the cluster update logs show this warning. Check the cluster update logs for it when the log file is missing:
-
-```text
-`aws.eks.vpc_cni.enable_policy_event_logs` is "true" but the VPC CNI add-on <version> does not accept the node agent logging configuration: network policy event logs stay off.
-```
+Kubernetes 1.34 is not the only requirement: if Qovery has pinned the cluster's VPC CNI add-on version, event logs stay off even with `"true"`. On a 1.34 or later cluster with event logs on and no log file, ask Qovery support whether the version is pinned.
 
 **Valid values:**
 - `"false"` — Event logs off.
@@ -27950,7 +27946,7 @@ Kubernetes 1.34 is not the only requirement: when the cluster's VPC CNI add-on v
 The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
 </Warning>
 
-To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the debug pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it. Run every command in `kube-system`, an admin-only namespace where Pod Security admission allows node debug pods: the pod is not rejected, and people with `pods/exec` access in a shared namespace cannot enter it while it runs:
+To read the logs, open a debug pod on the node (requires cluster admin access) and read the file from the node's filesystem, mounted under `/host`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the debug pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it. Run every command in `kube-system`, an admin-only namespace where Pod Security admission allows privileged pods (the debug pod uses `hostPID`, `hostNetwork` and a `hostPath` mount, which Baseline enforcement rejects elsewhere): the pod is not rejected, and people with `pods/exec` access in a shared namespace cannot enter it while it runs:
 
 ```bash
 # Start a debug pod on the node; the command prints its name (node-debugger-<node-name>-<suffix>)

@@ -27932,7 +27932,7 @@ It won't be possible to go back once this feature is activated.
 
 **Description:** Turn on the event logs of the VPC CNI network policy agent (EKS only, Kubernetes 1.34 or later). Each node writes the network policy decisions for its pods to `/var/log/aws-routed-eni/network-policy-agent.log`. The logs are not sent to CloudWatch. Use [`aws.eks.vpc_cni.network_policy_log_level`](#aws-eks-vpc-cni-network-policy-log-level) to choose what is logged.
 
-Kubernetes 1.34 is not the only requirement: if Qovery has pinned the cluster's VPC CNI add-on version, the API refuses `"true"`. A pin added after event logs were turned on leaves them off. On a 1.34 or later cluster with event logs on and no log file, ask Qovery support whether the version is pinned.
+Kubernetes 1.34 is not the only requirement: if Qovery has pinned the cluster's VPC CNI add-on version, event logs stay off even with `"true"`. The API accepts the value, but the add-on is configured without event logs. On a 1.34 or later cluster with event logs on and no log file, ask Qovery support whether the version is pinned.
 
 **Valid values:**
 - `"false"` — Event logs off.
@@ -27946,16 +27946,16 @@ Kubernetes 1.34 is not the only requirement: if Qovery has pinned the cluster's 
 The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
 </Warning>
 
-To read the logs, start a short-lived pod on the node that mounts only `/var/log/aws-routed-eni`, read-only, with an image pinned by digest (requires cluster admin access). Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it.
+To read the logs, start a short-lived pod on the node that mounts only the log file, read-only, with an image pinned by digest (requires cluster admin access). Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it.
 
-Run the pod in a new namespace of its own. A new namespace has no role bindings, so only cluster-wide roles reach it. Before you start, check that no cluster-wide role lets anyone but administrators create, update, patch or `exec` into pods in every namespace (`pods`, `pods/exec`): updates and patches matter because a running pod's image can be changed. The namespace's `privileged` label is needed because Pod Security admission rejects `hostPath` volumes under Baseline and Restricted enforcement.
+Run the pod in a new namespace of its own, and stop if `kubectl create namespace` fails because the name is taken: an existing namespace may have role bindings. A new namespace has no role bindings, so only cluster-wide roles reach it. Before you start, check that no cluster-wide role lets anyone but administrators create, update, patch or `exec` into pods in every namespace (`pods`, `pods/exec`): updates and patches matter because a running pod's image can be changed. The namespace's `privileged` label is needed because Pod Security admission rejects `hostPath` volumes under Baseline and Restricted enforcement.
 
 ```bash
-# Create a namespace for the read and allow the hostPath mount in it
-kubectl create namespace vpc-cni-logs
-kubectl label namespace vpc-cni-logs pod-security.kubernetes.io/enforce=privileged
+# Create a new namespace for the read and allow the hostPath mount in it (stop if it already exists)
+kubectl create namespace vpc-cni-logs && \
+  kubectl label namespace vpc-cni-logs pod-security.kubernetes.io/enforce=privileged
 
-# Start a pod on the node that mounts only the log folder, read-only
+# Start a pod on the node that mounts only the log file, read-only
 kubectl apply -n vpc-cni-logs -f - <<'YAML'
 apiVersion: v1
 kind: Pod
@@ -27972,13 +27972,13 @@ spec:
       command: ["sleep", "3600"]
       volumeMounts:
         - name: logs
-          mountPath: /logs
+          mountPath: /logs/network-policy-agent.log
           readOnly: true
   volumes:
     - name: logs
       hostPath:
-        path: /var/log/aws-routed-eni
-        type: Directory
+        path: /var/log/aws-routed-eni/network-policy-agent.log
+        type: File
 YAML
 
 # Wait until it runs
@@ -27991,7 +27991,7 @@ kubectl exec -n vpc-cni-logs network-policy-log-reader -- cat /logs/network-poli
 kubectl delete namespace vpc-cni-logs
 ```
 
-The file lives on the node: it is lost when the node is replaced.
+The file lives on the node: it is lost when the node is replaced. If the node has no log file yet, the pod does not start and `kubectl wait` times out: delete the namespace and check that event logs are on.
 
 <a id="aws-eks-vpc-cni-network-policy-log-level"></a>
 

@@ -1550,12 +1550,20 @@ This setting is available on managed AWS, GCP, Scaleway and Azure clusters only.
 
    ```bash
    curl -fsS 'http://localhost:19000/config_dump?resource=dynamic_listeners' \
-     | jq '.configs[] | {name, max_headers_count: [.active_state.listener | .. | objects | .max_headers_count // empty]}'
+     | jq '.configs[] | .active_state.listener as $l | {
+         name,
+         active_http_connection_manager: any($l | .. | objects; .name == "envoy.filters.network.http_connection_manager"),
+         max_headers_count: [$l | .. | objects | .max_headers_count // empty]
+       }'
    ```
 
-   The `http` and `https` listeners must each show your count. For a count you set, an empty list or the previous count means the proxy still runs the previous configuration. If `curl` prints an error, the port-forward or the admin request failed: the output says nothing about the configuration.
+   Read the `http` and `https` listeners:
 
-   After you unset the setting, step 1 answers `NotFound` because the policy is removed, and step 2 shows an empty list for both listeners: Envoy omits `max_headers_count` and uses its default of 100.
+   - For a count you set, both must show `active_http_connection_manager: true` and your count under `max_headers_count`. An empty list or the previous count means the proxy still runs the previous configuration.
+   - After you unset the setting, step 1 answers `NotFound` because the policy is removed, and both listeners must show `active_http_connection_manager: true` and an empty `max_headers_count` list: Envoy omits `max_headers_count` and uses its default of 100.
+   - A listener with `active_http_connection_manager: false` has no active configuration yet: it is still warming, and its `max_headers_count` list proves nothing either way. Check again in a minute.
+
+   If `curl` prints an error, the port-forward or the admin request failed: the output says nothing about the configuration.
 
 **Learn More:** See [Envoy `max_headers_count` reference](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto#envoy-v3-api-field-config-core-v3-httpprotocoloptions-max-headers-count).
 

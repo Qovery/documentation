@@ -183,8 +183,8 @@ Set per project, independently for each environment type (Development, Preview, 
 | --- | --- |
 | **No Access** | No visibility or interaction with this environment type. |
 | **Read-Only** | View environments and services, their statuses and deployment history, and application logs. No access to variables or environment deployment logs. No write access. |
-| **Deploy** | Everything in Read-Only, plus read and change variables (project, environment and service scopes), read environment deployment logs, trigger deployments and stop services. Cannot modify service configuration. |
-| **Manage** | Everything in Deploy, plus edit service configuration, manage environment variables and secrets, and create or delete services. |
+| **Deploy** | Everything in Read-Only, plus read and change variables and secrets (project, environment and service scopes), read environment deployment logs, trigger deployments and stop services. Cannot modify service configuration. |
+| **Manage** | Everything in Deploy, plus edit service configuration and create or delete services. |
 | **Full Access** | Everything in Manage, plus delete environments and manage project-level settings. |
 
 These levels apply the same way to members in the Console and to API tokens: a Read-Only member or API token gets a `403` when it reads variables or environment deployment logs.

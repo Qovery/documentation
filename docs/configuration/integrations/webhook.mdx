@@ -31,7 +31,7 @@ This page covers alerts. For deployment events, see [Webhooks](/configuration/in
     - has a public hostname with a dot in it: an IP address, `localhost`, and hosts under `*.localhost`, `*.local`, `*.internal`, `*.cluster.local` or `*.svc` are refused;
     - has no `user:password@` part and no `#fragment`;
     - uses no port, port 443, or a port from 1024 to 65535;
-    - is at most 2048 printable ASCII characters, with no spaces.
+    - is at most 2048 printable ASCII characters, with no spaces, no `"` and no `\` (percent-encode them as `%22` and `%5C`).
 
     Any other URL is refused with a `400` error.
 
@@ -85,12 +85,14 @@ Your channel appears with `type` `WEBHOOK`. To check delivery, create an alert r
 
 ## Change or delete the channel
 
+### Change the channel
+
 `PUT /alert-receivers/{alertReceiverId}` takes `name`, `description`, `type` and `send_resolved`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. As the API never returns the URL, replacing it is the way to recover from a lost or leaked URL. A new URL also reaches the cluster at its next deployment.
 
 ```bash
 ALERT_RECEIVER_ID="REPLACE_WITH_ALERT_RECEIVER_ID"  # id from the list above
 
-# Edit: keeps the stored URL
+# No webhook_url: keeps the stored URL
 qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method PUT --input - <<JSON
 {
   "name": "ops-webhook",
@@ -99,8 +101,13 @@ qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method PUT --input - <<JSON
   "send_resolved": false
 }
 JSON
+```
 
-# Delete: answers 204
+### Delete the channel
+
+`DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `204`. With `ALERT_RECEIVER_ID` set as above:
+
+```bash
 qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method DELETE
 ```
 

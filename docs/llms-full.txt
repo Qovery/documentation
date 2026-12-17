@@ -27257,13 +27257,31 @@ Setting or unsetting this value drains every open connection on the cluster's pu
 This setting is available on managed AWS, GCP, Scaleway and Azure clusters only. It is not available on self-managed clusters, on EKS Anywhere clusters, or on clusters deployed from the self-managed platform catalog (Engine v2), where Qovery does not return the key and does not keep it if sent.
 </Info>
 
-**How to check:** after the cluster deploy, read the policy's status:
+**How to check:** after the cluster deploy, check the policy, then the running proxy.
 
-```bash
-kubectl get envoypatchpolicy -n qovery qovery-cluster-public-gateway-max-headers-patch -o yaml
-```
+1. Read the policy:
 
-Under `status.ancestors`, the entry for the `qovery-cluster-public-gateway` Gateway must show both the `Accepted` and the `Programmed` conditions with `status: "True"`. Each condition's `observedGeneration` must equal the policy's `metadata.generation`. A lower `observedGeneration` means the status is from before your last change and Envoy Gateway is still applying the new value: check again in a minute.
+   ```bash
+   kubectl get envoypatchpolicy -n qovery qovery-cluster-public-gateway-max-headers-patch -o yaml
+   ```
+
+   Both entries under `spec.jsonPatches`, one for the `http` listener and one for `https`, must show your count as `operation.value`. Under `status.ancestors`, the entry for the `qovery-cluster-public-gateway` Gateway must show both the `Accepted` and the `Programmed` conditions with `status: "True"`, and each condition's `observedGeneration` must equal the policy's `metadata.generation`. A lower `observedGeneration` means Envoy Gateway has not processed your last change yet: check again in a minute.
+
+2. These conditions say that Envoy Gateway translated the patch, not that the proxy loaded it. Read the active listener configuration of one of the public gateway's Envoy pods:
+
+   ```bash
+   POD=$(kubectl get pods -n qovery -l app.kubernetes.io/component=proxy,gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway -o jsonpath='{.items[0].metadata.name}')
+   kubectl port-forward -n qovery "pod/$POD" 19000:19000
+   ```
+
+   Then, in another terminal:
+
+   ```bash
+   curl -s 'http://localhost:19000/config_dump?resource=dynamic_listeners' \
+     | jq '.configs[] | {name, max_headers_count: [.active_state.listener | .. | objects | .max_headers_count // empty]}'
+   ```
+
+   The `http` and `https` listeners must each show your count. An empty list or the previous count means the proxy still runs the previous configuration.
 
 **Learn More:** See [Envoy `max_headers_count` reference](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto#envoy-v3-api-field-config-core-v3-httpprotocoloptions-max-headers-count).
 

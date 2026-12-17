@@ -412,6 +412,7 @@
 - [Webhooks](https://www.qovery.com/docs/configuration/integrations/webhooks.md): Get notified about deployment events via webhooks
 - [Slack Integration](https://www.qovery.com/docs/configuration/integrations/slack.md): Connect Slack to Qovery to get notified when deployments fail, enter failure loops or recover, with notification rules, message templates and mute buttons.
 - [Email Integration](https://www.qovery.com/docs/configuration/integrations/email.md): Receive real-time alerts via email when your services trigger monitoring conditions
+- [Webhook Integration](https://www.qovery.com/docs/configuration/integrations/webhook.md): Send Qovery Observe alerts to any HTTPS endpoint as the Alertmanager webhook JSON, from your own cluster.
 
 #### Networking & Advanced
 

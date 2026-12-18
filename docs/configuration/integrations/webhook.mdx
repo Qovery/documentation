@@ -120,7 +120,7 @@ If the URL leaked, replacing it in Qovery isn't enough: the old URL keeps workin
 
 ### Delete the channel
 
-`DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `204`. While an alert rule still uses the channel, the API refuses with `409` and lists those rules: in each rule listed, replace the channel's `id` in `alert_receiver_ids` with another channel, or delete the rule. Your cluster keeps posting to the URL until its next deployment: to stop it now, [update the cluster](/configuration/clusters#updating-a-cluster).
+`DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `200`. While an alert rule still uses the channel, the API refuses with `409` and lists those rules: in each rule listed, replace the channel's `id` in `alert_receiver_ids` with another channel, or delete the rule. Your cluster keeps posting to the URL until its next deployment: to stop it now, [update the cluster](/configuration/clusters#updating-a-cluster).
 
 With `ALERT_RECEIVER_ID` set as above:
 

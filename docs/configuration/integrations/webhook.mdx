@@ -91,21 +91,23 @@ To check delivery, use an alert rule with a low threshold on this channel. Like 
 
 ### Change the channel
 
-`PUT /alert-receivers/{alertReceiverId}` replaces the channel's settings with the ones you send: `name`, `description`, `type` and `send_resolved`, and `owner` and `severity` when the channel has them. A request without `owner` or `severity` clears it, so carry both over from `GET /alert-receivers/{alertReceiverId}`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
+`PUT /alert-receivers/{alertReceiverId}` replaces the channel's settings with the ones you send: `name`, `description`, `type`, `send_resolved`, `owner` and `severity`. A request without `owner` or `severity` clears it, so carry both over from `GET /alert-receivers/{alertReceiverId}`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
 
 ```bash
 ALERT_RECEIVER_ID="REPLACE_WITH_ALERT_RECEIVER_ID"  # id from the list above
 
-# Current settings, with owner and severity when set
+# Current settings, with owner and severity
 qovery api "alert-receivers/$ALERT_RECEIVER_ID"
 
-# No webhook_url: keeps the stored URL. Add "owner" and "severity" with the values the GET returns.
+# No webhook_url: keeps the stored URL. Copy owner and severity from the GET, or null when it has none.
 qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method PUT --input - <<JSON
 {
   "name": "ops-webhook",
   "description": "Alerts to the on-call workflow",
   "type": "WEBHOOK",
-  "send_resolved": false
+  "send_resolved": false,
+  "owner": "REPLACE_WITH_CURRENT_OWNER",
+  "severity": "REPLACE_WITH_CURRENT_SEVERITY"
 }
 JSON
 ```
@@ -114,7 +116,7 @@ JSON
 If the URL leaked, replacing it in Qovery isn't enough: the old URL keeps working until the receiving service revokes it.
 
 1. Revoke or rotate the URL's token at the receiving service.
-2. Set the new URL in `webhook_url` with `PUT`, as above.
+2. Read the new URL with `read -rs WEBHOOK_URL`, as when you created the channel, then send the `PUT` above with `"webhook_url": "$WEBHOOK_URL"` added to its body.
 3. [Update](/configuration/clusters#updating-a-cluster) every cluster whose alert rules use the channel: each one posts to the old URL until then.
 </Warning>
 

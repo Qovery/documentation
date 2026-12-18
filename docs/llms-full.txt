@@ -56444,7 +56444,11 @@ List the organization's notification channels:
 qovery api "organization/$ORGANIZATION_ID/alert-receivers"
 ```
 
-Your channel appears with `type` `WEBHOOK`. To check delivery, create an alert rule with a low threshold on this channel and watch your endpoint. `POST /alert-receivers/validate` and `POST /alert-receivers/{alertReceiverId}/validate` answer `400` for a webhook channel and send nothing.
+Your channel appears with `type` `WEBHOOK`.
+
+To check delivery, use an alert rule with a low threshold on this channel. Like the channel, an alert rule reaches the cluster at its next deployment: attach the test rule before you update the cluster, or update the cluster again after you create it. Then list the alert rules with `qovery api "organization/$ORGANIZATION_ID/alert-rules"`: once the test rule shows `is_up_to_date` `true`, watch your endpoint.
+
+`POST /alert-receivers/validate` and `POST /alert-receivers/{alertReceiverId}/validate` answer `400` for a webhook channel and send nothing.
 
 ## Change or delete the channel
 

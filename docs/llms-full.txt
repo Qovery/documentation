@@ -56560,7 +56560,7 @@ To check delivery, use an alert rule with a low threshold on this channel. Like 
 
 ### Change the channel
 
-`PUT /alert-receivers/{alertReceiverId}` takes `name`, `description`, `type` and `send_resolved`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. As the API never returns the URL, replacing it is the way to recover from a lost or leaked URL. A new URL also reaches the cluster at its next deployment.
+`PUT /alert-receivers/{alertReceiverId}` takes `name`, `description`, `type` and `send_resolved`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
 
 ```bash
 ALERT_RECEIVER_ID="REPLACE_WITH_ALERT_RECEIVER_ID"  # id from the list above
@@ -56575,6 +56575,14 @@ qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method PUT --input - <<JSON
 }
 JSON
 ```
+
+<Warning>
+If the URL leaked, replacing it in Qovery isn't enough: the old URL keeps working until the receiving service revokes it.
+
+1. Revoke or rotate the URL's token at the receiving service.
+2. Set the new URL in `webhook_url` with `PUT`, as above.
+3. [Update](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster) every cluster whose alert rules use the channel: each one posts to the old URL until then.
+</Warning>
 
 ### Delete the channel
 

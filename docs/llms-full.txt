@@ -56454,12 +56454,15 @@ To check delivery, use an alert rule with a low threshold on this channel. Like 
 
 ### Change the channel
 
-`PUT /alert-receivers/{alertReceiverId}` takes `name`, `description`, `type` and `send_resolved`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
+`PUT /alert-receivers/{alertReceiverId}` replaces the channel's settings with the ones you send: `name`, `description`, `type` and `send_resolved`, and `owner` and `severity` when the channel has them. A request without `owner` or `severity` clears it, so carry both over from `GET /alert-receivers/{alertReceiverId}`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
 
 ```bash
 ALERT_RECEIVER_ID="REPLACE_WITH_ALERT_RECEIVER_ID"  # id from the list above
 
-# No webhook_url: keeps the stored URL
+# Current settings, with owner and severity when set
+qovery api "alert-receivers/$ALERT_RECEIVER_ID"
+
+# No webhook_url: keeps the stored URL. Add "owner" and "severity" with the values the GET returns.
 qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method PUT --input - <<JSON
 {
   "name": "ops-webhook",

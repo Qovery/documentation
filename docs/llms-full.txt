@@ -54846,7 +54846,7 @@ Navigate to the **Alerts** section from the main organization navigation (top-le
 
 - **Alert rules**: Browse and manage all configured alert rules across all services in the organization
 - **Issues**: View all currently fired alerts with their severity, target service, and duration. Each issue shows which alert rule triggered it and how long it has been active.
-- **Notification channel**: Configure and manage notification channels (Slack, Email, and more integrations coming soon)
+- **Notification channel**: Configure and manage notification channels (Slack and Email). [Webhook](https://www.qovery.com/docs/configuration/integrations/webhook) channels are created through the API and aren't listed on this page yet
 
 <img src="/images/observability/issues-overview.png" alt="Alerting Section - Issues Overview" />
 
@@ -54864,7 +54864,7 @@ The **Alerts** sub-tab is only visible when alerting is enabled on the cluster (
 Navigate to a service > click the **Monitoring** tab > select the **Alerts** sub-tab to create or review alerts for that service.
 
 <Tip>
-To receive alerts, you first need to configure a notification channel. See the [Slack Integration guide](https://www.qovery.com/docs/configuration/integrations/slack) or [Email Integration guide](https://www.qovery.com/docs/configuration/integrations/email) to set up notification channels.
+To receive alerts, you first need to configure a notification channel. See the [Slack Integration guide](https://www.qovery.com/docs/configuration/integrations/slack), the [Email Integration guide](https://www.qovery.com/docs/configuration/integrations/email) or the [Webhook Integration guide](https://www.qovery.com/docs/configuration/integrations/webhook) to set up notification channels.
 </Tip>
 
 ### Alert Categories
@@ -54932,7 +54932,7 @@ Create alerts based on these monitoring categories:
 
     Alert rules and notification channels are also available through the API:
 
-    - `GET /organization/{organizationId}/alert-receivers` lists the notification channels. `POST /alert-receivers` creates a Slack or email channel.
+    - `GET /organization/{organizationId}/alert-receivers` lists the notification channels. `POST /alert-receivers` creates a Slack, email or [webhook](https://www.qovery.com/docs/configuration/integrations/webhook) channel.
     - `POST /alert-rules` creates an alert rule. Its body sets the target service (`target`), a PromQL expression with an optional function, operator and threshold (`condition`), the duration (`for_duration`, in ISO-8601 format, for example `PT5M`), the `severity` (`LOW`, `MEDIUM`, `HIGH` or `CRITICAL`), and the `alert_receiver_ids` to notify. See the [API reference](https://www.qovery.com/docs/api-reference/introduction) for the full schema.
 
     The Console builds the PromQL query for you. With the API, you write it yourself.
@@ -56357,6 +56357,236 @@ If you're not receiving emails, check the following:
 - Verify the "From email" address is authorized to send through your SMTP server
 - Check your spam/junk folder for test notifications
 - Enable TLS if your SMTP provider requires encrypted connections
+
+## Support
+
+Existing customers can reach out via Pylon directly in the [Qovery console](https://console.qovery.com).
+
+# Webhook Integration
+Source: https://www.qovery.com/docs/configuration/integrations/webhook
+
+> Send Qovery Observe alerts to any HTTPS endpoint as the Alertmanager webhook JSON, from your own cluster.
+
+## Overview
+
+A webhook notification channel sends Qovery Observe alerts to an HTTPS URL you choose. Your cluster's Alertmanager POSTs each notification as the standard [Alertmanager webhook JSON](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config), so any endpoint that reads that payload can receive it: a workflow tool's incoming webhook trigger, an incident tool, or your own service.
+
+This page covers alerts. For deployment events, see [Webhooks](https://www.qovery.com/docs/configuration/integrations/webhooks).
+
+<Info>
+- The Console doesn't list webhook channels on the **Notification channel** page yet: create, edit and delete them through the API. Once created, a webhook channel can be picked in an alert rule's **Notification channels** like any other channel.
+- Qovery can't send a test message to a webhook channel: the first alert confirms it works.
+</Info>
+
+## Prerequisites
+
+- Alerting enabled on the cluster (**Cluster settings > General > Alerting**). See [Qovery Observe](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe#alerts).
+- An HTTPS endpoint on a public hostname, reachable from your cluster.
+- The [Qovery CLI](https://www.qovery.com/docs/cli/overview), signed in with `qovery auth`. The `qovery api` command sends authenticated requests to the [Qovery API](https://www.qovery.com/docs/api-reference/introduction).
+
+## Create a webhook channel
+
+<Steps>
+  <Step title="Get the URL">
+    Copy the URL from the tool that receives the alerts. Qovery accepts it when it:
+
+    - uses `https`;
+    - has a public hostname with a dot in it: an IP address, `localhost`, and hosts under `*.localhost`, `*.local`, `*.internal`, `*.cluster.local` or `*.svc` are refused;
+    - has no `user:password@` part and no `#fragment`;
+    - uses no port, port 443, or a port from 1024 to 65535;
+    - is at most 2048 printable ASCII characters, with no spaces, no `"` and no `\` (percent-encode them as `%22` and `%5C`).
+
+    Any other URL is refused with a `400` error.
+
+    <Warning>
+    Treat the URL as a secret: many tools put a token in it, and anyone who has it can post to your endpoint. Qovery stores it as a secret and never shows it again.
+    </Warning>
+  </Step>
+
+  <Step title="Create the channel">
+    Send `POST /alert-receivers` with `type` set to `WEBHOOK` and the URL in `webhook_url`. `read -s` reads the URL without showing it, and your shell history keeps only `$WEBHOOK_URL`:
+
+    ```bash
+    ORGANIZATION_ID="REPLACE_WITH_ORGANIZATION_ID"  # from qovery organization list --json
+    read -rs WEBHOOK_URL  # paste the URL, then press Enter
+
+    qovery api "alert-receivers" --input - <<JSON
+    {
+      "organization_id": "$ORGANIZATION_ID",
+      "name": "ops-webhook",
+      "description": "Alerts to the on-call workflow",
+      "type": "WEBHOOK",
+      "send_resolved": true,
+      "webhook_url": "$WEBHOOK_URL"
+    }
+    JSON
+    ```
+
+    `send_resolved` sets whether the channel also receives a notification when an alert stops firing. The answer is the channel, with its `id` and `type: WEBHOOK`, and no part of the URL.
+  </Step>
+
+  <Step title="Attach it to alert rules">
+    In the Console, select the channel in **Notification channels** when you create or edit an alert rule. With the API, add its `id` to the rule's `alert_receiver_ids`. See [Creating an Alert](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe#creating-an-alert).
+  </Step>
+
+  <Step title="Apply it to the cluster">
+    The channel reaches your cluster at its next deployment: until then, nothing is sent to it. To apply it now, [update the cluster](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster).
+
+    From then on, your cluster's Alertmanager sends the requests, not Qovery. If your endpoint filters callers by IP address, allow your cluster's outbound addresses.
+  </Step>
+</Steps>
+
+### Check it worked
+
+List the organization's notification channels:
+
+```bash
+qovery api "organization/$ORGANIZATION_ID/alert-receivers"
+```
+
+Your channel appears with `type` `WEBHOOK`.
+
+To check delivery, use an alert rule with a low threshold on this channel. Like the channel, an alert rule reaches the cluster at its next deployment: attach the test rule before you update the cluster, or update the cluster again after you create it. Then list the alert rules with `qovery api "organization/$ORGANIZATION_ID/alert-rules"`: once the test rule shows `is_up_to_date` `true`, watch your endpoint.
+
+`POST /alert-receivers/validate` and `POST /alert-receivers/{alertReceiverId}/validate` answer `400` for a webhook channel and send nothing.
+
+## Change or delete the channel
+
+### Change the channel
+
+`PUT /alert-receivers/{alertReceiverId}` replaces the channel's settings with the ones you send: `name`, `description`, `type`, `send_resolved`, `owner` and `severity`. A request without `owner` or `severity` clears it, so carry both over from `GET /alert-receivers/{alertReceiverId}`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
+
+```bash
+ALERT_RECEIVER_ID="REPLACE_WITH_ALERT_RECEIVER_ID"  # id from the list above
+
+# Current settings, with owner and severity
+qovery api "alert-receivers/$ALERT_RECEIVER_ID"
+
+# No webhook_url: keeps the stored URL. Copy owner and severity from the GET, or null when it has none.
+qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method PUT --input - <<JSON
+{
+  "name": "ops-webhook",
+  "description": "Alerts to the on-call workflow",
+  "type": "WEBHOOK",
+  "send_resolved": false,
+  "owner": "REPLACE_WITH_CURRENT_OWNER",
+  "severity": "REPLACE_WITH_CURRENT_SEVERITY"
+}
+JSON
+```
+
+<Warning>
+If the URL leaked, replacing it in Qovery isn't enough: the old URL keeps working until the receiving service revokes it.
+
+1. Revoke or rotate the URL's token at the receiving service.
+2. Read the new URL with `read -rs WEBHOOK_URL`, as when you created the channel, then send the `PUT` above with `"webhook_url": "$WEBHOOK_URL"` added to its body.
+3. [Update](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster) every cluster whose alert rules use the channel: each one posts to the old URL until then.
+</Warning>
+
+### Delete the channel
+
+`DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `200`. While an alert rule still uses the channel, the API refuses with `409` and lists those rules: in each rule listed, replace the channel's `id` in `alert_receiver_ids` with another channel, or delete the rule. Your cluster keeps posting to the URL until its next deployment: to stop it now, [update the cluster](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster).
+
+With `ALERT_RECEIVER_ID` set as above:
+
+```bash
+qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method DELETE
+```
+
+## Payload
+
+Each request is an HTTP POST with the Alertmanager webhook JSON, version 4. The sample below is shortened and has placeholder values: one alert firing on a service.
+
+```json
+{
+  "version": "4",
+  "groupKey": "{}/{namespace=\"prometheus\"}/{qovery_alert_receiver_z66666666=\"true\"}:{qovery_target_id=\"44444444-4444-4444-8444-444444444444\"}",
+  "truncatedAlerts": 0,
+  "status": "firing",
+  "receiver": "prometheus/qovery-alert-manager-config/qovery-alert-receiver-z66666666",
+  "notification_reason": "first notification",
+  "groupLabels": {
+    "qovery_target_id": "44444444-4444-4444-8444-444444444444"
+  },
+  "commonLabels": {
+    "alertname": "HighCPUUsage",
+    "namespace": "prometheus",
+    "qovery_alert_receiver_z66666666": "true",
+    "qovery_target_id": "44444444-4444-4444-8444-444444444444",
+    "qovery_target_type": "Application"
+  },
+  "commonAnnotations": {
+    "description": "CPU usage of the api service",
+    "qovery_alert_display_name": "High CPU usage",
+    "qovery_alert_long_id": "55555555-5555-4555-8555-555555555555",
+    "qovery_organization_long_id": "11111111-1111-4111-8111-111111111111",
+    "qovery_target_base_url": "https://console.qovery.com/organization/11111111-1111-4111-8111-111111111111/project/22222222-2222-4222-8222-222222222222/environment/33333333-3333-4333-8333-333333333333",
+    "qovery_target_name": "production/api",
+    "severity": "High",
+    "summary": "CPU above 80% for 5 minutes"
+  },
+  "routeLabels": {},
+  "externalURL": "http://kube-prometheus-stack-alertmanager.prometheus:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "HighCPUUsage",
+        "namespace": "prometheus",
+        "qovery_alert_receiver_z66666666": "true",
+        "qovery_target_id": "44444444-4444-4444-8444-444444444444",
+        "qovery_target_type": "Application"
+      },
+      "annotations": {
+        "description": "CPU usage of the api service",
+        "qovery_alert_display_name": "High CPU usage",
+        "qovery_alert_long_id": "55555555-5555-4555-8555-555555555555",
+        "qovery_organization_long_id": "11111111-1111-4111-8111-111111111111",
+        "qovery_target_base_url": "https://console.qovery.com/organization/11111111-1111-4111-8111-111111111111/project/22222222-2222-4222-8222-222222222222/environment/33333333-3333-4333-8333-333333333333",
+        "qovery_target_name": "production/api",
+        "severity": "High",
+        "summary": "CPU above 80% for 5 minutes"
+      },
+      "startsAt": "2026-12-17T14:05:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kube-prometheus-stack-prometheus.prometheus:9090/graph?g0.expr=...&g0.tab=1",
+      "fingerprint": "3c5e8f9a1b2d4e6f"
+    }
+  ]
+}
+```
+
+`status` is `firing` or `resolved`, for the whole message and for each alert. `commonLabels` and `commonAnnotations` hold the values every alert of the message shares. `notification_reason` says why Alertmanager sent the message, for example `first notification` or `repeat interval elapsed`. Later Alertmanager versions can add fields: ignore the ones you don't use.
+
+### Fields to rely on
+
+| Field | Where | Value |
+|---|---|---|
+| `qovery_target_id` | labels, `groupLabels` | ID of the service the alert watches |
+| `qovery_target_type` | labels | Kind of service, for example `Application` or `Container` |
+| `qovery_alert_display_name` | annotations | Name of the alert rule |
+| `qovery_alert_long_id` | annotations | ID of the alert rule |
+| `qovery_target_name` | annotations | `<environment name>/<service name>` |
+| `qovery_target_base_url` | annotations | Console URL of the service's environment |
+| `qovery_organization_long_id` | annotations | ID of the organization |
+| `severity` | annotations | `Low`, `Medium`, `High` or `Critical` |
+| `description`, `summary` | annotations | The alert rule's `description` and `presentation.summary`, when set |
+
+Other labels and annotations, `receiver` and the content of `groupKey` are internal names: don't parse them.
+
+<Warning>
+By default, `externalURL` and each alert's `generatorURL` point to Alertmanager and Prometheus inside your cluster: your endpoint can't open them. Link to the Console with `qovery_target_base_url` instead. The payload reaches your endpoint as it is, with these addresses and the names and IDs of your services: only use an endpoint you trust with them.
+</Warning>
+
+## Delivery
+
+- **Grouping**: alerts are grouped by service. One request carries every alert of that service routed to the channel.
+- **Repeat**: while an alert keeps firing, Alertmanager sends the notification again every 12 hours (the cluster's default repeat interval).
+- **Resolved**: with `send_resolved` set to `true`, the channel also receives a `resolved` notification when the alerts stop firing. With `false`, it receives firing notifications only.
+- **Answer**: reply with a `2xx` status. Alertmanager retries after a `5xx` answer, a network error or a timeout. Any other answer fails the notification without a retry.
+- **Timeout**: 10 seconds per request.
+- **Redirects**: not followed. A `3xx` answer fails the notification.
+- **Duplicates**: your cluster runs two Alertmanager replicas, and both can send the same notification, for example while one restarts. Make your endpoint tolerate duplicates, for example by keying on `groupKey`, `status` and each alert's `fingerprint` and `startsAt`. Expire each key well before the 12-hour repeat interval, for example after an hour: the reminder for an alert that still fires carries the same values, and a key kept for good drops it.
 
 ## Support
 

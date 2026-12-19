@@ -22821,6 +22821,94 @@ The response lists the organizations the token can access.
   won't be able to retrieve it again (you will have to create a new one).
 </Warning>
 
+## Restrict a Token to IP Ranges
+
+A token can be limited to the client IP ranges it is used from, such as the static egress addresses of your CI runners. Calls made with the token through the Qovery API, whether direct or from the Qovery CLI or the Terraform provider, are checked against those ranges, and a call from any other address is refused. The few routes listed in [Not covered yet](#not-covered-yet) refuse a restricted token whatever its ranges.
+
+Set the ranges when you create the token, in the `allowed_cidrs` field of `POST /organization/{organizationId}/apiToken`, or of `POST /organization/{organizationId}/policyApiToken` for an [API Policy Token](https://www.qovery.com/docs/configuration/organization/api-policy-token). Setting them from Terraform, the Console and the CLI is coming.
+
+```bash
+curl -X POST "https://api.qovery.com/organization/${ORGANIZATION_ID}/apiToken" \
+  -H "Authorization: Token ${QOVERY_API_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "ci-deployer",
+    "description": "Self-hosted CI runners",
+    "role_id": "<roleId>",
+    "allowed_cidrs": ["203.0.113.0/24", "198.51.100.0/24", "192.0.2.10"]
+  }'
+```
+
+Every token read returns `allowed_cidrs`, as an empty list when the token works from any address. A bare address comes back as a `/32` (`/128` for IPv6) and an IPv6 range in its canonical form, so the token above returns `["203.0.113.0/24", "198.51.100.0/24", "192.0.2.10/32"]`.
+
+### Rules for the ranges
+
+- Up to 50 entries, each an IPv4 or IPv6 address or CIDR. More entries are refused with a `400` that has no `errors` list.
+- Write each range from its network address, such as `203.0.113.0/24`: a range with host bits set is refused, not masked.
+- Write an IPv4 range as IPv4. An IPv4-mapped IPv6 range (`::ffff:` followed by an IPv4 address) is refused.
+- Qovery's API is reached over IPv4 only today. An IPv6 range is accepted but matches no request yet, so a token with only IPv6 ranges can't be used.
+
+When an entry is refused, the request fails with `400` and nothing is created. The response's `errors` lists every refused entry with its `index` in `allowed_cidrs` (from 0), its `value` as sent and a `reason`:
+
+| `reason` | Refused entry |
+| -------- | ------------- |
+| `INVALID_FORMAT` | Not an IPv4 or IPv6 address or CIDR, a range with host bits set, an IPv4-mapped IPv6 range, or a repeat of an earlier entry |
+| `ALL_ADDRESSES` | A `/0`, which would leave the token unrestricted |
+| `NON_PUBLIC_RANGE` | A private, loopback, link-local, shared (CGNAT), unique local (ULA) or multicast range, or a range that overlaps one |
+| `QOVERY_EGRESS_RANGE` | A range holding one of Qovery's own egress addresses, listed by [`GET /ips`](https://www.qovery.com/docs/api-reference/ips/list-qovery-nat-gateway-ip-addresses) |
+| `OUTSIDE_CREATOR_RANGES` | The request is made with a restricted token, and the entry is not inside the calling token's ranges |
+
+New reasons can appear: treat an unknown `reason` as a refusal.
+
+### When a request is refused
+
+A request made with the token from outside its ranges gets a `403` with this JSON body, whatever the route:
+
+| Field | Value |
+| ----- | ----- |
+| `error` | `IP_NOT_ALLOWED` |
+| `message` | A message to show to the user |
+| `client_ip` | The address Qovery sees for your request. `null` when Qovery can't tell it, and a restricted token is then refused. |
+| `request_id` | The ID of the request, to give Qovery support |
+
+The body never lists the token's ranges. If `client_ip` is an address of yours that should be allowed, create a new token whose ranges include it, then swap it in as described in [Change the ranges](#change-the-ranges). The refused token can't make that call, and a restricted token can only create tokens inside its own ranges. When the address is outside the current ranges, create the new token with a token that has no ranges, or with your own login, for example through [`qovery api`](https://www.qovery.com/docs/cli/commands/api) after `qovery auth`. For an API Policy Token the check runs before the policy, so the answer is this `403`, not the policy's `401`.
+
+### Not covered yet
+
+Until a later change, these refuse a restricted token, whatever its ranges. Use a token without ranges for them:
+
+- the shell and port-forward ([`qovery shell`](https://www.qovery.com/docs/cli/commands/shell), [`qovery port-forward`](https://www.qovery.com/docs/cli/commands/port-forward)), through the Qovery relay or directly through the cluster's API with a pod access credential;
+- live logs;
+- the hosted [MCP server](https://www.qovery.com/docs/copilot/mcp-server);
+- creating the read-only [Qovery MCP connector](https://www.qovery.com/docs/api-reference/mcp-servers/create-a-read-only-qovery-mcp-connector), refused with `403`.
+
+### Change the ranges
+
+Ranges can't be edited. To change them:
+
+1. Create a new token with the new ranges.
+2. Replace the old token with the new one wherever it is stored, such as your CI secrets.
+3. Delete the old token.
+
+### Tokens created by a restricted token
+
+When a restricted token creates another API or policy token:
+
+- every range of the new token must sit inside the creator's ranges, or it is refused with `OUTSIDE_CREATOR_RANGES`;
+- a request without `allowed_cidrs` gives the new token the creator's ranges;
+- an API token always takes its creator's expiry;
+- a policy token without `expires_at` takes its creator's expiry, and one whose `expires_at` is later than its creator's is refused with a `400` that has no `errors` list.
+
+### Audit log
+
+Refused requests appear in the organization's [audit logs](https://www.qovery.com/docs/getting-started/security-and-compliance/audit-logs) as `IP_ALLOWLIST_REFUSED` events. The first refusal of each token and client address in an hour gets an entry; later refusals in that hour get none. Entries about API and policy tokens, creations and refusals alike, are visible only to roles with the **Manage organization setup (API tokens, webhooks, SSO)** permission (see the [permissions matrix](https://www.qovery.com/docs/configuration/organization/members-rbac)).
+
+### Allowlist versus country blocking
+
+Blocking requests by country stops little: someone holding a leaked token rents a server in an allowed country, or goes through a VPN that exits there. An allowlist of your own runners' ranges refuses the token from every other address, wherever it is.
+
+That needs ranges you control. GitHub-hosted runners and similar hosted CI runners take their addresses from large pools that change over time, and a range wide enough to cover them also covers machines that aren't yours. Run the jobs that use a restricted token on runners with a static egress range, such as self-hosted runners behind a NAT gateway with fixed addresses.
+
 ## Review Token Usage
 
 Each token in the API token list shows its role, its creation date, and **Last used**, the time elapsed since the token was last used, for example "Last used 3 days ago". Hover over it to see the exact date and time in UTC. Use it to identify tokens that are no longer in use before you delete them. The **Last used** label is not displayed when no usage has been recorded for the token.
@@ -22869,7 +22957,7 @@ A role answers "what kind of thing may this token do, across a scope". A policy 
 | Authorization               | An [RBAC role](https://www.qovery.com/docs/configuration/organization/members-rbac) | A rego policy, evaluated on every request, then the token's role       |
 | Granularity                 | What the role allows                                   | Any condition over the HTTP request and the resource it targets        |
 | Who can create it           | Depends on your role                                   | **Owner** or **Admin**, or **DevOps** for a DevOps, Viewer, Billing or custom role |
-| Editable after creation     | No                                                     | No: not the policy, the role or the expiry                              |
+| Editable after creation     | No                                                     | No: not the policy, the role, the expiry or the IP ranges               |
 | Typical use                 | CI/CD, Terraform, scripts                              | AI agents, tightly scoped automation                                   |
 
 ## How it works
@@ -22896,7 +22984,11 @@ sequenceDiagram
     Note over Agent,API: Authorization: Token sk-qov-01-...
     Agent->>API: GET /environment/{environmentId}/application
     API->>DB: Look up the token by its hash
-    DB-->>API: The token and the policy it carries
+    DB-->>API: The token, its policy and its IP ranges
+    API->>API: Check the client address against the IP ranges of the token, if any
+    opt Client address outside the IP ranges
+        API-->>Agent: 403 IP_NOT_ALLOWED, the policy is not evaluated
+    end
     API->>DB: Resolve the IDs found in the request path
     DB-->>API: The targeted service, environment and project
     API->>OPA: Evaluate allow against the input document
@@ -22906,12 +22998,13 @@ sequenceDiagram
 
 1. **The token is recognised** by its `sk-qov-01` prefix in the `Authorization` header, which is what tells it apart from a regular API token sent under the same `Token` scheme.
 2. **The token is looked up.** Only a hash of the token value is stored, so the presented value is hashed and matched against it. An unknown or expired token stops here.
-3. **The target is resolved.** Qovery takes the IDs appearing in the request path and asks its own database what they are - a service, an environment, a project - and what that resource's ancestry is. This is what fills `qovery_metadata`, and it is why a policy can talk about environments while the request only names a service.
-4. **The input document is built** from the request and that resolved metadata. Its exact shape is [documented below](#what-the-policy-sees).
-5. **The policy is loaded.** The first time a pod handles a given token, it uploads that token's policy to its OPA sidecar as a module, under a package unique to the token. Per-token packages are what stop one token's rules from ever contributing to another token's decision, and they are the reason your policy must not declare a `package` of its own. The module is compiled once and reused for subsequent requests.
-6. **The policy is evaluated** against the input, and OPA returns the value of `allow`: `true`, `false`, or undefined when no rule produced a value.
-7. **The decision is applied.** `true` lets the request continue to the endpoint. Anything else - including undefined, a non-boolean value, or an OPA that could not be reached - answers `401 Unauthorized`.
-8. **The role applies.** An allowed request then runs with the token's role, checked like any other caller's permissions. If the role does not allow it, the answer is `403 Forbidden`.
+3. **The client address is checked** against the token's [IP ranges](https://www.qovery.com/docs/configuration/organization/api-token#restrict-a-token-to-ip-ranges), when it has any. A request from outside them is refused with `403` and `IP_NOT_ALLOWED`, and the policy is not evaluated.
+4. **The target is resolved.** Qovery takes the IDs appearing in the request path and asks its own database what they are - a service, an environment, a project - and what that resource's ancestry is. This is what fills `qovery_metadata`, and it is why a policy can talk about environments while the request only names a service.
+5. **The input document is built** from the request and that resolved metadata. Its exact shape is [documented below](#what-the-policy-sees).
+6. **The policy is loaded.** The first time a pod handles a given token, it uploads that token's policy to its OPA sidecar as a module, under a package unique to the token. Per-token packages are what stop one token's rules from ever contributing to another token's decision, and they are the reason your policy must not declare a `package` of its own. The module is compiled once and reused for subsequent requests.
+7. **The policy is evaluated** against the input, and OPA returns the value of `allow`: `true`, `false`, or undefined when no rule produced a value.
+8. **The decision is applied.** `true` lets the request continue to the endpoint. Anything else - including undefined, a non-boolean value, or an OPA that could not be reached - answers `401 Unauthorized`.
+9. **The role applies.** An allowed request then runs with the token's role, checked like any other caller's permissions. If the role does not allow it, the answer is `403 Forbidden`.
 
 ### Rego, the policy language
 
@@ -23221,7 +23314,7 @@ In **Agents → Settings → Policy tokens**, each token shows its role, a bar o
 - **View policy**: shows the policy attached to the token, read-only. A policy can always be reviewed after creation. Only the token value is write-once.
 - **Delete token**: revokes the token. Type the token's name to confirm, and the token stops working immediately.
 
-Policies cannot be edited, and neither can the role or the expiry. To change one, delete the token and create a new one. Editing the custom role a token runs with changes what the token can do without rotating it, and deleting that role revokes the token.
+Policies cannot be edited, and neither can the role, the expiry or the IP ranges. To change one, delete the token and create a new one. Editing the custom role a token runs with changes what the token can do without rotating it, and deleting that role revokes the token.
 
 Deleted tokens that made calls in the last 30 days stay listed, greyed out, so you can still see what they did.
 
@@ -23250,11 +23343,16 @@ The response contains the token value in its `token` field. This is the only res
 
 The list endpoint returns each token with its `opa_policy`, never the token value. The create endpoint also accepts an optional `role_id`, the role an allowed request runs with, as returned by [List organization custom roles](https://www.qovery.com/docs/api-reference/organization-custom-role/list-organization-custom-roles) (omit it for organization admin), and an optional `expires_at` (RFC 3339 date-time), after which the token stops authenticating. The Console form does not expose `expires_at` yet, so set an expiration through the API if you need one.
 
+The create endpoint also accepts `allowed_cidrs`, the client IP ranges the token works from. A request from outside them is refused with `403` and `IP_NOT_ALLOWED` before the policy is evaluated. The Console form does not expose IP ranges yet, so set them through the API. See [Restrict a token to IP ranges](https://www.qovery.com/docs/configuration/organization/api-token#restrict-a-token-to-ip-ranges).
+
 Errors to expect when creating a token:
 
 | Status | Cause |
 | ------ | ----- |
 | `400` | The policy is empty, oversized, declares a `package`, or does not compile. The response carries the OPA diagnostics. |
+| `400` | An entry of `allowed_cidrs` is refused. `errors` lists each refused entry with its reason. |
+| `400` | `allowed_cidrs` has more than 50 entries. The response has no `errors` list. |
+| `400` | The request is made with a token restricted to IP ranges, and `expires_at` is later than the calling token's expiry. The response has no `errors` list. |
 | `403` | The caller may not create policy tokens, or may not give the token that role (for example a DevOps member asking for Admin, or anyone asking for Owner). |
 | `404` | The organization or the role does not exist. |
 | `409` | A policy token with that name already exists in the organization. |
@@ -23309,9 +23407,9 @@ A denied request tells you only that it was denied, so it is worth evaluating a 
 ## Current limitations
 
 <Warning>
-  - **A denied request returns `401` with no explanation.** Which rule failed is not surfaced to you today, so test policies locally before attaching them.
-  - **A token cannot be edited.** Its policy, role and expiry are fixed at creation: delete the token and create a new one. Editing the permissions of the custom role a token runs with does change what the token can do, for every token with that role, and deleting that role revokes them.
-  - **Expiration is API-only.** The Console form does not expose `expires_at`.
+  - **A request the policy denies returns `401` with no explanation.** A request from outside the token's IP ranges gets a `403` with `IP_NOT_ALLOWED` instead. Which rule failed is not surfaced to you today, so test policies locally before attaching them.
+  - **A token cannot be edited.** Its policy, role, expiry and IP ranges are fixed at creation: delete the token and create a new one. Editing the permissions of the custom role a token runs with does change what the token can do, for every token with that role, and deleting that role revokes them.
+  - **Expiration and IP ranges are API-only.** The Console form does not expose `expires_at` or `allowed_cidrs`.
   - **The input contract may change.** Fields are added rather than renamed or removed, and policies may need to be updated.
 </Warning>
 
@@ -76241,14 +76339,14 @@ Source: https://www.qovery.com/docs/api-reference/alert-receivers/validate-exist
 
 POST /alert-receivers/{alertReceiverId}/validate
 
-Validate an existing alert receiver by sending a test message for example.
+Validate an existing alert receiver by sending a test message for example. Not available for `WEBHOOK` alert receivers, which answer 400.
 
 # Validate New Alert Receiver
 Source: https://www.qovery.com/docs/api-reference/alert-receivers/validate-new-alert-receiver
 
 POST /alert-receivers/validate
 
-Validate a future alert receiver by sending a test message.
+Validate a future alert receiver by sending a test message. Not available for `WEBHOOK` alert receivers, which answer 400.
 
 # Create alert rule
 Source: https://www.qovery.com/docs/api-reference/alert-rules/create-alert-rule
@@ -79458,9 +79556,11 @@ A policy api token carries two limits, and a request must pass both:
 
 Effective access is therefore the intersection of the policy and the role. When `role_id` is omitted, the token gets the organization admin role, so a policy that allows everything then grants full admin access. A token can never act as the Owner role.
 
+With `allowed_cidrs`, the token also works only from those client IP ranges: a request from any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
 Who can create one depends on the role requested: an organization owner or admin can create a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role or a custom role. Other callers are refused with 403.
 
-A token cannot be edited: its policy, role and expiry are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
+A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
 
 The generated token value is returned only in this response and cannot be retrieved afterwards.
 

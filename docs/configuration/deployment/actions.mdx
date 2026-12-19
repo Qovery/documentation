@@ -112,11 +112,11 @@ The **Deploy by version** action, in the environment actions menu, deploys a spe
 
 The action opens a modal that lists the services of the environment in two groups, **outdated services** and **up to date services**. For each service, the modal shows the version currently deployed, then a version selector:
 
-- Outdated services are preselected, with the latest available version chosen. Use **Select all** or **Unselect all** to change the selection of the outdated services.
+- Outdated services are preselected, with the latest available version chosen. The preselected version is never older than the one currently deployed. Use **Select all** or **Unselect all** to change the selection of the outdated services.
 - Changing the version of a service selects it. You can also select an up to date service to deploy another version of it.
 - The button at the bottom of the modal shows the number of selected services, for example **Update 3 services**. Click it to deploy the selected services at the versions you chose.
 
-The version is a git commit for services deployed from a Git repository, an image tag for container images, and a chart version for Helm charts deployed from a Helm repository. A container image tagged `latest` cannot be selected, to ensure consistent deployments.
+The version is a git commit for services deployed from a Git repository, an image tag for container images, and a chart version for Helm charts deployed from a Helm repository. For container images, you can also type a tag that is not in the list. A container image tagged `latest` cannot be selected, to ensure consistent deployments.
 
 Some services cannot be selected:
 

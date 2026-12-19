@@ -201,7 +201,7 @@ A preview environment builds the pull request's code, pull requests from forks i
 
 ### Change your base branch
 
-Now that you have turned on the Preview Environment feature, you need to change the base branch from your applications inside your Blueprint Environment. Let's say, every new feature branch you create are coming from `staging`. Then you will need to change all your applications to target the `staging` branch.
+Now that you have turned on the Preview Environment feature, you need to change the base branch from your applications inside your Blueprint Environment. Let's say, every new feature branch you create is coming from `staging`. Then you will need to change all your applications to target the `staging` branch.
 
 From the CLI, run this for each application of the blueprint:
 
@@ -214,13 +214,13 @@ qovery application update --project "My Project" --environment "blueprint" \
   <iframe src="https://www.loom.com/embed/67df458d340d484fa1e675cc20e36caf" width="100%" height="400px" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
 </div>
 
-Here is a flow example showing what happen when you create a new Pull Request from a `feat/xxx` branch that has been created from the base branch `staging`.
+Here is a flow example showing what happens when you create a new Pull Request from a `feat/xxx` branch that has been created from the base branch `staging`.
 
 <Frame>
   <img src="/images/preview-environment/preview_env_branching.jpg" alt="Flow on how Qovery Preview Environment Branching works" />
 </Frame>
 
-1. A developer creates a git branch `feat/xxx` is created from `staging`.
+1. A developer creates a git branch `feat/xxx` from `staging`.
 2. A developer creates a Pull Request for `feat/xxx`.
 3. Qovery creates a Preview Environment `feat/xxx` from the `blueprint` environment. **The frontend, backend, PostgreSQL and Redis instances are cloned!**
 4. The frontend app from the environment `feat/xxx` is accessible via a dedicated URL.
@@ -268,7 +268,7 @@ To create a Preview Environment, here are the steps:
 3. Create a Pull Request/Merge Request.
 
 <Check>
-Qovery take care of cloning all your services and the configuration as well (Environment Variables and Secrets included).
+Qovery takes care of cloning all your services and the configuration as well (Environment Variables and Secrets included).
 </Check>
 
 <div className="video-container">
@@ -301,7 +301,7 @@ By merging into `staging`, Qovery will auto-redeploy the new version in your `st
 
 ## Advanced
 
-Eager to know how to go integrate Qovery Preview Environments with your CI and much more? Check out our the following guides:
+Eager to know how to integrate Qovery Preview Environments with your CI and much more? Check out the following guides:
 
 * [Seed your Preview Environment database](https://github.com/qovery/lifecycle-job-examples/tree/main/examples/seed-postgres-database-with-sql-script)
 * [Integrate your CI platform](/configuration/integrations/ci-cd/github-actions)

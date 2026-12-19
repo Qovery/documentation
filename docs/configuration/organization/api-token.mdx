@@ -129,6 +129,94 @@ The response lists the organizations the token can access.
   won't be able to retrieve it again (you will have to create a new one).
 </Warning>
 
+## Restrict a Token to IP Ranges
+
+A token can be limited to the client IP ranges it is used from, such as the static egress addresses of your CI runners. Calls made with the token through the Qovery API, whether direct or from the Qovery CLI or the Terraform provider, are checked against those ranges, and a call from any other address is refused. The few routes listed in [Not covered yet](#not-covered-yet) refuse a restricted token whatever its ranges.
+
+Set the ranges when you create the token, in the `allowed_cidrs` field of `POST /organization/{organizationId}/apiToken`, or of `POST /organization/{organizationId}/policyApiToken` for an [API Policy Token](/configuration/organization/api-policy-token). Setting them from Terraform, the Console and the CLI is coming.
+
+```bash
+curl -X POST "https://api.qovery.com/organization/${ORGANIZATION_ID}/apiToken" \
+  -H "Authorization: Token ${QOVERY_API_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "ci-deployer",
+    "description": "Self-hosted CI runners",
+    "role_id": "<roleId>",
+    "allowed_cidrs": ["203.0.113.0/24", "198.51.100.0/24", "192.0.2.10"]
+  }'
+```
+
+Every token read returns `allowed_cidrs`, as an empty list when the token works from any address. A bare address comes back as a `/32` (`/128` for IPv6) and an IPv6 range in its canonical form, so the token above returns `["203.0.113.0/24", "198.51.100.0/24", "192.0.2.10/32"]`.
+
+### Rules for the ranges
+
+- Up to 50 entries, each an IPv4 or IPv6 address or CIDR. More entries are refused with a `400` that has no `errors` list.
+- Write each range from its network address, such as `203.0.113.0/24`: a range with host bits set is refused, not masked.
+- Write an IPv4 range as IPv4. An IPv4-mapped IPv6 range (`::ffff:` followed by an IPv4 address) is refused.
+- Qovery's API is reached over IPv4 only today. An IPv6 range is accepted but matches no request yet, so a token with only IPv6 ranges can't be used.
+
+When an entry is refused, the request fails with `400` and nothing is created. The response's `errors` lists every refused entry with its `index` in `allowed_cidrs` (from 0), its `value` as sent and a `reason`:
+
+| `reason` | Refused entry |
+| -------- | ------------- |
+| `INVALID_FORMAT` | Not an IPv4 or IPv6 address or CIDR, a range with host bits set, an IPv4-mapped IPv6 range, or a repeat of an earlier entry |
+| `ALL_ADDRESSES` | A `/0`, which would leave the token unrestricted |
+| `NON_PUBLIC_RANGE` | A private, loopback, link-local, shared (CGNAT), unique local (ULA) or multicast range, or a range that overlaps one |
+| `QOVERY_EGRESS_RANGE` | A range holding one of Qovery's own egress addresses, listed by [`GET /ips`](/api-reference/ips/list-qovery-nat-gateway-ip-addresses) |
+| `OUTSIDE_CREATOR_RANGES` | The request is made with a restricted token, and the entry is not inside the calling token's ranges |
+
+New reasons can appear: treat an unknown `reason` as a refusal.
+
+### When a request is refused
+
+A request made with the token from outside its ranges gets a `403` with this JSON body, whatever the route:
+
+| Field | Value |
+| ----- | ----- |
+| `error` | `IP_NOT_ALLOWED` |
+| `message` | A message to show to the user |
+| `client_ip` | The address Qovery sees for your request. `null` when Qovery can't tell it, and a restricted token is then refused. |
+| `request_id` | The ID of the request, to give Qovery support |
+
+The body never lists the token's ranges. If `client_ip` is an address of yours that should be allowed, create a new token whose ranges include it, then swap it in as described in [Change the ranges](#change-the-ranges). The refused token can't make that call, and a restricted token can only create tokens inside its own ranges. When the address is outside the current ranges, create the new token with a token that has no ranges, or with your own login, for example through [`qovery api`](/cli/commands/api) after `qovery auth`. For an API Policy Token the check runs before the policy, so the answer is this `403`, not the policy's `401`.
+
+### Not covered yet
+
+Until a later change, these refuse a restricted token, whatever its ranges. Use a token without ranges for them:
+
+- the shell and port-forward ([`qovery shell`](/cli/commands/shell), [`qovery port-forward`](/cli/commands/port-forward)), through the Qovery relay or directly through the cluster's API with a pod access credential;
+- live logs;
+- the hosted [MCP server](/copilot/mcp-server);
+- creating the read-only [Qovery MCP connector](/api-reference/mcp-servers/create-a-read-only-qovery-mcp-connector), refused with `403`.
+
+### Change the ranges
+
+Ranges can't be edited. To change them:
+
+1. Create a new token with the new ranges.
+2. Replace the old token with the new one wherever it is stored, such as your CI secrets.
+3. Delete the old token.
+
+### Tokens created by a restricted token
+
+When a restricted token creates another API or policy token:
+
+- every range of the new token must sit inside the creator's ranges, or it is refused with `OUTSIDE_CREATOR_RANGES`;
+- a request without `allowed_cidrs` gives the new token the creator's ranges;
+- an API token always takes its creator's expiry;
+- a policy token without `expires_at` takes its creator's expiry, and one whose `expires_at` is later than its creator's is refused with a `400` that has no `errors` list.
+
+### Audit log
+
+Refused requests appear in the organization's [audit logs](/getting-started/security-and-compliance/audit-logs) as `IP_ALLOWLIST_REFUSED` events. The first refusal of each token and client address in an hour gets an entry; later refusals in that hour get none. Entries about API and policy tokens, creations and refusals alike, are visible only to roles with the **Edit organization settings** permission (see the [permissions matrix](/configuration/organization/members-rbac)).
+
+### Allowlist versus country blocking
+
+Blocking requests by country stops little: someone holding a leaked token rents a server in an allowed country, or goes through a VPN that exits there. An allowlist of your own runners' ranges refuses the token from every other address, wherever it is.
+
+That needs ranges you control. GitHub-hosted runners and similar hosted CI runners take their addresses from large pools that change over time, and a range wide enough to cover them also covers machines that aren't yours. Run the jobs that use a restricted token on runners with a static egress range, such as self-hosted runners behind a NAT gateway with fixed addresses.
+
 ## Review Token Usage
 
 Each token in the API token list shows its role, its creation date, and **Last used**, the time elapsed since the token was last used, for example "Last used 3 days ago". Hover over it to see the exact date and time in UTC. Use it to identify tokens that are no longer in use before you delete them. The **Last used** label is not displayed when no usage has been recorded for the token.

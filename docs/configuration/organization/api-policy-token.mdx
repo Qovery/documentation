@@ -25,7 +25,7 @@ A role answers "what kind of thing may this token do, across a scope". A policy 
 | Authorization               | An [RBAC role](/configuration/organization/members-rbac) | A rego policy, evaluated on every request, then the token's role       |
 | Granularity                 | What the role allows                                   | Any condition over the HTTP request and the resource it targets        |
 | Who can create it           | Depends on your role                                   | **Owner** or **Admin**, or **DevOps** for a DevOps, Viewer, Billing or custom role |
-| Editable after creation     | No                                                     | No: not the policy, the role or the expiry                              |
+| Editable after creation     | No                                                     | No: not the policy, the role, the expiry or the IP ranges               |
 | Typical use                 | CI/CD, Terraform, scripts                              | AI agents, tightly scoped automation                                   |
 
 ## How it works
@@ -52,7 +52,11 @@ sequenceDiagram
     Note over Agent,API: Authorization: Token sk-qov-01-...
     Agent->>API: GET /environment/{environmentId}/application
     API->>DB: Look up the token by its hash
-    DB-->>API: The token and the policy it carries
+    DB-->>API: The token, its policy and its IP ranges
+    API->>API: Check the client address against the IP ranges of the token, if any
+    opt Client address outside the IP ranges
+        API-->>Agent: 403 IP_NOT_ALLOWED, the policy is not evaluated
+    end
     API->>DB: Resolve the IDs found in the request path
     DB-->>API: The targeted service, environment and project
     API->>OPA: Evaluate allow against the input document
@@ -62,12 +66,13 @@ sequenceDiagram
 
 1. **The token is recognised** by its `sk-qov-01` prefix in the `Authorization` header, which is what tells it apart from a regular API token sent under the same `Token` scheme.
 2. **The token is looked up.** Only a hash of the token value is stored, so the presented value is hashed and matched against it. An unknown or expired token stops here.
-3. **The target is resolved.** Qovery takes the IDs appearing in the request path and asks its own database what they are - a service, an environment, a project - and what that resource's ancestry is. This is what fills `qovery_metadata`, and it is why a policy can talk about environments while the request only names a service.
-4. **The input document is built** from the request and that resolved metadata. Its exact shape is [documented below](#what-the-policy-sees).
-5. **The policy is loaded.** The first time a pod handles a given token, it uploads that token's policy to its OPA sidecar as a module, under a package unique to the token. Per-token packages are what stop one token's rules from ever contributing to another token's decision, and they are the reason your policy must not declare a `package` of its own. The module is compiled once and reused for subsequent requests.
-6. **The policy is evaluated** against the input, and OPA returns the value of `allow`: `true`, `false`, or undefined when no rule produced a value.
-7. **The decision is applied.** `true` lets the request continue to the endpoint. Anything else - including undefined, a non-boolean value, or an OPA that could not be reached - answers `401 Unauthorized`.
-8. **The role applies.** An allowed request then runs with the token's role, checked like any other caller's permissions. If the role does not allow it, the answer is `403 Forbidden`.
+3. **The client address is checked** against the token's [IP ranges](/configuration/organization/api-token#restrict-a-token-to-ip-ranges), when it has any. A request from outside them is refused with `403` and `IP_NOT_ALLOWED`, and the policy is not evaluated.
+4. **The target is resolved.** Qovery takes the IDs appearing in the request path and asks its own database what they are - a service, an environment, a project - and what that resource's ancestry is. This is what fills `qovery_metadata`, and it is why a policy can talk about environments while the request only names a service.
+5. **The input document is built** from the request and that resolved metadata. Its exact shape is [documented below](#what-the-policy-sees).
+6. **The policy is loaded.** The first time a pod handles a given token, it uploads that token's policy to its OPA sidecar as a module, under a package unique to the token. Per-token packages are what stop one token's rules from ever contributing to another token's decision, and they are the reason your policy must not declare a `package` of its own. The module is compiled once and reused for subsequent requests.
+7. **The policy is evaluated** against the input, and OPA returns the value of `allow`: `true`, `false`, or undefined when no rule produced a value.
+8. **The decision is applied.** `true` lets the request continue to the endpoint. Anything else - including undefined, a non-boolean value, or an OPA that could not be reached - answers `401 Unauthorized`.
+9. **The role applies.** An allowed request then runs with the token's role, checked like any other caller's permissions. If the role does not allow it, the answer is `403 Forbidden`.
 
 ### Rego, the policy language
 
@@ -377,7 +382,7 @@ In **Agents → Settings → Policy tokens**, each token shows its role, a bar o
 - **View policy**: shows the policy attached to the token, read-only. A policy can always be reviewed after creation. Only the token value is write-once.
 - **Delete token**: revokes the token. Type the token's name to confirm, and the token stops working immediately.
 
-Policies cannot be edited, and neither can the role or the expiry. To change one, delete the token and create a new one. Editing the custom role a token runs with changes what the token can do without rotating it, and deleting that role revokes the token.
+Policies cannot be edited, and neither can the role, the expiry or the IP ranges. To change one, delete the token and create a new one. Editing the custom role a token runs with changes what the token can do without rotating it, and deleting that role revokes the token.
 
 Deleted tokens that made calls in the last 30 days stay listed, greyed out, so you can still see what they did.
 
@@ -406,11 +411,16 @@ The response contains the token value in its `token` field. This is the only res
 
 The list endpoint returns each token with its `opa_policy`, never the token value. The create endpoint also accepts an optional `role_id`, the role an allowed request runs with, as returned by [List organization custom roles](/api-reference/organization-custom-role/list-organization-custom-roles) (omit it for organization admin), and an optional `expires_at` (RFC 3339 date-time), after which the token stops authenticating. The Console form does not expose `expires_at` yet, so set an expiration through the API if you need one.
 
+The create endpoint also accepts `allowed_cidrs`, the client IP ranges the token works from. A request from outside them is refused with `403` and `IP_NOT_ALLOWED` before the policy is evaluated. The Console form does not expose IP ranges yet, so set them through the API. See [Restrict a token to IP ranges](/configuration/organization/api-token#restrict-a-token-to-ip-ranges).
+
 Errors to expect when creating a token:
 
 | Status | Cause |
 | ------ | ----- |
 | `400` | The policy is empty, oversized, declares a `package`, or does not compile. The response carries the OPA diagnostics. |
+| `400` | An entry of `allowed_cidrs` is refused. `errors` lists each refused entry with its reason. |
+| `400` | `allowed_cidrs` has more than 50 entries. The response has no `errors` list. |
+| `400` | The request is made with a token restricted to IP ranges, and `expires_at` is later than the calling token's expiry. The response has no `errors` list. |
 | `403` | The caller may not create policy tokens, or may not give the token that role (for example a DevOps member asking for Admin, or anyone asking for Owner). |
 | `404` | The organization or the role does not exist. |
 | `409` | A policy token with that name already exists in the organization. |
@@ -465,9 +475,9 @@ A denied request tells you only that it was denied, so it is worth evaluating a 
 ## Current limitations
 
 <Warning>
-  - **A denied request returns `401` with no explanation.** Which rule failed is not surfaced to you today, so test policies locally before attaching them.
-  - **A token cannot be edited.** Its policy, role and expiry are fixed at creation: delete the token and create a new one. Editing the permissions of the custom role a token runs with does change what the token can do, for every token with that role, and deleting that role revokes them.
-  - **Expiration is API-only.** The Console form does not expose `expires_at`.
+  - **A request the policy denies returns `401` with no explanation.** A request from outside the token's IP ranges gets a `403` with `IP_NOT_ALLOWED` instead. Which rule failed is not surfaced to you today, so test policies locally before attaching them.
+  - **A token cannot be edited.** Its policy, role, expiry and IP ranges are fixed at creation: delete the token and create a new one. Editing the permissions of the custom role a token runs with does change what the token can do, for every token with that role, and deleting that role revokes them.
+  - **Expiration and IP ranges are API-only.** The Console form does not expose `expires_at` or `allowed_cidrs`.
   - **The input contract may change.** Fields are added rather than renamed or removed, and policies may need to be updated.
 </Warning>
 

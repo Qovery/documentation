@@ -27943,6 +27943,112 @@ It won't be possible to go back once this feature is activated.
 
 **Default Value:** `required`
 
+<a id="aws-eks-vpc-cni-enable-policy-event-logs"></a>
+
+### aws.eks.vpc_cni.enable_policy_event_logs
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** Turn on the event logs of the VPC CNI network policy agent (EKS clusters managed by Qovery only, Kubernetes 1.34 or later). Each node writes the network policy decisions for its pods to `/var/log/aws-routed-eni/network-policy-agent.log`. The logs are not sent to CloudWatch. Use [`aws.eks.vpc_cni.network_policy_log_level`](#aws-eks-vpc-cni-network-policy-log-level) to choose what is logged.
+
+Kubernetes 1.34 is not the only requirement: if Qovery has pinned the cluster's VPC CNI add-on version, event logs stay off even with `"true"`. The API accepts the value, but the add-on is configured without event logs. On a 1.34 or later cluster with event logs on and no log file, ask Qovery support whether the version is pinned.
+
+**Valid values:**
+- `"false"` — Event logs off.
+- `"true"` — Event logs on. Send the value as a string (`"true"`, not `true`).
+
+`deny-only` is not available yet.
+
+**Default Value:** `"false"`
+
+<Warning>
+The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Change it in its own cluster update. With event logs on, the network policy agent needs [an additional 1 vCPU](https://docs.aws.amazon.com/eks/latest/userguide/network-policies-troubleshooting.html#network-policies-troubleshooting-flowlogs) on each node.
+</Warning>
+
+To read the logs, start a short-lived pod on the node that mounts only the log file, read-only, with an image pinned by digest (requires cluster admin access). Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)). Read the file with `kubectl exec` rather than as the pod's command, so its content is not copied into the pod's logs, where anyone who can read pod logs or your log collector would see it.
+
+Before you run the block, check who can reach its namespace. A new namespace has no role bindings, so only cluster-wide roles reach it: only administrators may be bound through ClusterRoleBindings to a cluster role that allows any of the following. Start from `kubectl get clusterrolebindings -o wide`, which lists each binding's role and subjects.
+- `create` on pods, or on workloads that create pods: Deployments, ReplicaSets, StatefulSets, DaemonSets, Jobs, CronJobs, ReplicationControllers.
+- `update` or `patch` on pods or on those workloads: a running pod's image can be changed.
+- `create` on `pods/exec` and `pods/attach`, or `update` or `patch` on `pods/ephemeralcontainers`: each lets someone run commands in a pod.
+
+The namespace's `privileged` label is needed because Pod Security admission rejects `hostPath` volumes under Baseline and Restricted enforcement.
+
+The block runs in a subshell, so `set -e` and its cleanup stay out of your shell. It stops by itself if the namespace already exists, since an existing namespace may have role bindings, and a namespace that existed before is never deleted. Once it has created the namespace, it deletes it when it ends, after an error too. Replace `<node-name>` with the node to read.
+
+```bash
+(
+  set -eu
+  ns=vpc-cni-logs
+  node="<node-name>"
+
+  # Stop here if the namespace already exists: it may have role bindings
+  kubectl create namespace "$ns"
+  # From here on, delete the namespace and its pod when the block ends, even after an error
+  trap 'kubectl delete namespace "$ns"' EXIT
+
+  # Allow the hostPath mount in this namespace only
+  kubectl label namespace "$ns" pod-security.kubernetes.io/enforce=privileged
+
+  # Start a pod on the node that mounts only the log file, read-only
+  kubectl apply -n "$ns" -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata:
+  name: network-policy-log-reader
+spec:
+  nodeName: ${node}
+  restartPolicy: Never
+  tolerations:
+    - operator: Exists
+  containers:
+    - name: reader
+      image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+      command: ["sleep", "3600"]
+      volumeMounts:
+        - name: logs
+          mountPath: /logs/network-policy-agent.log
+          readOnly: true
+  volumes:
+    - name: logs
+      hostPath:
+        path: /var/log/aws-routed-eni/network-policy-agent.log
+        type: File
+YAML
+
+  kubectl wait -n "$ns" --for=condition=Ready pod/network-policy-log-reader --timeout=60s
+  kubectl exec -n "$ns" network-policy-log-reader -- cat /logs/network-policy-agent.log
+)
+```
+
+The file lives on the node: it is lost when the node is replaced. If the node has no log file yet, the pod does not start, `kubectl wait` times out, and the block ends and removes the namespace: check that event logs are on.
+
+<a id="aws-eks-vpc-cni-network-policy-log-level"></a>
+
+### aws.eks.vpc_cni.network_policy_log_level
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** Log level of the VPC CNI network policy agent (EKS clusters managed by Qovery only). Applied only when [`aws.eks.vpc_cni.enable_policy_event_logs`](#aws-eks-vpc-cni-enable-policy-event-logs) is `"true"`.
+
+**Valid values:**
+- `info` — Logs denied connections.
+- `debug` — Also logs accepted connections. Writes much more.
+- `warn` — No flow lines in the log file.
+- `error` — No flow lines in the log file.
+
+At `info`, the agent [writes DENY flow logs but not ACCEPT ones](https://github.com/aws/aws-network-policy-agent#log-level), which only appear at `debug`.
+
+**Default Value:** `info`
+
+<Warning>
+While event logs are on, changing the level changes the VPC CNI add-on configuration: the next cluster update restarts the `aws-node` pods on every node. Switching to `debug` and back means two restarts.
+</Warning>
+
 <a id="aws-eks-ec2-ami"></a>
 
 ### aws.eks.ec2.ami
@@ -76241,14 +76347,14 @@ Source: https://www.qovery.com/docs/api-reference/alert-receivers/validate-exist
 
 POST /alert-receivers/{alertReceiverId}/validate
 
-Validate an existing alert receiver by sending a test message for example.
+Validate an existing alert receiver by sending a test message for example. Not available for `WEBHOOK` alert receivers, which answer 400.
 
 # Validate New Alert Receiver
 Source: https://www.qovery.com/docs/api-reference/alert-receivers/validate-new-alert-receiver
 
 POST /alert-receivers/validate
 
-Validate a future alert receiver by sending a test message.
+Validate a future alert receiver by sending a test message. Not available for `WEBHOOK` alert receivers, which answer 400.
 
 # Create alert rule
 Source: https://www.qovery.com/docs/api-reference/alert-rules/create-alert-rule

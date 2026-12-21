@@ -1075,7 +1075,7 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 
 **Type:** `array of strings`
 
-**Description:** Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. At most 50 entries. Saving the list answers 400 on a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed), or a name in the form of a Qovery environment namespace. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
+**Description:** Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. At most 50 entries. Saving the list answers 400 on more than 50 entries, the same name twice, a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed), or a name in the form of a Qovery environment namespace. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
 
 **Default Value:** `[]`
 
@@ -1087,7 +1087,7 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 
 **Type:** `array of strings`
 
-**Description:** IP ranges, IPv4 or IPv6 in canonical CIDR notation, allowed to open connections to isolated environments. At most 50 entries. Saving the list answers 400 on a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96`, and on EKS a range that overlaps the cluster's VPC range. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
+**Description:** IP ranges, IPv4 or IPv6 in canonical CIDR notation, allowed to open connections to isolated environments. At most 50 entries. Saving the list answers 400 on more than 50 entries, the same range twice, a range that isn't in canonical CIDR notation (no host bits set, no leading zeros), a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96`, and on EKS a range that overlaps the cluster's VPC range. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
 
 <Warning>
 Don't list a range that holds the cluster's nodes, pods or services.

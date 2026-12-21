@@ -1349,7 +1349,7 @@ The `envoy.proxy.*` settings are not available on clusters deployed from the sel
 
 **Type:** `integer`
 
-**Description:** Memory limit, in MiB, of each Envoy proxy of the cluster's public gateway. A proxy that uses more memory is restarted (`OOMKilled`); with no limit, it keeps running. It does not size the Envoy Gateway controller ([`envoy.memory.limit_in_mib`](#envoy-memory-limit-in-mib)) or the proxies of other Gateways. Must be greater than or equal to `envoy.proxy.memory.request_in_mib` when both are set.
+**Description:** Memory limit, in MiB, of each Envoy proxy of the cluster's public gateway. A proxy that uses more memory is restarted (`OOMKilled`). With no limit, no container limit restarts it, but it can still be evicted when its node runs short of memory. It does not size the Envoy Gateway controller ([`envoy.memory.limit_in_mib`](#envoy-memory-limit-in-mib)) or the proxies of other Gateways. Must be greater than or equal to `envoy.proxy.memory.request_in_mib` when both are set.
 
 **Valid values:** `512` to `16384`
 
@@ -1389,7 +1389,7 @@ If new proxies stay `Pending`, keep restarting or are `OOMKilled`, the roll stop
 
 #### Rolling back the proxy sizes
 
-Clear the three `envoy.proxy.*` settings (remove them or set them to `null`), then deploy the cluster. The proxies go back to Envoy Gateway's defaults: a 100 millicores CPU request, a 512 MiB memory request and no memory limit.
+Clear the three `envoy.proxy.*` settings (remove them or set them to `null`), then deploy the cluster. With Terraform, set each one to `null` in `advanced_settings_json`: removing a key there does not reset it (see [Via Terraform](#via-terraform)). The proxies go back to Envoy Gateway's defaults: a 100 millicores CPU request, a 512 MiB memory request and no memory limit.
 
 The new-proxies-first roll applies only while at least one `envoy.proxy.*` setting is set. The cluster deploy that clears the last one rolls the proxies with the standard Kubernetes rolling update: up to 25% of the proxies may stop before their replacements are ready. Plan that cluster deploy in a quiet window.
 

@@ -6,7 +6,7 @@ description: "Block traffic between environments that share a cluster by deployi
 <Info>
 Qovery can isolate environments natively on managed EKS, AKS, GKE and Kapsule clusters, per environment (off by default): see [Environment network isolation](/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
 
-To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Before you delete the `tenant-isolation` Helm service, check that the services that must still connect (agents, webhooks, other environments) do: the native rules are not a copy of the chart's. Then delete the service and redeploy.
+To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Before you delete the `tenant-isolation` Helm service, give every connection the chart allowed (agents, webhooks, other environments) a native allow: `network.isolation.allowed_namespaces`, `network.isolation.allowed_cidrs` or `isolation_open_ports`. After you delete the service and redeploy, check that those connections still work.
 </Info>
 
 Each Qovery environment runs in its own Kubernetes namespace, but by default Kubernetes lets every pod reach every other pod in the cluster, whatever the namespace. When several environments share a cluster, one per customer in a multi-tenant setup for example, a service in one environment can call the internal endpoints of another.

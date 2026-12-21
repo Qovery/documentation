@@ -16496,7 +16496,7 @@ Source: https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/is
 <Info>
 Qovery can isolate environments natively on managed EKS, AKS, GKE and Kapsule clusters, per environment (off by default): see [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
 
-To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Before you delete the `tenant-isolation` Helm service, check that the services that must still connect (agents, webhooks, other environments) do: the native rules are not a copy of the chart's. Then delete the service and redeploy.
+To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Before you delete the `tenant-isolation` Helm service, give every connection the chart allowed (agents, webhooks, other environments) a native allow: `network.isolation.allowed_namespaces`, `network.isolation.allowed_cidrs` or `isolation_open_ports`. After you delete the service and redeploy, check that those connections still work.
 </Info>
 
 Each Qovery environment runs in its own Kubernetes namespace, but by default Kubernetes lets every pod reach every other pod in the cluster, whatever the namespace. When several environments share a cluster, one per customer in a multi-tenant setup for example, a service in one environment can call the internal endpoints of another.
@@ -57246,15 +57246,15 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
       -d "$BODY"
     ```
 
-    The body is, for example, `{"name": "production", "mode": "PRODUCTION", "isolated": true}`. Requiring `name` and `mode` on this call goes away in a later release.
+    The body is, for example, `{"name": "production", "mode": "PRODUCTION", "isolated": true}`. Requiring `name` and `mode` on this call goes away in a later release. This call doesn't apply to preview environments: they copy `isolated` and the open ports from their source environment when they are created, so turn isolation on in the source environment.
 
-    To keep some ports open to every source, add `isolation_open_ports` to the body:
+    To keep some ports open to every source, add `isolation_open_ports` to the body. The list you send replaces the current one, so this example keeps the existing entries and adds one:
 
     ```bash
     BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
       -H "Authorization: Token $QOVERY_API_TOKEN" \
       | jq -c --arg service_id "$SERVICE_ID" \
-        '{name, mode, isolated: true, isolation_open_ports: [{service_id: $service_id, port: 8443, protocol: "TCP"}]}')
+        '{name, mode, isolated: true, isolation_open_ports: (((.isolation_open_ports // []) | map({service_id, port, protocol})) + [{service_id: $service_id, port: 8443, protocol: "TCP"}] | unique)}')
     ```
 
     Then send it with the same `PUT` call. Sending `true` again on an isolated environment is accepted. When `isolation_open_ports` is absent, the current list is kept; `[]` clears it.

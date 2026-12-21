@@ -79235,6 +79235,14 @@ Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-env
 
 GET /environment/{environmentId}/status
 
+# Get environment network isolation status
+Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status
+
+GET /environment/{environmentId}/networkIsolationStatus
+
+Whether Qovery applies the environment's network isolation now and, when it doesn't, why. One environment per call; needs read access to its project.
+It under-reports: it says `APPLIED` only when the last successful deploy or restart applied the current rules.
+
 # Get environment statuses with services status
 Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-statuses-with-services-status
 
@@ -79794,9 +79802,11 @@ A policy api token carries two limits, and a request must pass both:
 
 Effective access is therefore the intersection of the policy and the role. When `role_id` is omitted, the token gets the organization admin role, so a policy that allows everything then grants full admin access. A token can never act as the Owner role.
 
+With `allowed_cidrs`, the token also works only from those client IP ranges: a request from any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
 Who can create one depends on the role requested: an organization owner or admin can create a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role or a custom role. Other callers are refused with 403.
 
-A token cannot be edited: its policy, role and expiry are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
+A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
 
 The generated token value is returned only in this response and cannot be retrieved afterwards.
 

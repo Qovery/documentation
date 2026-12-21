@@ -5,7 +5,7 @@ description: "Connect Slack to Qovery to get notified when deployments fail, ent
 
 ## Overview
 
-The Qovery Slack integration sends real-time notifications to your Slack channels when deployments fail, enter failure loops, or recover. You can configure notification rules to filter by project, environment, and environment type, and customize the message template with variables.
+The Qovery Slack integration sends real-time notifications to your Slack channels for deployment and cluster events. A notification rule is scoped to either environments, filtered by project, environment, and environment type, with a customizable failure message template, or to clusters, filtered by one or more clusters.
 
 Each notification includes actionable buttons to open the environment in the Qovery console, view deployment logs, mute notifications for 24 hours, or jump to notification settings.
 
@@ -28,9 +28,11 @@ Follow-up failures and recovery messages are grouped as thread replies to keep y
   <Step title="Create a notification rule">
     1. Click **Add notification rule**
     2. Choose which **Slack channel** receives the notifications
-    3. Filter by **project**, **environment**, and **environment type** (production, staging, development, preview)
-    4. Optionally customize the **failure message template** using variables
-    5. Save the rule
+    3. Choose the rule's **scope**: **Environments** to monitor deployments, or **Clusters** to monitor cluster-level events
+    4. For an environment-scoped rule, filter by **project**, **environment**, and **environment type** (production, staging, development, preview); for a cluster-scoped rule, filter by one or more **clusters** (leave empty to apply to all clusters in the organization)
+    5. Select which **events** trigger a notification (see [Notification types](#notification-types))
+    6. For an environment-scoped rule, optionally customize the **failure message template** using variables
+    7. Save the rule
 
     <Tip>
     Every public channel in your workspace is available. To use a private channel, invite the bot first by typing in the channel:
@@ -47,11 +49,27 @@ Follow-up failures and recovery messages are grouped as thread replies to keep y
 
 ## Notification types
 
+A notification rule is scoped to either **environments** or **clusters**; each scope has its own set of events.
+
+### Environment-scoped events
+
 | Notification | Description | Format |
 |-------|-------------|--------|
-| **Deployment failure** | Sent when a deployment fails | New message in the channel |
+| **Deployment failed** | Sent when a deployment fails | New message in the channel |
 | **Failure loop** | Sent when consecutive failures occur on the same environment | Thread reply on the original failure message |
-| **Recovery** | Sent when a deployment succeeds after a failure | Thread reply with duration since first failure |
+| **Recovered** | Sent when a deployment succeeds after a failure | Thread reply with duration since first failure |
+| **Deployment started** | Sent when a deployment starts | New message in the channel |
+| **Deployment cancelled** | Sent when a deployment is cancelled | New message in the channel |
+| **Deployment successful** | Sent when a deployment succeeds | New message in the channel |
+
+### Cluster-scoped events
+
+| Notification | Description |
+|-------|-------------|
+| **Deploy failed** | Sent when a cluster deployment fails |
+| **Deploy successful** | Sent when a cluster deployment succeeds |
+| **Invalid credentials** | Sent when the cluster's cloud provider credentials become invalid |
+| **Maintenance** | Sent for cluster maintenance events |
 
 ## Message template variables
 

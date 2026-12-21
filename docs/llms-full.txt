@@ -21896,10 +21896,6 @@ Qovery's own MCP server is added here automatically, organization-scoped and rea
 
 ## Domains
 
-<Info>
-  The **Domains** tab is not available to every organization yet.
-</Info>
-
 The **Domains** tab of your organization lists the custom domains of every project and environment. Only organization admins and owners can open it.
 
 - **New domain**: enter the domain, choose whether to generate a certificate and whether it is behind a CDN, then add one route per service. All the routes of a domain must be in the same environment. The modal shows the CNAME record to create.
@@ -37170,6 +37166,10 @@ For high availability:
   Persistent storage cannot be shared between replicas. For shared storage, use
   external services like S3 or blob storage.
 </Warning>
+
+<Info>
+  Once an application or container has been deployed, its storage can only grow: the minimum size in the Console is the currently configured size, and the maximum is the greater of 512 GiB or that size. The new size applies on the next deployment, and a storage increase cannot be undone from the Console.
+</Info>
 
 ### Ports
 
@@ -56152,7 +56152,7 @@ Source: https://www.qovery.com/docs/configuration/integrations/slack
 
 ## Overview
 
-The Qovery Slack integration sends real-time notifications to your Slack channels when deployments fail, enter failure loops, or recover. You can configure notification rules to filter by project, environment, and environment type, and customize the message template with variables.
+The Qovery Slack integration sends real-time notifications to your Slack channels for deployment and cluster events. A notification rule is scoped to either environments, filtered by project, environment, and environment type, with a customizable failure message template, or to clusters, filtered by one or more clusters.
 
 Each notification includes actionable buttons to open the environment in the Qovery console, view deployment logs, mute notifications for 24 hours, or jump to notification settings.
 
@@ -56175,9 +56175,11 @@ Follow-up failures and recovery messages are grouped as thread replies to keep y
   <Step title="Create a notification rule">
     1. Click **Add notification rule**
     2. Choose which **Slack channel** receives the notifications
-    3. Filter by **project**, **environment**, and **environment type** (production, staging, development, preview)
-    4. Optionally customize the **failure message template** using variables
-    5. Save the rule
+    3. Choose the rule's **scope**: **Environments** to monitor deployments, or **Clusters** to monitor cluster-level events
+    4. For an environment-scoped rule, filter by **project**, **environment**, and **environment type** (production, staging, development, preview); for a cluster-scoped rule, filter by one or more **clusters** (leave empty to apply to all clusters in the organization)
+    5. Select which **events** trigger a notification (see [Notification types](#notification-types))
+    6. For an environment-scoped rule, optionally customize the **failure message template** using variables
+    7. Save the rule
 
     <Tip>
     Every public channel in your workspace is available. To use a private channel, invite the bot first by typing in the channel:
@@ -56194,11 +56196,27 @@ Follow-up failures and recovery messages are grouped as thread replies to keep y
 
 ## Notification types
 
+A notification rule is scoped to either **environments** or **clusters**; each scope has its own set of events.
+
+### Environment-scoped events
+
 | Notification | Description | Format |
 |-------|-------------|--------|
-| **Deployment failure** | Sent when a deployment fails | New message in the channel |
+| **Deployment failed** | Sent when a deployment fails | New message in the channel |
 | **Failure loop** | Sent when consecutive failures occur on the same environment | Thread reply on the original failure message |
-| **Recovery** | Sent when a deployment succeeds after a failure | Thread reply with duration since first failure |
+| **Recovered** | Sent when a deployment succeeds after a failure | Thread reply with duration since first failure |
+| **Deployment started** | Sent when a deployment starts | New message in the channel |
+| **Deployment cancelled** | Sent when a deployment is cancelled | New message in the channel |
+| **Deployment successful** | Sent when a deployment succeeds | New message in the channel |
+
+### Cluster-scoped events
+
+| Notification | Description |
+|-------|-------------|
+| **Deploy failed** | Sent when a cluster deployment fails |
+| **Deploy successful** | Sent when a cluster deployment succeeds |
+| **Invalid credentials** | Sent when the cluster's cloud provider credentials become invalid |
+| **Maintenance** | Sent for cluster maintenance events |
 
 ## Message template variables
 
@@ -76241,14 +76259,14 @@ Source: https://www.qovery.com/docs/api-reference/alert-receivers/validate-exist
 
 POST /alert-receivers/{alertReceiverId}/validate
 
-Validate an existing alert receiver by sending a test message for example.
+Validate an existing alert receiver by sending a test message for example. Not available for `WEBHOOK` alert receivers, which answer 400.
 
 # Validate New Alert Receiver
 Source: https://www.qovery.com/docs/api-reference/alert-receivers/validate-new-alert-receiver
 
 POST /alert-receivers/validate
 
-Validate a future alert receiver by sending a test message.
+Validate a future alert receiver by sending a test message. Not available for `WEBHOOK` alert receivers, which answer 400.
 
 # Create alert rule
 Source: https://www.qovery.com/docs/api-reference/alert-rules/create-alert-rule
@@ -79458,9 +79476,11 @@ A policy api token carries two limits, and a request must pass both:
 
 Effective access is therefore the intersection of the policy and the role. When `role_id` is omitted, the token gets the organization admin role, so a policy that allows everything then grants full admin access. A token can never act as the Owner role.
 
+With `allowed_cidrs`, the token also works only from those client IP ranges: a request from any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
 Who can create one depends on the role requested: an organization owner or admin can create a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role or a custom role. Other callers are refused with 403.
 
-A token cannot be edited: its policy, role and expiry are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
+A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
 
 The generated token value is returned only in this response and cannot be retrieved afterwards.
 

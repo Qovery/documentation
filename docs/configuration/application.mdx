@@ -1039,6 +1039,10 @@ For high availability:
   external services like S3 or blob storage.
 </Warning>
 
+<Info>
+  Once an application or container has been deployed, its storage can only grow: the minimum size in the Console is the currently configured size, and the maximum is the greater of 512 GiB or that size. The new size applies on the next deployment, and a storage increase cannot be undone from the Console.
+</Info>
+
 ### Ports
 
 Configure network exposure for your application:

@@ -156,6 +156,10 @@ Configure basic environment properties:
 The cluster assignment is immutable after the environment is provisioned.
 </Info>
 
+### Network Isolation
+
+By default, environments that share a cluster can reach each other's pods. Turn on `isolated` for an environment to block new connections from other environments, through the API. See [Environment network isolation](/configuration/environment-network-isolation).
+
 ### Deployment Rules
 
 Set policies to reduce costs and control deployments. Learn more about [deployment rules](/configuration/deployment/overview) for cost optimization.

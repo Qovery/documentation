@@ -16493,6 +16493,12 @@ Source: https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/is
 
 > Block traffic between environments that share a cluster by deploying a NetworkPolicy as a Qovery Helm service
 
+<Info>
+Qovery can now isolate environments natively on managed EKS, AKS, GKE and Kapsule clusters: see [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
+
+To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Then delete the `tenant-isolation` Helm service and redeploy.
+</Info>
+
 Each Qovery environment runs in its own Kubernetes namespace, but by default Kubernetes lets every pod reach every other pod in the cluster, whatever the namespace. When several environments share a cluster, one per customer in a multi-tenant setup for example, a service in one environment can call the internal endpoints of another.
 
 This guide shows how to isolate environments from each other with a Kubernetes `NetworkPolicy`, deployed as a Helm service in each environment. You don't need any cluster-wide permission, and the policy follows the environment: it is cloned with it and deleted with it.
@@ -26656,6 +26662,63 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 **Default Value:** `null`
 
 ---
+
+## Network - Environment isolation
+
+<a id="network-isolation-new-environments-isolated"></a>
+
+### network.isolation.new_environments_isolated
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Whether environments created on this cluster start with `isolated: true`. Read only when an environment is created: changing it never changes existing environments. Clones and preview environments copy their source, and environments discovered by ArgoCD start with `false`. Saving `true` answers 400 on cluster kinds that don't support isolation (supported: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule), and when turned on while the cluster's engine doesn't apply isolation yet. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+
+**Default Value:** `false`
+
+<a id="network-isolation-disable-all-policies"></a>
+
+### network.isolation.disable_all_policies
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** The cluster-wide off switch for environment network isolation. When `true`, Qovery removes every isolation NetworkPolicy it created on the cluster at the next cluster deploy, and at each environment's next deploy or restart, whatever the environment's `isolated` says. Also available on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+
+**Default Value:** `false`
+
+<a id="network-isolation-allowed-namespaces"></a>
+
+### network.isolation.allowed_namespaces
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `array of strings`
+
+**Description:** Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. At most 50 entries. Saving the list answers 400 on a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed), or a name in the form of a Qovery environment namespace. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+
+**Default Value:** `[]`
+
+<a id="network-isolation-allowed-cidrs"></a>
+
+### network.isolation.allowed_cidrs
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `array of strings`
+
+**Description:** IP ranges, IPv4 or IPv6 in canonical CIDR notation, allowed to open connections to isolated environments. At most 50 entries. Saving the list answers 400 on a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96`, and on EKS a range that overlaps the cluster's VPC range. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+
+<Warning>
+Don't list a range that holds the cluster's nodes, pods or services.
+</Warning>
+
+**Default Value:** `[]`
+
+---
+
 ## Network - Gateway API
 
 <a id="k8s.deploy_api_gateway"></a>
@@ -35734,6 +35797,10 @@ Configure basic environment properties:
 <Info>
 The cluster assignment is immutable after the environment is provisioned.
 </Info>
+
+### Network Isolation
+
+By default, environments that share a cluster can reach each other's pods. Turn on `isolated` for an environment to block new connections from other environments, through the API. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
 
 ### Deployment Rules
 
@@ -57090,6 +57157,245 @@ Forks created before November 20, 2026 run NGINX 1.21.5. Update them to 1.30.7 o
 
   <Card title="Custom Domains" icon="globe" href="https://www.qovery.com/docs/configuration/application#custom-domains">
     Configure custom domains for your applications
+  </Card>
+</CardGroup>
+
+# Environment network isolation
+Source: https://www.qovery.com/docs/configuration/environment-network-isolation
+
+> Block new connections from other environments of the same cluster to an environment's pods.
+
+Environments that share a cluster can reach each other's pods by default, whatever their namespace. With `isolated` turned on for an environment, Qovery applies Kubernetes NetworkPolicies to the environment's namespace that block new incoming connections from other environments. Traffic from the environment's own pods, from Qovery's own components and from your public URLs keeps flowing.
+
+Isolation covers ingress only: traffic leaving the environment is not touched. It is **off by default everywhere**. Existing environments never change; you turn it on per environment.
+
+```mermaid
+flowchart LR
+    Internet((Internet)) --> GW[Qovery gateway<br/>namespace qovery]
+    GW --> A1
+    GW --> B1
+    subgraph A[Environment A, isolated]
+        A1[service] <--> A2[service]
+    end
+    subgraph B[Environment B, isolated]
+        B1[service] <--> B2[service]
+    end
+    A2 -. blocked .-x B1
+    B2 -. blocked .-x A1
+    style GW fill:#642DFF,color:#fff
+    style A fill:#D8CBFF
+    style B fill:#D8CBFF
+```
+
+<Info>
+This page covers the isolation Qovery applies for you. To isolate environments on a cluster it doesn't cover, or if you prefer to manage the policy yourself, see [Isolate environments with Kubernetes NetworkPolicies](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies).
+</Info>
+
+## What is allowed
+
+An isolated environment accepts new connections to its pods only from these sources:
+
+| Source | Why it is allowed |
+|--------|-------------------|
+| Pods of the same environment (the same namespace) | Your services keep talking to each other |
+| Qovery's own components, selected by namespace and pod labels, not as whole namespaces: the cluster gateway (namespace `qovery`), the NGINX ingress controller (`nginx-ingress`), Prometheus (`prometheus`) and the KEDA operator (`kube-system` or `qovery`) | Public HTTP and gRPC traffic through the gateway, metrics and autoscaling keep working |
+| The namespaces and IP ranges listed in the cluster settings [`network.isolation.allowed_namespaces`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-isolation-allowed-namespaces) and [`network.isolation.allowed_cidrs`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-isolation-allowed-cidrs) | Agents such as a monitoring agent, and known networks |
+| Any source, on each service's public TCP and UDP ports | L4 load balancer traffic comes from no namespace, so these ports are opened by port number |
+| Any source, on the container ports listed in the environment's `isolation_open_ports`, on that service's pods only | Ports that must take connections from outside the environment without being public |
+
+Everything else is blocked, including pods of other environments and agents in other namespaces that are not listed. Egress is untouched.
+
+Public HTTP and gRPC ports arrive through the gateway and need nothing: only L4 (TCP and UDP) ports are opened by port.
+
+<Note>
+Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that selects every pod of the environment. For each service with public TCP or UDP ports or listed open ports, it adds `qovery-environment-isolation-<service id>`. Both carry the labels `qovery.com/network-isolation=environment` and `app.kubernetes.io/managed-by=qovery`. Qovery never touches your own NetworkPolicies. Kubernetes adds up the allowed sources of every policy that selects a pod, so yours and Qovery's combine.
+</Note>
+
+## Before you start
+
+- **Ingress only.** Egress is unchanged.
+- **Supported clusters.** Managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule. Self-managed and EKS Anywhere clusters are not supported: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
+- **Catalog-managed clusters.** Only the environment's own rules and open ports are applied. The cluster's allowed namespaces and ranges are not (status reason `BASE_POLICY_ONLY`).
+- **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on answers 400, and the status reads `ARGOCD_DISCOVERED`.
+- **Limits.** At most 10 open ports per environment and at most 50 entries in each allowed list. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
+- **Changes apply at the next deploy or restart**, never by themselves.
+- **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Update the engine, then retry. For an engine managed by Qovery, wait or ask Qovery; the deployment log says how to update the engine in your case.
+- **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
+- **Where to set it.** There is no Console screen, CLI flag or Terraform field for the environment setting yet: you set it through the API. The cluster settings are available in the cluster advanced settings (Console, API and Terraform).
+
+## Turn it on
+
+<Steps>
+  <Step title="Allow your agents (optional)">
+    If an agent in its own namespace, such as a monitoring agent, must reach the environment, add its namespace to `network.isolation.allowed_namespaces` in the cluster advanced settings. Add trusted IP ranges to `network.isolation.allowed_cidrs`. See [Cluster advanced settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings#configuring-cluster-advanced-settings) for how to set them.
+  </Step>
+
+  <Step title="Turn on isolation">
+    Call [`PUT /environment/{environmentId}`](https://www.qovery.com/docs/api-reference/environment-main-calls/edit-an-environment) with `isolated` set to `true`. Add `isolation_open_ports` if some ports must stay open to every source:
+
+    ```bash
+    curl -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
+      -H "Authorization: Token $QOVERY_API_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "isolated": true,
+        "isolation_open_ports": [
+          { "service_id": "<service id>", "port": 8443, "protocol": "TCP" }
+        ]
+      }'
+    ```
+
+    Sending `true` again on an isolated environment is accepted. When `isolation_open_ports` is absent, the current list is kept; `[]` clears it.
+  </Step>
+
+  <Step title="Deploy or restart the environment">
+    The rules are applied by the deployment. Until then the status reads `PENDING_REDEPLOY`.
+  </Step>
+
+  <Step title="Read the status">
+    Call [`GET /environment/{environmentId}/networkIsolationStatus`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status):
+
+    ```bash
+    curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/networkIsolationStatus" \
+      -H "Authorization: Token $QOVERY_API_TOKEN"
+    ```
+
+    Expect:
+
+    ```json
+    { "isolated": true, "state": "APPLIED", "reason": null }
+    ```
+  </Step>
+
+  <Step title="Check the result">
+    A pod in another environment of the cluster now times out when it calls this environment's services. Your own services and your public URLs keep working.
+  </Step>
+</Steps>
+
+To turn it off, send `{"isolated": false}` and redeploy. Cross-environment traffic comes back.
+
+### New environments
+
+The cluster setting `network.isolation.new_environments_isolated` (default `false`) decides whether new environments start isolated. It is read once, when the environment is created. Clones and preview environments copy their source, and environments discovered by ArgoCD start with `false`. Creating an environment also accepts `isolated` explicitly.
+
+## Settings reference
+
+### Environment (API)
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `isolated` | boolean | Asks for isolation. Absent on edit: the current value is kept. Absent on create: the value comes from `network.isolation.new_environments_isolated`. Turning it on answers 400 while the cluster's engine doesn't apply isolation yet, and on an environment with apps discovered by ArgoCD. |
+| `isolation_open_ports` | array, at most 10 | Container ports opened to every source that can reach the service's pods, as `{service_id, port, protocol}`. `port` is 1-65535, `protocol` is `TCP` or `UDP`, and `service_id` must be a service of this environment, otherwise the call answers 400. A repeated entry is kept once. A service's public TCP and UDP ports are already open: list only the others. Used only while the environment is isolated. |
+
+### Cluster advanced settings
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `network.isolation.new_environments_isolated` | `false` | Whether new environments start isolated. Answers 400 when set to `true` on a cluster kind that doesn't support isolation, and when turned on before the engine applies isolation. Not used on catalog-managed clusters. |
+| `network.isolation.disable_all_policies` | `false` | The kill switch. Removes every isolation NetworkPolicy Qovery created, at the next cluster deploy and at each environment's next deploy or restart, whatever `isolated` says. Also available on catalog-managed clusters. |
+| `network.isolation.allowed_namespaces` | `[]` | Namespaces whose pods may open connections to isolated environments, 50 entries at most. Refused: a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed) and a name in the form of a Qovery environment namespace. Not used on catalog-managed clusters. |
+| `network.isolation.allowed_cidrs` | `[]` | IP ranges allowed to open connections to isolated environments, 50 entries at most, in canonical CIDR notation. Refused: a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96` (list IPv4 ranges in IPv4 notation) and, on EKS, a range that overlaps the cluster's VPC range. Not used on catalog-managed clusters. |
+
+<Warning>
+Don't list a range that holds the cluster's nodes, pods or services in `network.isolation.allowed_cidrs`. On providers other than EKS, and on a cluster in your own VPC, Qovery doesn't know every range the cluster uses. On AWS, the engine checks the VPC overlap again, and an isolated deploy fails on an entry it refuses.
+</Warning>
+
+See [Cluster advanced settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-environment-isolation) for how to set them.
+
+## Status
+
+[`GET /environment/{environmentId}/networkIsolationStatus`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status) tells whether Qovery applies the environment's isolation now and, when it doesn't, why. It needs read access to the environment's project and returns one environment per call.
+
+The status under-reports. `APPLIED` means the last successful deploy or restart applied the current rules, with an engine that applies them. It is not a live check of the cluster.
+
+| State | Reason | Meaning | What to do |
+|-------|--------|---------|------------|
+| `APPLIED` | `null` | Every rule is applied. | Nothing. |
+| `APPLIED` | `BASE_POLICY_ONLY` | Catalog-managed cluster: the environment's rules and open ports are applied, the cluster's allowed namespaces and ranges are not. | Nothing. List ports that must stay reachable in `isolation_open_ports`. |
+| `NOT_APPLIED` | `ISOLATION_OFF` | `isolated` is false and nothing is left to remove. | Turn `isolated` on if you want isolation. |
+| `NOT_APPLIED` | `KILL_SWITCH_ON` | `network.isolation.disable_all_policies` is on. | Turn the kill switch off, then redeploy. |
+| `PENDING_REDEPLOY` | `KILL_SWITCH_ON` | The kill switch is on and the policies are not removed yet. | Redeploy the cluster, or the environment. |
+| `NOT_APPLIED` | `CLUSTER_NOT_SUPPORTED` | The cluster kind doesn't support isolation. | Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies). |
+| `NOT_APPLIED` | `ARGOCD_DISCOVERED` | The environment has apps discovered by ArgoCD. Their workloads can run outside the environment's namespace, where isolation doesn't reach. This reason wins over every other one when `isolated` is true on a supported cluster. | Isolation is not applied to this environment's apps. |
+| `PENDING_REDEPLOY` | `NEVER_DEPLOYED` | No deploy or restart since the environment was created. | Deploy the environment. |
+| `PENDING_REDEPLOY` | `SETTINGS_CHANGED` | `isolated`, the open ports or the cluster's isolation settings changed since the last deploy or restart. Also shown while old rules are being removed after a turn-off. | Deploy or restart the environment. |
+| `PENDING_REDEPLOY` | `LAST_DEPLOYMENT_FAILED` | The last deploy or restart failed. | Fix the failed deployment, then redeploy. |
+| `PENDING_REDEPLOY` | `ENGINE_OUTDATED` | The last deploy or restart ran on an engine that doesn't apply isolation. | Update the engine, then redeploy. The deployment log says how. |
+| `UNKNOWN` | `ENGINE_VERSION_UNKNOWN` | The engine version of the last deploy can't be compared. | Contact Qovery support. |
+
+## Troubleshooting
+
+Start with the status, then look at the policies of the environment. To find the environment's namespace, see [Find your application namespace](https://www.qovery.com/docs/configuration/connect-to-cluster#find-your-application-namespace).
+
+```bash
+kubectl get networkpolicy -n <namespace> -l qovery.com/network-isolation=environment
+kubectl describe networkpolicy qovery-environment-isolation -n <namespace>
+```
+
+<AccordionGroup>
+  <Accordion title="A monitoring or logging agent can't reach the services">
+    **Cause:** the agent (Datadog, an APM collector and so on) runs in its own namespace, which isolation blocks.
+
+    **Fix:** add its namespace to `network.isolation.allowed_namespaces`, then redeploy.
+  </Accordion>
+
+  <Accordion title="An admission webhook served from the environment times out">
+    **Symptom:** `failed calling webhook ... context deadline exceeded`.
+
+    **Cause:** the Kubernetes API server calls the webhook from outside the environment, which isolation blocks.
+
+    **Fix:** add the webhook's container port (the `targetPort` of its Service, as a number) to `isolation_open_ports` for that service, then redeploy. The port opens to every source: the webhook must use TLS and must not trust its caller.
+  </Accordion>
+
+  <Accordion title="A service in another environment must call this one">
+    **Cause:** other environments are blocked by design.
+
+    **Fix:** add the target service's container port to `isolation_open_ports`. It opens to every source that can reach the service's pods. Or put both services in the same environment.
+  </Accordion>
+
+  <Accordion title="A public TCP or UDP port stopped answering">
+    **Cause:** a public L4 port is open by itself, so the port is probably not declared public on the service, or the environment was not redeployed.
+
+    **Fix:** check that the port is declared public on the service, redeploy the environment, and read the status.
+  </Accordion>
+
+  <Accordion title="Turning isolation on answers 400">
+    **Cause:** the cluster's engine doesn't apply isolation yet, the environment has apps discovered by ArgoCD, or the cluster kind is not supported.
+
+    **Fix:** read the message in the answer and see [Before you start](#before-you-start).
+  </Accordion>
+
+  <Accordion title="An isolated deploy fails">
+    **Cause:** a service has more than 24 port and protocol pairs (public ports plus listed ports), or an allowed range is refused by the engine.
+
+    **Fix:** the deployment log names the cause. Remove ports from `isolation_open_ports` or fix the range, then redeploy.
+  </Accordion>
+</AccordionGroup>
+
+### Remove every isolation policy (kill switch)
+
+To remove every isolation NetworkPolicy Qovery created on a cluster, set `network.isolation.disable_all_policies` to `true`, then redeploy the cluster, or each environment. The status reads `KILL_SWITCH_ON`. To restore isolation, set it back to `false` and redeploy.
+
+To remove isolation from one environment only, send `{"isolated": false}` and redeploy that environment.
+
+### Contact Qovery support
+
+Send the environment ID, the response of the status route and the output of the `kubectl get networkpolicy` command above.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Isolate environments with NetworkPolicies" icon="shield" href="https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies">
+    The Helm service approach, for clusters native isolation doesn't cover.
+  </Card>
+  <Card title="Cluster advanced settings" icon="gear" href="https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-environment-isolation">
+    The `network.isolation.*` settings.
+  </Card>
+  <Card title="Environment" icon="layer-group" href="https://www.qovery.com/docs/configuration/environment">
+    Create and configure environments.
+  </Card>
+  <Card title="Get environment network isolation status" icon="brackets-curly" href="https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status">
+    API reference of the status route.
   </Card>
 </CardGroup>
 
@@ -79005,6 +79311,14 @@ Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-env
 
 GET /environment/{environmentId}/status
 
+# Get environment network isolation status
+Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status
+
+GET /environment/{environmentId}/networkIsolationStatus
+
+Whether Qovery applies the environment's network isolation now and, when it doesn't, why. One environment per call; needs read access to its project.
+It under-reports: it says `APPLIED` only when the last successful deploy or restart applied the current rules.
+
 # Get environment statuses with services status
 Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-statuses-with-services-status
 
@@ -79564,9 +79878,11 @@ A policy api token carries two limits, and a request must pass both:
 
 Effective access is therefore the intersection of the policy and the role. When `role_id` is omitted, the token gets the organization admin role, so a policy that allows everything then grants full admin access. A token can never act as the Owner role.
 
+With `allowed_cidrs`, the token also works only from those client IP ranges: a request from any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
 Who can create one depends on the role requested: an organization owner or admin can create a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role or a custom role. Other callers are refused with 403.
 
-A token cannot be edited: its policy, role and expiry are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
+A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
 
 The generated token value is returned only in this response and cannot be retrieved afterwards.
 

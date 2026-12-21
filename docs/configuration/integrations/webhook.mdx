@@ -223,7 +223,7 @@ By default, `externalURL` and each alert's `generatorURL` point to Alertmanager 
 - **Answer**: reply with a `2xx` status. Alertmanager retries after a `5xx` answer, a network error or a timeout. Any other answer fails the notification without a retry.
 - **Timeout**: 10 seconds per request.
 - **Redirects**: not followed. A `3xx` answer fails the notification.
-- **Duplicates**: your cluster runs two Alertmanager replicas, and both can send the same notification, for example while one restarts. Make your endpoint tolerate duplicates, for example by keying on `groupKey`, `status` and each alert's `fingerprint` and `startsAt`. Expire each key well before the 12-hour repeat interval, for example after an hour: the reminder for an alert that still fires carries the same values, and a key kept for good drops it.
+- **Duplicates**: your cluster runs two Alertmanager replicas, and both can send the same notification, for example while one restarts. Make your endpoint tolerate duplicates, for example by keying each alert on `groupKey` and the alert's own `fingerprint`, `startsAt` and `status`. Use the alert's `status`, not the message's: when one of two alerts resolves, the message stays `firing`, so a key on the message's `status` drops that resolution. Expire each key well before the 12-hour repeat interval, for example after an hour: the reminder for an alert that still fires carries the same values, and a key kept for good drops it.
 
 ## Support
 

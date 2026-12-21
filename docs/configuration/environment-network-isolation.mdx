@@ -57,9 +57,9 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 - **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on answers 400, and the status reads `ARGOCD_DISCOVERED`.
 - **Limits.** At most 10 open ports per environment and at most 50 entries in each allowed list. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
 - **Changes apply at the next deploy or restart**, never by themselves.
-- **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Update the engine, then retry. For an engine managed by Qovery, wait or ask Qovery; the deployment log says how to update the engine in your case.
+- **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Retry once Qovery has updated the engine; the message says what it waits for.
 - **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
-- **Where to set it.** There is no Console screen, CLI flag or Terraform field for the environment setting yet: you set it through the API. The cluster settings are available in the cluster advanced settings (Console, API and Terraform).
+- **Where to set it.** There is no Console screen, CLI flag or Terraform field for the environment setting: you set it through the API. The cluster settings are available in the cluster advanced settings (Console, API and Terraform).
 
 ## Turn it on
 
@@ -154,7 +154,7 @@ The status under-reports. `APPLIED` means the last successful deploy or restart 
 | `NOT_APPLIED` | `KILL_SWITCH_ON` | `network.isolation.disable_all_policies` is on. | Turn the kill switch off, then redeploy. |
 | `PENDING_REDEPLOY` | `KILL_SWITCH_ON` | The kill switch is on and the policies are not removed yet. | Redeploy the cluster, or the environment. |
 | `NOT_APPLIED` | `CLUSTER_NOT_SUPPORTED` | The cluster kind doesn't support isolation. | Use the [Helm guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies). |
-| `NOT_APPLIED` | `ARGOCD_DISCOVERED` | The environment has apps discovered by ArgoCD. Their workloads can run outside the environment's namespace, where isolation doesn't reach. This reason wins over every other one when `isolated` is true on a supported cluster. | Isolation is not applied to this environment's apps. |
+| `NOT_APPLIED` | `ARGOCD_DISCOVERED` | The environment has apps discovered by ArgoCD. Their workloads can run outside the environment's namespace, where isolation doesn't reach. This reason wins over every other one when `isolated` is true on a supported cluster. | None in Qovery: isolation doesn't apply to environments with ArgoCD-discovered apps. |
 | `PENDING_REDEPLOY` | `NEVER_DEPLOYED` | No deploy or restart since the environment was created. | Deploy the environment. |
 | `PENDING_REDEPLOY` | `SETTINGS_CHANGED` | `isolated`, the open ports or the cluster's isolation settings changed since the last deploy or restart. Also shown while old rules are being removed after a turn-off. | Deploy or restart the environment. |
 | `PENDING_REDEPLOY` | `LAST_DEPLOYMENT_FAILED` | The last deploy or restart failed. | Fix the failed deployment, then redeploy. |

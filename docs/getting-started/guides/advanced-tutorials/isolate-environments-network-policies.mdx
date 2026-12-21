@@ -4,7 +4,7 @@ description: "Block traffic between environments that share a cluster by deployi
 ---
 
 <Info>
-Qovery can now isolate environments natively on managed EKS, AKS, GKE and Kapsule clusters: see [Environment network isolation](/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
+Qovery isolates environments natively on managed EKS, AKS, GKE and Kapsule clusters: see [Environment network isolation](/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
 
 To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Then delete the `tenant-isolation` Helm service and redeploy.
 </Info>

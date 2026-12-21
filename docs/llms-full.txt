@@ -26934,13 +26934,13 @@ The `envoy.proxy.*` settings are not available on clusters deployed from the sel
 
 **Type:** `integer`
 
-**Description:** CPU request, in millicores, of each Envoy proxy of the cluster's public gateway. The proxy autoscaler measures CPU use against this request, so it also sets how much traffic a proxy takes before a new one starts: see [Sizing the Envoy proxies](#sizing-the-envoy-proxies). It does not size the Envoy Gateway controller ([`envoy.vcpu.request_in_milli_cpu`](#envoy-vcpu-request-in-milli-cpu)) or the proxies of other Gateways. The proxies have no CPU limit.
+**Description:** CPU request, in millicores, of each Envoy proxy of the cluster's public gateway. Unless only the autoscaler's memory threshold is set, the proxy autoscaler measures CPU use against this request, so it also sets how much traffic a proxy takes before a new one starts: see [Sizing the Envoy proxies](#sizing-the-envoy-proxies). It does not size the Envoy Gateway controller ([`envoy.vcpu.request_in_milli_cpu`](#envoy-vcpu-request-in-milli-cpu)) or the proxies of other Gateways. The proxies have no CPU limit.
 
 **Valid values:** `100` to `4000`
 
 **Default Value:** `null` (Envoy Gateway's default request of 100 millicores)
 
-**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready.
+**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready. Clearing the last `envoy.proxy.*` setting uses the standard rolling update instead: see [Rolling back the proxy sizes](#rolling-back-the-proxy-sizes).
 
 <a id="envoy-proxy-memory-request-in-mib"></a>
 
@@ -26956,7 +26956,7 @@ The `envoy.proxy.*` settings are not available on clusters deployed from the sel
 
 **Default Value:** `null` (Envoy Gateway's default request of 512 MiB)
 
-**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready.
+**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready. Clearing the last `envoy.proxy.*` setting uses the standard rolling update instead: see [Rolling back the proxy sizes](#rolling-back-the-proxy-sizes).
 
 <a id="envoy-proxy-memory-limit-in-mib"></a>
 
@@ -26972,13 +26972,13 @@ The `envoy.proxy.*` settings are not available on clusters deployed from the sel
 
 **Default Value:** `null` (no memory limit)
 
-**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready.
+**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready. Clearing the last `envoy.proxy.*` setting uses the standard rolling update instead: see [Rolling back the proxy sizes](#rolling-back-the-proxy-sizes).
 
 #### Sizing the Envoy proxies
 
 Each `envoy.proxy.*` setting works alone: a setting left unset keeps Envoy Gateway's default while the others are set. A memory limit set alone, for example, keeps the 100 millicores CPU request and the 512 MiB memory request.
 
-- **CPU request.** When neither autoscaler threshold is set, the autoscaler targets 80% of the CPU request: it runs about one proxy for every 0.8 x the CPU request of CPU use. At the default 100 millicores, that is one proxy per 80 millicores of use, so proxies that use 1 vCPU in total run about 13; at 500 millicores, about 3. With [`envoy.hpa.cpu_average_utilization_percentage_threshold`](#envoy-hpa-cpu-average-utilization-percentage-threshold) set, use its value instead of 0.8.
+- **CPU request.** When neither autoscaler threshold is set, the autoscaler targets 80% of the CPU request: it runs about one proxy for every 0.8 x the CPU request of CPU use. At the default 100 millicores, that is one proxy per 80 millicores of use, so proxies that use 1 vCPU in total run about 13; at 500 millicores, about 3. With [`envoy.hpa.cpu_average_utilization_percentage_threshold`](#envoy-hpa-cpu-average-utilization-percentage-threshold) set, use its value instead of 0.8. With only [`envoy.hpa.memory_average_utilization_percentage_threshold`](#envoy-hpa-memory-average-utilization-percentage-threshold) set, the autoscaler scales on memory alone, and the CPU request no longer sets the number of proxies.
 - **Memory.** Read the memory the proxies use at peak traffic (their working set, command below). Set `envoy.proxy.memory.request_in_mib` close to it, and `envoy.proxy.memory.limit_in_mib` at twice it or more: a limit close to the working set restarts proxies under load. A request below what the proxies really use makes them among the first pods Kubernetes evicts when a node runs short of memory.
 - **Many proxies.** Raising a request on a cluster that runs many proxies briefly adds nodes: every proxy is replaced at the new size before the autoscaler lowers their number.
 
@@ -26987,7 +26987,7 @@ Each `envoy.proxy.*` setting works alone: a setting left unset keeps Envoy Gatew
 After the cluster deploy, list the proxies:
 
 ```bash
-kubectl -n qovery get pods -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway
+kubectl -n qovery get pods -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway,gateway.envoyproxy.io/owning-gateway-namespace=qovery
 ```
 
 The roll is done when every proxy is `Running` with all its containers ready, and no restart count grows. To read the values a proxy runs with, or why it restarted:
@@ -26996,10 +26996,10 @@ The roll is done when every proxy is `Running` with all its containers ready, an
 kubectl -n qovery describe pod <proxy pod name>
 ```
 
-In the `envoy` container, `Requests` and `Limits` show the values, and `Last State: Terminated` with `Reason: OOMKilled` means the memory limit is too low. To read the memory the proxies use:
+In the `envoy` container, `Requests` and `Limits` show the values, and `Last State: Terminated` with `Reason: OOMKilled` means the memory limit is too low. To read the memory the proxies use, look at the `envoy` rows, the container the memory limit applies to:
 
 ```bash
-kubectl -n qovery top pods -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway
+kubectl -n qovery top pods --containers -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway,gateway.envoyproxy.io/owning-gateway-namespace=qovery
 ```
 
 If new proxies stay `Pending`, keep restarting or are `OOMKilled`, the roll stops there: the old proxies keep serving traffic, and the cluster deploy does not report it. Fix or clear the value, then deploy the cluster again.

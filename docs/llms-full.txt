@@ -21825,7 +21825,7 @@ To delete an organization:
 
 Manage your organization's billing and subscription:
 
-- **View Invoices**: Access all past and current invoices
+- **View Invoices**: Access all past and current invoices. An invoice credited by Qovery shows the credited amount and one line per credit note, both in the invoices list and in the invoice details
 - **Payment Methods**: Add or update credit cards and payment details
 - **Subscription**: Upgrade or downgrade your plan
 - **Usage**: Monitor resource usage and costs
@@ -21837,6 +21837,10 @@ When you create an organization or add a payment card, you must provide your bil
 </Info>
 
 For pricing details, visit the [pricing page](https://www.qovery.com/pricing).
+
+### Promo Codes
+
+On the billing settings page, billing roles can redeem a promo code under **Redeem a code**: enter the code and **Check code** to preview what it gives (plan, discount, how long it runs and what happens after), then **Redeem** to apply it. Once redeemed, an **Active promotion** card shows the same details until the offer ends. A refused code shows the reason in plain words.
 
 ## Agents
 
@@ -38139,6 +38143,56 @@ Control when deployments should be triggered:
 - **File path filters**: Deploy only when specific files change
 - **Branch filters**: Deploy only from specific branches
 
+## KEDA Jobs (Event-Driven)
+
+Instead of a cron schedule, a job can be triggered by [KEDA](https://keda.sh) through a `ScaledJob`: KEDA polls one or more scalers (a queue, a stream, a metric, ...) and starts one Kubernetes Job per pending event, up to a maximum number running at the same time. This is the same KEDA integration used for [event-driven autoscaling of applications and containers](https://www.qovery.com/docs/configuration/application#event-driven-autoscaling-with-keda): the scaler types, metadata and authentication are the same.
+
+<Info>
+KEDA must be enabled on the job's cluster. See [Event-Driven Autoscaling with KEDA](https://www.qovery.com/docs/configuration/application#event-driven-autoscaling-with-keda) for how to enable it.
+</Info>
+
+<Tabs>
+  <Tab title="Console">
+    When creating a new job, under **When should this job run?**, choose **On queue or metric activity (KEDA)** instead of **On a schedule (Cron)**. This option is disabled until KEDA is enabled on the environment's cluster.
+
+    Configure:
+    - **Polling interval (seconds)**: How often KEDA checks the scalers for pending events. Default: 30 seconds.
+    - **Max parallel jobs**: Maximum number of jobs running at the same time. KEDA starts one job per pending event.
+    - **Min jobs kept running** (optional): Jobs kept running even without events; the job's code must then wait for work instead of exiting. Default: 0.
+    - **Successful jobs kept** / **Failed jobs kept** (optional): Finished jobs kept for inspection. Default: 1 each.
+    - **Scaling strategy**: How KEDA counts the jobs to start from the pending events and the jobs already running (`Default`, `Accurate` or `Eager`).
+    - **Multiple scalers calculation**: How the pending events of several scalers are combined (`Max`, `Min`, `Average` or `Sum`). Default: `Max`.
+    - One or more **scalers**, configured the same way as for [application and container KEDA autoscaling](https://www.qovery.com/docs/configuration/application#scaler-configuration).
+
+    An existing job's **Settings** > **Configuration** page lets you switch its trigger between **Cron schedule** and **Event-driven (KEDA)** with the **Run this job** field. Switching a KEDA job back to a cron schedule deletes its KEDA settings and scalers on save.
+  </Tab>
+
+  <Tab title="API">
+    Fill only `schedule.keda` in the job payload, instead of `schedule.cronjob`. `max_replica_count` and `scalers` are required:
+
+    ```json
+    "schedule": {
+      "keda": {
+        "polling_interval_seconds": 30,
+        "max_replica_count": 5,
+        "min_replica_count": 0,
+        "scaling_strategy": "DEFAULT",
+        "multiple_scalers_calculation": "MAX",
+        "scalers": [
+          {
+            "scaler_type": "REPLACE_WITH_SCALER_TYPE",
+            "role": "REPLACE_WITH_ROLE",
+            "metadata": {}
+          }
+        ]
+      }
+    }
+    ```
+
+    `schedule.keda` cannot be combined with `schedule.cronjob`, `on_start`, `on_stop` or `on_delete`. Moving the job to another schedule deletes these settings. KEDA must be enabled on the cluster of the job's environment, otherwise the request is refused.
+  </Tab>
+</Tabs>
+
 ## Force Run
 
 Manually trigger a Cron Job execution outside its schedule:
@@ -50705,11 +50759,11 @@ The **Deploy by version** action, in the environment actions menu, deploys a spe
 
 The action opens a modal that lists the services of the environment in two groups, **outdated services** and **up to date services**. For each service, the modal shows the version currently deployed, then a version selector:
 
-- Outdated services are preselected, with the latest available version chosen. Use **Select all** or **Unselect all** to change the selection of the outdated services.
+- Outdated services are preselected, with the latest available version chosen. The preselected version is never older than the one currently deployed. Use **Select all** or **Unselect all** to change the selection of the outdated services.
 - Changing the version of a service selects it. You can also select an up to date service to deploy another version of it.
 - The button at the bottom of the modal shows the number of selected services, for example **Update 3 services**. Click it to deploy the selected services at the versions you chose.
 
-The version is a git commit for services deployed from a Git repository, an image tag for container images, and a chart version for Helm charts deployed from a Helm repository. A container image tagged `latest` cannot be selected, to ensure consistent deployments.
+The version is a git commit for services deployed from a Git repository, an image tag for container images, and a chart version for Helm charts deployed from a Helm repository. For container images, you can also type a tag that is not in the list. A container image tagged `latest` cannot be selected, to ensure consistent deployments.
 
 Some services cannot be selected:
 

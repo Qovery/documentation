@@ -16720,7 +16720,8 @@ The shell runs in your service's container, so the image needs `curl` (or `wget`
 
 If you followed Step 3, also check:
 
-- Each public TCP or UDP endpoint still answers from outside the cluster, for example with `nc -vz <public-host> <public-port>` (add `-u` for UDP).
+- Each public TCP endpoint still accepts connections from outside the cluster, for example with `nc -vz <public-host> <public-port>`.
+- Each public UDP endpoint still answers from outside the cluster: send it a request with a client for its protocol and check that you get the expected reply. `nc -uz` reports success whether or not the service answers, so it proves nothing for UDP.
 - A request that goes through the admission webhook still succeeds, for example a server-side dry run of a resource it validates: `kubectl apply --dry-run=server -f <manifest>`.
 
 ## Optional: Restrict Outgoing Traffic

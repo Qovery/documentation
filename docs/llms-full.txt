@@ -16494,7 +16494,7 @@ Source: https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/is
 > Block traffic between environments that share a cluster by deploying a NetworkPolicy as a Qovery Helm service
 
 <Info>
-Qovery isolates environments natively on managed EKS, AKS, GKE and Kapsule clusters: see [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
+Qovery can isolate environments natively on managed EKS, AKS, GKE and Kapsule clusters, per environment (off by default): see [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
 
 To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Then delete the `tenant-isolation` Helm service and redeploy.
 </Info>
@@ -26697,7 +26697,7 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 
 **Type:** `array of strings`
 
-**Description:** Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. At most 50 entries. Saving the list answers 400 on a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed), or a name in the form of a Qovery environment namespace. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+**Description:** Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. At most 50 entries. Saving the list answers 400 on more than 50 entries, the same name twice, a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed), or a name in the form of a Qovery environment namespace. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
 
 **Default Value:** `[]`
 
@@ -26709,7 +26709,7 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 
 **Type:** `array of strings`
 
-**Description:** IP ranges, IPv4 or IPv6 in canonical CIDR notation, allowed to open connections to isolated environments. At most 50 entries. Saving the list answers 400 on a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96`, and on EKS a range that overlaps the cluster's VPC range. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+**Description:** IP ranges, IPv4 or IPv6 in canonical CIDR notation, allowed to open connections to isolated environments. At most 50 entries. Saving the list answers 400 on more than 50 entries, the same range twice, a range that isn't in canonical CIDR notation (no host bits set, no leading zeros), a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96`, and on EKS a range that overlaps the cluster's VPC range. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
 
 <Warning>
 Don't list a range that holds the cluster's nodes, pods or services.
@@ -57219,7 +57219,7 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 - **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on answers 400, and the status reads `ARGOCD_DISCOVERED`.
 - **Limits.** At most 10 open ports per environment and at most 50 entries in each allowed list. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
 - **Changes apply at the next deploy or restart**, never by themselves.
-- **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Retry once Qovery has updated the engine; the message says what it waits for.
+- **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Retry once the engine is updated: for an engine Qovery manages, once Qovery has updated it, as the message says. How to update depends on where the engine runs; the deployment log says which.
 - **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
 - **Where to set it.** There is no Console screen, CLI flag or Terraform field for the environment setting: you set it through the API. The cluster settings are available in the cluster advanced settings (Console, API and Terraform).
 
@@ -57293,8 +57293,8 @@ The cluster setting `network.isolation.new_environments_isolated` (default `fals
 |---------|---------|-------------|
 | `network.isolation.new_environments_isolated` | `false` | Whether new environments start isolated. Answers 400 when set to `true` on a cluster kind that doesn't support isolation, and when turned on before the engine applies isolation. Not used on catalog-managed clusters. |
 | `network.isolation.disable_all_policies` | `false` | The kill switch. Removes every isolation NetworkPolicy Qovery created, at the next cluster deploy and at each environment's next deploy or restart, whatever `isolated` says. Also available on catalog-managed clusters. |
-| `network.isolation.allowed_namespaces` | `[]` | Namespaces whose pods may open connections to isolated environments, 50 entries at most. Refused: a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed) and a name in the form of a Qovery environment namespace. Not used on catalog-managed clusters. |
-| `network.isolation.allowed_cidrs` | `[]` | IP ranges allowed to open connections to isolated environments, 50 entries at most, in canonical CIDR notation. Refused: a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96` (list IPv4 ranges in IPv4 notation) and, on EKS, a range that overlaps the cluster's VPC range. Not used on catalog-managed clusters. |
+| `network.isolation.allowed_namespaces` | `[]` | Namespaces whose pods may open connections to isolated environments, 50 entries at most. Refused: the same name twice, a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed) and a name in the form of a Qovery environment namespace. Not used on catalog-managed clusters. |
+| `network.isolation.allowed_cidrs` | `[]` | IP ranges allowed to open connections to isolated environments, 50 entries at most, in canonical CIDR notation. Refused: the same range twice, a range with host bits set or leading zeros, a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96` (list IPv4 ranges in IPv4 notation) and, on EKS, a range that overlaps the cluster's VPC range. Not used on catalog-managed clusters. |
 
 <Warning>
 Don't list a range that holds the cluster's nodes, pods or services in `network.isolation.allowed_cidrs`. On providers other than EKS, and on a cluster in your own VPC, Qovery doesn't know every range the cluster uses. On AWS, the engine checks the VPC overlap again, and an isolated deploy fails on an entry it refuses.
@@ -57360,9 +57360,9 @@ kubectl describe networkpolicy qovery-environment-isolation -n <namespace>
   </Accordion>
 
   <Accordion title="Turning isolation on answers 400">
-    **Cause:** the cluster's engine doesn't apply isolation yet, the environment has apps discovered by ArgoCD, or the cluster kind is not supported.
+    **Cause:** the cluster's engine doesn't apply isolation yet, or the environment has apps discovered by ArgoCD.
 
-    **Fix:** read the message in the answer and see [Before you start](#before-you-start).
+    **Fix:** read the message in the answer and see [Before you start](#before-you-start). On a cluster kind that doesn't support isolation, turning it on is not refused: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
   </Accordion>
 
   <Accordion title="An isolated deploy fails">

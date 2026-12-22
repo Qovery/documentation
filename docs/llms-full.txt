@@ -26780,7 +26780,7 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 
 ## Network - Environment isolation
 
-The Console shows these four settings only on cluster kinds that support isolation: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule.
+The Console shows these four settings only on managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule clusters. On other clusters, set them through the API or Terraform.
 
 <a id="network-isolation-new-environments-isolated"></a>
 
@@ -57443,7 +57443,7 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
         Without `--json`, the command says the same in plain words.
       </Tab>
       <Tab title="Terraform">
-        Read the `qovery_environment_network_isolation_status` data source in a `check` block, so that a status other than `APPLIED` is a warning on plan and apply:
+        Read the `qovery_environment_network_isolation_status` data source in a `check` block, so that a status other than `APPLIED` is a warning, not an error. With `depends_on`, Terraform reads it once the apply has deployed the environment:
 
         ```hcl
         check "production_isolation_applied" {
@@ -57481,7 +57481,7 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
   </Step>
 
   <Step title="Check the result">
-    A pod in another environment of the cluster can still reach public TCP and UDP ports, the environment's open ports and your public URLs through the gateway. To test the isolation, call a service's private port through its internal hostname from a pod in another environment: that call times out. Your own services and your public URLs keep working.
+    A pod in another environment of the cluster can still reach public TCP and UDP ports, the environment's open ports and your public URLs through the gateway. To test the isolation, call a service's private port through its internal hostname from a pod in another environment: that call times out, unless one of your own NetworkPolicies allows it. Your own services and your public URLs keep working.
   </Step>
 </Steps>
 
@@ -57602,7 +57602,7 @@ To remove isolation from one environment only, turn its isolation off in the Con
 
 ### Contact Qovery support
 
-Send the environment ID, the status (the output of `qovery environment isolation -e "$ENVIRONMENT" --json` or the response of the status route) and the output of the `kubectl get networkpolicy` command above.
+Send the environment ID, the status (the output of `qovery environment isolation -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" --json` or the response of the status route) and the output of the `kubectl get networkpolicy` command above.
 
 ## Related
 

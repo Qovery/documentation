@@ -16509,6 +16509,7 @@ The policy is a plain Kubernetes object, deployed with the generic [`raw`](https
 
 - pods in the same namespace (the same environment)
 - the Qovery system namespaces, so public traffic coming through the cluster gateway still reaches your services
+- any source, on the public TCP/UDP ports and admission webhook ports you list in [Step 3](#step-3-allow-public-tcp-and-udp-ports-and-webhooks)
 
 Everything else is dropped, including traffic from other environments.
 
@@ -16590,29 +16591,123 @@ The allowed system namespaces:
 | `nginx-ingress` | Clusters still exposing services through NGINX. |
 | `logging` | Log collection. |
 
+Monitoring or security agents that run as pods in another namespace, such as Datadog, are blocked like any other namespace. Add their namespace to `values` in the policy above. This lets that namespace reach every port of the environment. Never use a ports-only rule, as in Step 3, for an agent. Agents on the host network were not tested.
+
 <Warning>
 If the console asks for a name for the values file, don't use `values.yaml`: it replaces the chart's own defaults. Use `override.yaml`.
 </Warning>
 
-## Step 3: Deploy the Policy Before Your Services
+## Step 3: Allow Public TCP and UDP Ports and Webhooks
 
-Move the `tenant-isolation` service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, for example a new first stage. Your services are then never running without the policy, including in new environments.
+Skip this step unless the environment has one of these:
+
+- a service exposed on a public TCP or UDP port
+- an admission webhook served from the environment
+- a chart of your own that creates a `LoadBalancer` Service
+
+The Step 2 policy accepts traffic by where it comes from. The traffic a cloud load balancer sends to a public TCP or UDP port, and the calls the Kubernetes API server makes to an admission webhook, don't come from a namespace of the cluster, so no rule of that policy matches them and they time out. On AWS EKS with the VPC CNI, this traffic comes from addresses inside the cluster network, so an `ipBlock` can't tell it apart from other pods either. The fix is a rule keyed on the port instead of the source.
+
+This was tested on AWS EKS with a public TCP port and an admission webhook. The rule doesn't depend on where the traffic comes from, so it applies to other clusters too. UDP ports, public container databases and the labels-group selector follow the same NetworkPolicy rules but were not tested, nor were other cloud providers.
+
+### Label the exposing service
+
+The rule selects the pods of the service by a label. For each service with a public TCP or UDP port:
+
+1. Create a [labels group](https://www.qovery.com/docs/configuration/organization/labels-annotations) with one label, for example `public-ports: <service>`. Its key can't start with a forbidden prefix listed on that page, such as `kubernetes.io/`, `k8s.io/` or `qovery.com`.
+2. Attach the labels group to the service.
+3. Redeploy the service, so its pods carry the label.
+
+Clones and preview environments keep the service's labels group, so the policy needs no edit in them.
+
+### Add one policy item per service
+
+Add this item to the same `resources` list, below the Step 2 policy. It is a list item: paste it under the existing item, at the same indentation, without a `resources:` key of its own.
+
+```yaml
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: tenant-isolation-public-<service>
+    spec:
+      podSelector:
+        matchLabels:
+          <label-key>: "<label-value>"
+      policyTypes: [Ingress]
+      ingress:
+        - ports:
+            - { protocol: TCP, port: <container-port> }
+```
+
+`<label-key>: "<label-value>"` is the label of the service's labels group, for example `public-ports: "<service>"`. Keep the quotes: an unquoted value such as `123` or `true` becomes a number or a boolean in YAML, and `matchLabels` rejects it.
+
+The Step 2 policy stays in the list. Replacing the list with this item alone removes the isolation.
+
+- Add one item per exposing service, each with its own `metadata.name`.
+- List every port with its protocol (`TCP` or `UDP`) and a number. Don't use `endPort` or named ports.
+- For an application or a container, list the container port. For a public TCP or UDP port, it is the same number as the public port. Public container databases use the same rule, with their port (not tested).
+- Public HTTP and gRPC ports need no item: they reach the service through the cluster gateway or NGINX, in a system namespace the Step 2 policy already allows.
+- A `LoadBalancer` Service created by a chart of your own: labels groups don't apply to Helm services. Select its pods by a label the chart sets that isn't the release name, and list the container port its `targetPort` points to, as a number, as for [webhooks](#webhooks) below.
+
+### Webhooks
+
+For an admission webhook served from the environment, the port to list is the container port the webhook Service's `targetPort` points to, as a number. It is not the Service port, often 443. When `targetPort` is a name, resolve it to the container port number it names.
+
+- A webhook run as an application or a container: select its pods with a labels group, as above.
+- A webhook deployed by a Helm service: select its pods by a label the chart sets that isn't the release name. The release name changes in every clone.
+- List only the webhook port, never the same pod's metrics or health port.
+
+```yaml
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: tenant-isolation-webhook-<service>
+    spec:
+      podSelector:
+        matchLabels:
+          <chart-label-key>: "<chart-label-value>"
+      policyTypes: [Ingress]
+      ingress:
+        - ports:
+            - { protocol: TCP, port: <webhook-container-port> }
+```
+
+### Fallback without a labels group
+
+`podSelector: {}` instead of `matchLabels` needs no labels group, but it opens that port number on every service of the environment. For example, a TCP proxy public on port 5432 then also opens an internal PostgreSQL container listening on 5432 to the whole cluster. It selects every pod of the namespace, including pods behind no Service, such as workers, sidecars or metrics listeners. Before you use it, check every pod of the environment that listens on that port and protocol, not only the services, and use it only when none other than the public one does. Check again whenever you add a service or a pod.
+
+<Warning>
+A port listed in these items accepts traffic from any source: every pod of the cluster, other environments included, and anything that can reach pod IPs, such as peered networks or a VPN. Every port not listed stays closed to other environments.
+
+A public port gains no new reach, since it is already open to the internet. But the rule doesn't filter by client IP, and traffic from inside the cluster bypasses any restriction on who can reach the load balancer, such as source ranges or security groups. A webhook can now be called directly by any pod: it must serve TLS and must not trust its caller.
+
+NetworkPolicies add up: the Step 2 policy is unchanged.
+</Warning>
+
+<Warning>
+Keep the items current. Add a port when it becomes public, and remove it when it stops being public: a port left in an item stays open, and nothing shows it. This covers any port a load balancer forwards to the environment, including one created by a chart of your own that never shows in the service's port list. Only public ports and webhook ports go in these items.
+
+When a service has no public port left, delete its whole item. Never leave `ports` empty, `null` or `[]`: a rule with neither `from` nor `ports` accepts every port from every source on the pods it selects, and the chart renders it without an error.
+</Warning>
+
+## Step 4: Deploy the Policy Before Your Services
+
+Move the `tenant-isolation` service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, for example a new first stage. The policy then exists before your services start, including in new environments.
 
 Deploy the environment.
 
 <Warning>
-On AWS EKS, a new NetworkPolicy only applies to new connections. Connections that were already open, such as the keep-alive connections held by the gateway, keep working until they close. When you add the policy to an environment that is already running, redeploy its services after the policy is deployed.
+On AWS EKS, a new NetworkPolicy, or a change to one, only applies to new connections, after about 45 to 90 seconds. A new pod can also accept connections for a short time after it starts, before its policy applies. Connections that were already open, such as the keep-alive connections held by the gateway, keep working until they close. When you add the policy to an environment that is already running, redeploy its services after the policy is deployed.
 </Warning>
 
-## Step 4: Apply It to Every Environment
+## Step 5: Apply It to Every Environment
 
 Isolation only holds if every environment has the policy. An environment without it accepts traffic from all the others.
 
 - Add the service to the environment you clone to create new environments, so every clone gets it.
 - For [Preview Environments](https://www.qovery.com/docs/configuration/environment#preview-environments), add it to the blueprint environment.
-- Repeat Steps 2 and 3 in existing environments.
+- Repeat Steps 2 to 4 in existing environments.
 
-## Step 5: Check the Isolation
+## Step 6: Check the Isolation
 
 Open a [shell](https://www.qovery.com/docs/cli/commands/shell) on a service of environment A, then call a service of the same environment and a service of environment B by their internal hostname:
 
@@ -16629,9 +16724,17 @@ The first call returns a status code; the second one times out (`000`). Public U
 
 The shell runs in your service's container, so the image needs `curl` (or `wget`).
 
+If you followed Step 3, also check:
+
+- Each public TCP endpoint still accepts connections from outside the cluster, for example with `nc -vz <public-host> <public-port>`.
+- Each public UDP endpoint still answers from outside the cluster: send it a request with a client for its protocol and check that you get the expected reply. `nc -uz` reports success whether or not the service answers, so it proves nothing for UDP.
+- A request that goes through the admission webhook still succeeds, for example a server-side dry run of a resource it validates: `kubectl apply --dry-run=server -f <manifest>`.
+
 ## Optional: Restrict Outgoing Traffic
 
 The policy above controls incoming traffic. Each environment blocks the others, so this is enough to isolate environments from each other. To also stop the services of an environment from opening connections to other environments, add an egress section. Egress rules depend on the cluster network, so the values differ by cloud provider.
+
+The port items of Step 3 need no egress change: replies to allowed connections are allowed. Add them to the same `resources` list, below the policy of the tab you use.
 
 <Tabs>
   <Tab title="AWS EKS">
@@ -16734,11 +16837,21 @@ Delete the `tenant-isolation` Helm service, then redeploy the environment.
 
 Don't empty the `resources` list instead: a chart that renders no object makes the deployment fail.
 
+To stop opening one service's port, delete that service's whole item from the `resources` list. Never delete only its last port: an item whose rule has no `ports` and no `from` accepts every port from every source.
+
 ## Troubleshooting
 
 <AccordionGroup>
   <Accordion title="The public URL of a service times out after deploying the policy">
     The `qovery` namespace is missing from the allowed namespaces. The cluster gateway runs there.
+  </Accordion>
+  <Accordion title="A public TCP/UDP port times out after deploying the policy">
+    - The service has no port item in Step 3.
+    - The pod doesn't carry the label: check that the labels group is attached to the service and that the service was redeployed.
+    - The port in the item isn't the container port of the service.
+  </Accordion>
+  <Accordion title="Deployments fail with 'failed calling webhook ... context deadline exceeded'">
+    The admission webhook's port isn't open. The error can show in `kubectl` and in the Qovery deployment logs of any environment whose resources the webhook checks. The fix goes in the environment that serves the webhook: add a port item with the webhook's container port, as in [Step 3](#webhooks).
   </Accordion>
   <Accordion title="A service of another environment is still reachable">
     - On AWS EKS, connections opened before the policy keep working: redeploy the services of the protected environment.
@@ -79450,6 +79563,38 @@ Source: https://www.qovery.com/docs/api-reference/environment-main-calls/list-de
 
 GET /service/{serviceId}/deploymentQueue
 
+# Get the environment's allowed traffic sources
+Source: https://www.qovery.com/docs/api-reference/environment-network/get-the-environments-allowed-traffic-sources
+
+GET /environment/{environmentId}/allowedTrafficSources
+
+The environments and projects whose services may open connections to this environment over the cluster network. The list is used only while the environment is isolated, and changes apply at its next deploy or restart.
+It adds sources; it never narrows what isolation already opens: the services' public TCP and UDP ports and the ports listed in `isolation_open_ports` stay reachable from every pod of the cluster whatever this list says, and HTTP traffic through Qovery's gateway and ingress follows the isolation rules, not this list.
+Needs VIEWER on the environment. A source's name and its project or cluster are returned only to a caller who can view that source.
+A clone of this environment copies the list as it is: an entry that names this environment or its project keeps naming them.
+* An environment with apps discovered by ArgoCD can be a source, but only the services Qovery deploys in its namespace are covered. Apps that ArgoCD deploys run in ArgoCD's own namespaces: add those to the cluster's `network.isolation.allowed_namespaces`. Isolation can't be turned on for such an environment; when one is isolated already, on a cluster that supports isolation, its status says `NOT_APPLIED` with reason `ARGOCD_DISCOVERED`, and each entry of its own list says `NOT_APPLIED`.
+* On a cluster kind that doesn't support isolation the list is stored and has no effect: the status says `CLUSTER_NOT_SUPPORTED`.
+
+# Edit the environment's allowed traffic sources
+Source: https://www.qovery.com/docs/api-reference/environment-network/edit-the-environments-allowed-traffic-sources
+
+PUT /environment/{environmentId}/allowedTrafficSources
+
+Replaces the whole list; an empty `sources` clears it. Saving never deploys anything: the change applies at the environment's next deploy or restart, and until then each entry's `state` and the response's `isolation` show what waits for it. On some clusters (EKS), connections already open when an entry is removed stay up until they close.
+* Needs MANAGER on the environment, for its environment type. Only the `(kind, id)` pairs the request adds, those not on the list now, are checked for VIEWER on their source, and only they can answer 400 `SOURCE_NOT_FOUND`. A kept entry is not checked: one the caller can't view, read with `visible` false, can be sent back as is and stays.
+* Adding an entry answers 400 `NOT_AVAILABLE_YET` while the environment's cluster runs an engine that doesn't apply allowed traffic sources yet. Keeping or removing entries is always accepted.
+* An environment source must be on the same cluster as this environment. Only an entry the request adds is checked: an entry kept from before, for example one a clone copied from another cluster, stays and shows as `NOT_APPLIED` with reason `NOT_ON_CLUSTER`.
+* A project source means the project's environments on this environment's cluster, preview environments excluded, as they stand when this environment deploys or restarts. An environment created in, cloned into or moved into that project later gets in after this environment's next deploy or restart. This environment's own project is accepted: it means every other environment of the project on the cluster.
+* Duplicates are removed. At most 50 entries.
+* Every change is recorded in the audit log, with the list before and after.
+
+# List the environment's allowed traffic source candidates
+Source: https://www.qovery.com/docs/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates
+
+GET /environment/{environmentId}/allowedTrafficSourceCandidates
+
+What the source picker of this environment may offer: the environments on the same cluster, this environment excluded, and the projects of the organization, each limited to what the caller can view. Needs VIEWER on the environment. It does not say which candidates are already on the list: read the list for that.
+
 # List environment secrets
 Source: https://www.qovery.com/docs/api-reference/environment-secret/list-environment-secrets
 
@@ -80694,6 +80839,8 @@ POST /environment/{environmentId}/blueprint
 
 Instantiates a blueprint from the service catalog into the given environment. Pass `deploy=true` to trigger an immediate deployment after creation.
 
+The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
+
 # Create a blueprint service and report the dispatch it started
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/create-a-blueprint-service-and-report-the-dispatch-it-started
 
@@ -80702,6 +80849,8 @@ POST /environment/{environmentId}/blueprintDeployment
 Instantiates a blueprint from the service catalog into the given environment and returns the ids of the engine dispatch it started. Pass `deploy=true` to trigger an immediate deployment after creation.
 
 Takes the same request as POST /environment/{environmentId}/blueprint. That endpoint answers 201, which claims a service that does not exist yet: the dispatch creating the underlying Helm/Terraform service runs on a background executor after the transaction commits. This one always answers 202 and hands back `deployment_id` and `execution_id`, which GET /blueprint/{blueprintId} resolves.
+
+The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
 
 # Check if a blueprint service has an available update
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/check-if-a-blueprint-service-has-an-available-update
@@ -80738,12 +80887,16 @@ POST /blueprint/{blueprintId}/update/preview
 
 Dry-runs a blueprint update without persisting any changes. Returns a preview ID and the resolved service type. Both `variables` and `spec_overrides` follow RFC 7396 patch semantics.
 
+On a stack, or on a member of a stack, it returns 400.
+
 # Deploy (apply) the current blueprint spec
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/deploy-apply-the-current-blueprint-spec
 
 POST /blueprint/{blueprintId}/deploy
 
 Deploys the blueprint's currently saved settings to its service. Call this after saving changes with PATCH /blueprint/{blueprintId} (and, optionally, previewing them) to roll them out. No request body: it deploys whatever is currently saved on the blueprint.
+
+On a stack it redeploys every stage, in order. On a member of a stack, it returns 400, naming the stack.
 
 # Get a blueprint service and the status of its latest dispatch
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/get-a-blueprint-service-and-the-status-of-its-latest-dispatch
@@ -80764,6 +80917,23 @@ Persists new values for a deployed blueprint service. Intended to be called afte
 `variables` and `spec_overrides` follow JSON Merge Patch (RFC 7396) semantics: non-null value on a key upserts it, null value removes it, absent keys are left untouched, and passing null for the whole field leaves all existing values unchanged.
 
 **Note:** `name`, `tag`, and `icon` are required on every call.
+
+On a stack, or on a member of a stack, it returns 400.
+
+# Delete a blueprint and the services it created
+Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/delete-a-blueprint-and-the-services-it-created
+
+DELETE /blueprint/{blueprintId}
+
+Deletes a blueprint and the services it created.
+- A `ServiceBlueprint`: deletes its Helm or Terraform service, as the service's own delete does. The blueprint goes once the engine has deleted the service, or at once when it has no service (a failed dispatch).
+- A stack: one deletion over its members, in reverse stage order. Each stage is deleted only once every later stage is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
+- A stack whose members are being created or whose stages are being deployed returns 409: call this again once that deployment ends.
+- A `ServiceBlueprint` whose service is still being created returns 409: call this again once that dispatch ends. A creation older than 45 minutes no longer blocks the delete.
+- Allowed even when stacks are not enabled for the organization. On the blueprint of a stack member it returns 400, naming the stack.
+- Needs the same permission as deleting the services the blueprint created.
+
+A call while the deletion runs returns 202 again, so the call can be retried safely.
 
 # List project services
 Source: https://www.qovery.com/docs/api-reference/service-main-calls/list-project-services

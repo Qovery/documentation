@@ -16503,6 +16503,7 @@ The policy is a plain Kubernetes object, deployed with the generic [`raw`](https
 
 - pods in the same namespace (the same environment)
 - the Qovery system namespaces, so public traffic coming through the cluster gateway still reaches your services
+- any source, on the public TCP/UDP ports and admission webhook ports you list in [Step 3](#step-3-allow-public-tcp-and-udp-ports-and-webhooks)
 
 Everything else is dropped, including traffic from other environments.
 
@@ -16584,29 +16585,123 @@ The allowed system namespaces:
 | `nginx-ingress` | Clusters still exposing services through NGINX. |
 | `logging` | Log collection. |
 
+Monitoring or security agents that run as pods in another namespace, such as Datadog, are blocked like any other namespace. Add their namespace to `values` in the policy above. This lets that namespace reach every port of the environment. Never use a ports-only rule, as in Step 3, for an agent. Agents on the host network were not tested.
+
 <Warning>
 If the console asks for a name for the values file, don't use `values.yaml`: it replaces the chart's own defaults. Use `override.yaml`.
 </Warning>
 
-## Step 3: Deploy the Policy Before Your Services
+## Step 3: Allow Public TCP and UDP Ports and Webhooks
 
-Move the `tenant-isolation` service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, for example a new first stage. Your services are then never running without the policy, including in new environments.
+Skip this step unless the environment has one of these:
+
+- a service exposed on a public TCP or UDP port
+- an admission webhook served from the environment
+- a chart of your own that creates a `LoadBalancer` Service
+
+The Step 2 policy accepts traffic by where it comes from. The traffic a cloud load balancer sends to a public TCP or UDP port, and the calls the Kubernetes API server makes to an admission webhook, don't come from a namespace of the cluster, so no rule of that policy matches them and they time out. On AWS EKS with the VPC CNI, this traffic comes from addresses inside the cluster network, so an `ipBlock` can't tell it apart from other pods either. The fix is a rule keyed on the port instead of the source.
+
+This was tested on AWS EKS with a public TCP port and an admission webhook. The rule doesn't depend on where the traffic comes from, so it applies to other clusters too. UDP ports, public container databases and the labels-group selector follow the same NetworkPolicy rules but were not tested, nor were other cloud providers.
+
+### Label the exposing service
+
+The rule selects the pods of the service by a label. For each service with a public TCP or UDP port:
+
+1. Create a [labels group](https://www.qovery.com/docs/configuration/organization/labels-annotations) with one label, for example `public-ports: <service>`. Its key can't start with a forbidden prefix listed on that page, such as `kubernetes.io/`, `k8s.io/` or `qovery.com`.
+2. Attach the labels group to the service.
+3. Redeploy the service, so its pods carry the label.
+
+Clones and preview environments keep the service's labels group, so the policy needs no edit in them.
+
+### Add one policy item per service
+
+Add this item to the same `resources` list, below the Step 2 policy. It is a list item: paste it under the existing item, at the same indentation, without a `resources:` key of its own.
+
+```yaml
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: tenant-isolation-public-<service>
+    spec:
+      podSelector:
+        matchLabels:
+          <label-key>: "<label-value>"
+      policyTypes: [Ingress]
+      ingress:
+        - ports:
+            - { protocol: TCP, port: <container-port> }
+```
+
+`<label-key>: "<label-value>"` is the label of the service's labels group, for example `public-ports: "<service>"`. Keep the quotes: an unquoted value such as `123` or `true` becomes a number or a boolean in YAML, and `matchLabels` rejects it.
+
+The Step 2 policy stays in the list. Replacing the list with this item alone removes the isolation.
+
+- Add one item per exposing service, each with its own `metadata.name`.
+- List every port with its protocol (`TCP` or `UDP`) and a number. Don't use `endPort` or named ports.
+- For an application or a container, list the container port. For a public TCP or UDP port, it is the same number as the public port. Public container databases use the same rule, with their port (not tested).
+- Public HTTP and gRPC ports need no item: they reach the service through the cluster gateway or NGINX, in a system namespace the Step 2 policy already allows.
+- A `LoadBalancer` Service created by a chart of your own: labels groups don't apply to Helm services. Select its pods by a label the chart sets that isn't the release name, and list the container port its `targetPort` points to, as a number, as for [webhooks](#webhooks) below.
+
+### Webhooks
+
+For an admission webhook served from the environment, the port to list is the container port the webhook Service's `targetPort` points to, as a number. It is not the Service port, often 443. When `targetPort` is a name, resolve it to the container port number it names.
+
+- A webhook run as an application or a container: select its pods with a labels group, as above.
+- A webhook deployed by a Helm service: select its pods by a label the chart sets that isn't the release name. The release name changes in every clone.
+- List only the webhook port, never the same pod's metrics or health port.
+
+```yaml
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: tenant-isolation-webhook-<service>
+    spec:
+      podSelector:
+        matchLabels:
+          <chart-label-key>: "<chart-label-value>"
+      policyTypes: [Ingress]
+      ingress:
+        - ports:
+            - { protocol: TCP, port: <webhook-container-port> }
+```
+
+### Fallback without a labels group
+
+`podSelector: {}` instead of `matchLabels` needs no labels group, but it opens that port number on every service of the environment. For example, a TCP proxy public on port 5432 then also opens an internal PostgreSQL container listening on 5432 to the whole cluster. It selects every pod of the namespace, including pods behind no Service, such as workers, sidecars or metrics listeners. Before you use it, check every pod of the environment that listens on that port and protocol, not only the services, and use it only when none other than the public one does. Check again whenever you add a service or a pod.
+
+<Warning>
+A port listed in these items accepts traffic from any source: every pod of the cluster, other environments included, and anything that can reach pod IPs, such as peered networks or a VPN. Every port not listed stays closed to other environments.
+
+A public port gains no new reach, since it is already open to the internet. But the rule doesn't filter by client IP, and traffic from inside the cluster bypasses any restriction on who can reach the load balancer, such as source ranges or security groups. A webhook can now be called directly by any pod: it must serve TLS and must not trust its caller.
+
+NetworkPolicies add up: the Step 2 policy is unchanged.
+</Warning>
+
+<Warning>
+Keep the items current. Add a port when it becomes public, and remove it when it stops being public: a port left in an item stays open, and nothing shows it. This covers any port a load balancer forwards to the environment, including one created by a chart of your own that never shows in the service's port list. Only public ports and webhook ports go in these items.
+
+When a service has no public port left, delete its whole item. Never leave `ports` empty, `null` or `[]`: a rule with neither `from` nor `ports` accepts every port from every source on the pods it selects, and the chart renders it without an error.
+</Warning>
+
+## Step 4: Deploy the Policy Before Your Services
+
+Move the `tenant-isolation` service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, for example a new first stage. The policy then exists before your services start, including in new environments.
 
 Deploy the environment.
 
 <Warning>
-On AWS EKS, a new NetworkPolicy only applies to new connections. Connections that were already open, such as the keep-alive connections held by the gateway, keep working until they close. When you add the policy to an environment that is already running, redeploy its services after the policy is deployed.
+On AWS EKS, a new NetworkPolicy, or a change to one, only applies to new connections, after about 45 to 90 seconds. A new pod can also accept connections for a short time after it starts, before its policy applies. Connections that were already open, such as the keep-alive connections held by the gateway, keep working until they close. When you add the policy to an environment that is already running, redeploy its services after the policy is deployed.
 </Warning>
 
-## Step 4: Apply It to Every Environment
+## Step 5: Apply It to Every Environment
 
 Isolation only holds if every environment has the policy. An environment without it accepts traffic from all the others.
 
 - Add the service to the environment you clone to create new environments, so every clone gets it.
 - For [Preview Environments](https://www.qovery.com/docs/configuration/environment#preview-environments), add it to the blueprint environment.
-- Repeat Steps 2 and 3 in existing environments.
+- Repeat Steps 2 to 4 in existing environments.
 
-## Step 5: Check the Isolation
+## Step 6: Check the Isolation
 
 Open a [shell](https://www.qovery.com/docs/cli/commands/shell) on a service of environment A, then call a service of the same environment and a service of environment B by their internal hostname:
 
@@ -16623,9 +16718,17 @@ The first call returns a status code; the second one times out (`000`). Public U
 
 The shell runs in your service's container, so the image needs `curl` (or `wget`).
 
+If you followed Step 3, also check:
+
+- Each public TCP endpoint still accepts connections from outside the cluster, for example with `nc -vz <public-host> <public-port>`.
+- Each public UDP endpoint still answers from outside the cluster: send it a request with a client for its protocol and check that you get the expected reply. `nc -uz` reports success whether or not the service answers, so it proves nothing for UDP.
+- A request that goes through the admission webhook still succeeds, for example a server-side dry run of a resource it validates: `kubectl apply --dry-run=server -f <manifest>`.
+
 ## Optional: Restrict Outgoing Traffic
 
 The policy above controls incoming traffic. Each environment blocks the others, so this is enough to isolate environments from each other. To also stop the services of an environment from opening connections to other environments, add an egress section. Egress rules depend on the cluster network, so the values differ by cloud provider.
+
+The port items of Step 3 need no egress change: replies to allowed connections are allowed. Add them to the same `resources` list, below the policy of the tab you use.
 
 <Tabs>
   <Tab title="AWS EKS">
@@ -16728,11 +16831,21 @@ Delete the `tenant-isolation` Helm service, then redeploy the environment.
 
 Don't empty the `resources` list instead: a chart that renders no object makes the deployment fail.
 
+To stop opening one service's port, delete that service's whole item from the `resources` list. Never delete only its last port: an item whose rule has no `ports` and no `from` accepts every port from every source.
+
 ## Troubleshooting
 
 <AccordionGroup>
   <Accordion title="The public URL of a service times out after deploying the policy">
     The `qovery` namespace is missing from the allowed namespaces. The cluster gateway runs there.
+  </Accordion>
+  <Accordion title="A public TCP/UDP port times out after deploying the policy">
+    - The service has no port item in Step 3.
+    - The pod doesn't carry the label: check that the labels group is attached to the service and that the service was redeployed.
+    - The port in the item isn't the container port of the service.
+  </Accordion>
+  <Accordion title="Deployments fail with 'failed calling webhook ... context deadline exceeded'">
+    The admission webhook's port isn't open. The error can show in `kubectl` and in the Qovery deployment logs of any environment whose resources the webhook checks. The fix goes in the environment that serves the webhook: add a port item with the webhook's container port, as in [Step 3](#webhooks).
   </Accordion>
   <Accordion title="A service of another environment is still reachable">
     - On AWS EKS, connections opened before the policy keep working: redeploy the services of the protected environment.
@@ -79005,6 +79118,14 @@ Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-env
 
 GET /environment/{environmentId}/status
 
+# Get environment network isolation status
+Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status
+
+GET /environment/{environmentId}/networkIsolationStatus
+
+Whether Qovery applies the environment's network isolation now and, when it doesn't, why. One environment per call; needs read access to its project.
+It under-reports: it says `APPLIED` only when the last successful deploy or restart applied the current rules.
+
 # Get environment statuses with services status
 Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-statuses-with-services-status
 
@@ -79564,9 +79685,11 @@ A policy api token carries two limits, and a request must pass both:
 
 Effective access is therefore the intersection of the policy and the role. When `role_id` is omitted, the token gets the organization admin role, so a policy that allows everything then grants full admin access. A token can never act as the Owner role.
 
+With `allowed_cidrs`, the token also works only from those client IP ranges: a request from any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
 Who can create one depends on the role requested: an organization owner or admin can create a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role or a custom role. Other callers are refused with 403.
 
-A token cannot be edited: its policy, role and expiry are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
+A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
 
 The generated token value is returned only in this response and cannot be retrieved afterwards.
 

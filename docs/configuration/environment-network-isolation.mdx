@@ -118,31 +118,27 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
         The open ports resource is optional and holds the environment's whole list: declare one per environment. Neither change redeploys the environment by itself. Open the ports in an apply before the one that turns isolation on, and list the open ports resource in the `depends_on` of the environment's `qovery_deployment`: the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation) shows how.
       </Tab>
       <Tab title="API">
-        The edit call needs the environment's `name` and `mode`: without `name` it answers 400, and without `mode` it resets the environment to `DEVELOPMENT`. Read them first with [`GET /environment/{environmentId}`](/api-reference/environment-main-calls/get-environment-by-id), then send them back with [`PUT /environment/{environmentId}`](/api-reference/environment-main-calls/edit-an-environment) and `isolated` set to `true`:
+        Call [`PUT /environment/{environmentId}`](/api-reference/environment-main-calls/edit-an-environment) with `isolated` set to `true`:
 
         ```bash
-        BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
-          -H "Authorization: Token $QOVERY_API_TOKEN" \
-          | jq -c '{name, mode, isolated: true}')
-
         curl -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
           -H "Authorization: Token $QOVERY_API_TOKEN" \
           -H "Content-Type: application/json" \
-          -d "$BODY"
+          -d '{"isolated": true}'
         ```
 
-        The body is, for example, `{"name": "production", "mode": "PRODUCTION", "isolated": true}`. Requiring `name` and `mode` on this call goes away in a later release. This call doesn't apply to preview environments.
+        The fields you leave out keep their stored values. This call doesn't apply to preview environments.
 
-        To keep some ports open to every source, add `isolation_open_ports` to the body. The list you send replaces the current one, so this example keeps the existing entries and adds one:
+        To keep some ports open to every source, add `isolation_open_ports` to the body. The list you send replaces the current one, so this example reads the environment with [`GET /environment/{environmentId}`](/api-reference/environment-main-calls/get-environment-by-id), keeps the existing entries and adds one:
 
         ```bash
         BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
           -H "Authorization: Token $QOVERY_API_TOKEN" \
           | jq -c --arg service_id "$SERVICE_ID" \
-            '{name, mode, isolated: true, isolation_open_ports: (((.isolation_open_ports // []) | map({service_id, port, protocol})) + [{service_id: $service_id, port: 8443, protocol: "TCP"}] | unique)}')
+            '{isolated: true, isolation_open_ports: (((.isolation_open_ports // []) | map({service_id, port, protocol})) + [{service_id: $service_id, port: 8443, protocol: "TCP"}] | unique)}')
         ```
 
-        Then send it with the same `PUT` call. Sending `true` again on an isolated environment is accepted. When `isolation_open_ports` is absent, the current list is kept; `[]` clears it.
+        Then send it with the same `PUT` call, with `-d "$BODY"`. Sending `true` again on an isolated environment is accepted. When `isolation_open_ports` is absent, the current list is kept; `[]` clears it.
       </Tab>
     </Tabs>
   </Step>
@@ -211,7 +207,7 @@ To turn it off, then redeploy:
 - **Console:** turn off **Isolate this environment** on the **Settings > Network** page and click **Save**. The Console asks you to type `turn off` to confirm.
 - **CLI:** `qovery environment update -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" --isolated=false`.
 - **Terraform:** write `isolated = false`. Removing `isolated` from the configuration keeps the current value.
-- **API:** read the environment and send it back with `jq -c '{name, mode, isolated: false}'` in place of the first `jq` filter above.
+- **API:** call `PUT /environment/{environmentId}` with `{"isolated": false}`.
 
 Cross-environment traffic comes back. The open ports are kept, unused, and apply again when isolation is turned back on.
 
@@ -303,7 +299,7 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
   </Accordion>
 
   <Accordion title="Turning isolation on is refused (400)">
-    **Cause:** the cluster's engine doesn't apply isolation yet, the environment has apps discovered by ArgoCD, or, with the API, the body has no `name`.
+    **Cause:** the cluster's engine doesn't apply isolation yet, or the environment has apps discovered by ArgoCD.
 
     **Fix:** read the message the Console, the CLI, Terraform or the API shows and see [Before you start](#before-you-start). On a cluster kind that doesn't support isolation, the CLI, Terraform and the API don't refuse a turn-on: the status reads `CLUSTER_NOT_SUPPORTED`. The Console doesn't let you turn it on there. Use the [Helm guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
   </Accordion>

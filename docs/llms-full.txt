@@ -28247,6 +28247,45 @@ Changing this setting replaces every node of the private node pool on the next c
 
 **Default Value:** `false`
 
+<a id="aws-eks-karpenter-preference-policy"></a>
+
+### aws.eks.karpenter.preference_policy
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** How Karpenter treats soft scheduling preferences when it provisions and consolidates nodes (AWS EKS with Karpenter only). Soft preferences are preferred node and pod affinities and anti-affinities, and topology spread constraints with `whenUnsatisfiable: ScheduleAnyway`.
+
+**Valid values:**
+- `Respect` — Karpenter treats soft preferences as requirements and relaxes them only when a pod can't be scheduled otherwise.
+- `Ignore` — Karpenter ignores soft preferences and packs pods onto fewer nodes, the way the Kubernetes scheduler would place them.
+
+Values are case-sensitive. `Ignore` is accepted only on AWS EKS clusters with Karpenter enabled.
+
+**Use Case:** Fewer nodes on a Karpenter cluster where services use the default `Preferred` [`deployment.antiaffinity.pod`](https://www.qovery.com/docs/configuration/service-advanced-settings#deployment-antiaffinity-pod): with `Respect`, several replicas pending at the same time can get one new node each.
+
+**When it applies:** on the next cluster deploy, which restarts the Karpenter controller. Karpenter provisions no new nodes for about a minute during the restart.
+
+<Warning>
+The setting is cluster-wide: it applies to every node pool and to every service on the cluster. With `Ignore`:
+- Replicas of your services can end up on one node or in one zone, at provisioning and on scale-up too.
+- Replicas of Qovery's own components (Envoy, NGINX, CoreDNS) can end up on one node or in one zone, so losing that node or zone can cut traffic or DNS resolution.
+- Expect a wave of pod evictions right after the switch. Switch at a quiet time.
+</Warning>
+
+**Keep a service spread:** set [`deployment.antiaffinity.pod`](https://www.qovery.com/docs/configuration/service-advanced-settings#deployment-antiaffinity-pod) to `Required` (no two replicas on one node) or [`deployment.topology_spread.zone`](https://www.qovery.com/docs/configuration/service-advanced-settings#deployment-topology-spread-zone) to `DoNotSchedule` (even spread across zones) on that service. These are requirements, not preferences, so `Ignore` doesn't relax them.
+
+**Pack one service only:** to let Karpenter pack a single service without changing the cluster, keep `Respect` and set [`deployment.antiaffinity.pod`](https://www.qovery.com/docs/configuration/service-advanced-settings#deployment-antiaffinity-pod) to `None` on that service.
+
+**Going back:** set `Respect` and deploy the cluster. Pods already packed together stay where they are until their services are redeployed.
+
+<Info>
+This setting is not available on clusters deployed from the self-managed platform catalog (Engine v2): Qovery does not return the key there and does not keep it if sent.
+</Info>
+
+**Default Value:** `Respect`
+
 <a id="aws-metrics-server-replicas"></a>
 
 ### aws.metrics_server.replicas

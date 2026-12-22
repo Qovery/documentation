@@ -54,10 +54,10 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 - **Ingress only.** Egress is unchanged.
 - **Supported clusters.** Managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule. Self-managed and EKS Anywhere clusters are not supported: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
 - **Catalog-managed clusters.** Only the environment's own rules and open ports are applied. The cluster's allowed namespaces and ranges are not (status reason `BASE_POLICY_ONLY`).
-- **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on answers 400, and the status reads `ARGOCD_DISCOVERED`.
+- **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on is refused, and the status reads `ARGOCD_DISCOVERED`.
 - **Limits.** At most 10 open ports per environment and at most 50 entries in each allowed list. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
 - **Changes apply at the next deploy or restart**, never by themselves.
-- **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Retry once the engine is updated: for an engine Qovery manages, once Qovery has updated it, as the message says. How to update depends on where the engine runs; the deployment log says which.
+- **The cluster's engine must apply isolation.** Until it does, turning isolation on is refused with a message that starts with "Network isolation is not available yet:". Retry once the engine is updated: for an engine Qovery manages, once Qovery has updated it, as the message says. How to update depends on where the engine runs; the deployment log says which.
 - **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
 - **Where to set it.** The environment setting is available in four places:
   - **Console:** the environment's **Settings > Network** page, for `isolated` and the open ports.
@@ -115,7 +115,7 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
         }
         ```
 
-        The open ports resource is optional and holds the environment's whole list: declare one per environment. Neither change redeploys the environment by itself. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation) for how to order it with `qovery_deployment`.
+        The open ports resource is optional and holds the environment's whole list: declare one per environment. Neither change redeploys the environment by itself. Open the ports in an apply before the one that turns isolation on, and list the open ports resource in the `depends_on` of the environment's `qovery_deployment`: the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation) shows how.
       </Tab>
       <Tab title="API">
         The edit call needs the environment's `name` and `mode`: without `name` it answers 400, and without `mode` it resets the environment to `DEVELOPMENT`. Read them first with [`GET /environment/{environmentId}`](/api-reference/environment-main-calls/get-environment-by-id), then send them back with [`PUT /environment/{environmentId}`](/api-reference/environment-main-calls/edit-an-environment) and `isolated` set to `true`:
@@ -170,6 +170,9 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
         check "production_isolation_applied" {
           data "qovery_environment_network_isolation_status" "production" {
             environment_id = qovery_environment.production.id
+
+            # Read the status once the apply has deployed the environment
+            depends_on = [qovery_deployment.production]
           }
 
           assert {
@@ -206,7 +209,7 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 To turn it off, then redeploy:
 
 - **Console:** turn off **Isolate this environment** on the **Settings > Network** page and click **Save**. The Console asks you to type `turn off` to confirm.
-- **CLI:** `qovery environment update -e "$ENVIRONMENT" --isolated=false`.
+- **CLI:** `qovery environment update -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" --isolated=false`.
 - **Terraform:** write `isolated = false`. Removing `isolated` from the configuration keeps the current value.
 - **API:** read the environment and send it back with `jq -c '{name, mode, isolated: false}'` in place of the first `jq` filter above.
 
@@ -302,7 +305,7 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
   <Accordion title="Turning isolation on is refused (400)">
     **Cause:** the cluster's engine doesn't apply isolation yet, the environment has apps discovered by ArgoCD, or, with the API, the body has no `name`.
 
-    **Fix:** read the message the Console, the CLI, Terraform or the API shows and see [Before you start](#before-you-start). On a cluster kind that doesn't support isolation, turning it on is not refused: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
+    **Fix:** read the message the Console, the CLI, Terraform or the API shows and see [Before you start](#before-you-start). On a cluster kind that doesn't support isolation, the CLI, Terraform and the API don't refuse a turn-on: the status reads `CLUSTER_NOT_SUPPORTED`. The Console doesn't let you turn it on there. Use the [Helm guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
   </Accordion>
 
   <Accordion title="An isolated deploy fails">
@@ -320,7 +323,7 @@ To remove isolation from one environment only, turn its isolation off in the Con
 
 ### Contact Qovery support
 
-Send the environment ID, the status (the output of `qovery environment isolation --json` or the response of the status route) and the output of the `kubectl get networkpolicy` command above.
+Send the environment ID, the status (the output of `qovery environment isolation -e "$ENVIRONMENT" --json` or the response of the status route) and the output of the `kubectl get networkpolicy` command above.
 
 ## Related
 

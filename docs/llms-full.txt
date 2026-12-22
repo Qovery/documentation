@@ -16496,7 +16496,7 @@ Source: https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/is
 <Info>
 Qovery can isolate environments natively on managed EKS, AKS, GKE and Kapsule clusters, per environment (off by default): see [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation). This guide stays for the clusters native isolation doesn't cover (self-managed and EKS Anywhere) and for anyone who is not ready to switch.
 
-To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Before you delete the `tenant-isolation` Helm service, give every connection the chart allowed (agents, webhooks, other environments) a native allow: `network.isolation.allowed_namespaces`, `network.isolation.allowed_cidrs` or `isolation_open_ports`. After you delete the service and redeploy, check that those connections still work.
+To switch an environment to native isolation, turn on `isolated`, deploy, and check that the status reads `APPLIED`. Before you delete the `tenant-isolation` Helm service, give every connection the chart allowed (agents, webhooks, other environments) a native allow: `network.isolation.allowed_namespaces`, `network.isolation.allowed_cidrs` or the environment's open ports. After you delete the service and redeploy, check that those connections still work.
 </Info>
 
 Each Qovery environment runs in its own Kubernetes namespace, but by default Kubernetes lets every pod reach every other pod in the cluster, whatever the namespace. When several environments share a cluster, one per customer in a multi-tenant setup for example, a service in one environment can call the internal endpoints of another.
@@ -26667,6 +26667,8 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 
 ## Network - Environment isolation
 
+The Console shows these four settings only on cluster kinds that support isolation: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule.
+
 <a id="network-isolation-new-environments-isolated"></a>
 
 ### network.isolation.new_environments_isolated
@@ -35802,7 +35804,7 @@ The cluster assignment is immutable after the environment is provisioned.
 
 ### Network Isolation
 
-By default, environments that share a cluster can reach each other's pods. Turn on `isolated` for an environment to block new connections from other environments, through the API. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
+By default, environments that share a cluster can reach each other's pods. Turn on isolation for an environment, in its **Settings > Network** page, with the CLI, Terraform or the API, to block new connections from other environments. See [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation).
 
 ### Deployment Rules
 
@@ -57203,7 +57205,7 @@ An isolated environment accepts new connections to its pods only from these sour
 | Qovery's own components, selected by namespace and pod labels, not as whole namespaces: the cluster gateway (namespace `qovery`), the NGINX ingress controller (`nginx-ingress`), Prometheus (`prometheus`) and the KEDA operator (`kube-system` or `qovery`) | Public HTTP and gRPC traffic through the gateway, metrics and autoscaling keep working |
 | The namespaces and IP ranges listed in the cluster settings [`network.isolation.allowed_namespaces`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-isolation-allowed-namespaces) and [`network.isolation.allowed_cidrs`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-isolation-allowed-cidrs) | Agents such as a monitoring agent, and known networks |
 | Any source, on each service's public TCP and UDP ports | L4 load balancer traffic comes from no namespace, so these ports are opened by port number |
-| Any source, on the container ports listed in the environment's `isolation_open_ports`, on that service's pods only | Ports that must take connections from outside the environment without being public |
+| Any source, on the container ports listed in the environment's open ports (`isolation_open_ports`), on that service's pods only | Ports that must take connections from outside the environment without being public |
 
 Everything else is blocked, including pods of other environments and agents in other namespaces that are not listed. Egress is untouched.
 
@@ -57223,41 +57225,92 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 - **Changes apply at the next deploy or restart**, never by themselves.
 - **The cluster's engine must apply isolation.** Until it does, turning isolation on answers 400 with a message that starts with "Network isolation is not available yet:". Retry once the engine is updated: for an engine Qovery manages, once Qovery has updated it, as the message says. How to update depends on where the engine runs; the deployment log says which.
 - **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
-- **Where to set it.** There is no Console screen, CLI flag or Terraform field for the environment setting: you set it through the API. The cluster settings are available in the cluster advanced settings (Console, API and Terraform).
+- **Where to set it.** The environment setting is available in four places:
+  - **Console:** the environment's **Settings > Network** page, for `isolated` and the open ports.
+  - **CLI:** `qovery environment update --isolated=true|false`, and `qovery environment isolation` to read the status. The CLI doesn't set open ports: use the Console, Terraform or the API for them.
+  - **Terraform**, provider 1.18.0 or later: `isolated` on `qovery_environment`, the `qovery_environment_isolation_open_ports` resource and the `qovery_environment_network_isolation_status` data source. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation).
+  - **API:** the environment's `isolated` and `isolation_open_ports` fields, and the status route.
+
+  The cluster settings are in the cluster advanced settings (Console, API and Terraform).
 
 ## Turn it on
 
 <Steps>
   <Step title="Allow your agents (optional)">
-    If an agent in its own namespace, such as a monitoring agent, must reach the environment, add its namespace to `network.isolation.allowed_namespaces` in the cluster advanced settings. Add trusted IP ranges to `network.isolation.allowed_cidrs`. See [Cluster advanced settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings#configuring-cluster-advanced-settings) for how to set them. Catalog-managed clusters ignore both settings: use `isolation_open_ports` there.
+    If an agent in its own namespace, such as a monitoring agent, must reach the environment, add its namespace to `network.isolation.allowed_namespaces` in the cluster advanced settings. Add trusted IP ranges to `network.isolation.allowed_cidrs`. See [Cluster advanced settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings#configuring-cluster-advanced-settings) for how to set them. Catalog-managed clusters ignore both settings: use the environment's open ports there.
   </Step>
 
   <Step title="Turn on isolation">
-    The edit call needs the environment's `name` and `mode`: without `name` it answers 400, and without `mode` it resets the environment to `DEVELOPMENT`. Read them first with [`GET /environment/{environmentId}`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-by-id), then send them back with [`PUT /environment/{environmentId}`](https://www.qovery.com/docs/api-reference/environment-main-calls/edit-an-environment) and `isolated` set to `true`:
+    Preview environments copy `isolated` and the open ports from their source environment when they are created: turn isolation on in the source environment.
 
-    ```bash
-    BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
-      -H "Authorization: Token $QOVERY_API_TOKEN" \
-      | jq -c '{name, mode, isolated: true}')
+    <Tabs>
+      <Tab title="Console">
+        In the environment, open **Settings**, then **Network**. Turn on **Isolate this environment**. To keep private ports reachable from outside the environment, add them under **Open ports**, one service, container port and protocol per row. Then click **Save**.
 
-    curl -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
-      -H "Authorization: Token $QOVERY_API_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d "$BODY"
-    ```
+        On a cluster kind that doesn't support isolation, or on an environment with apps discovered by ArgoCD, the toggle can't be turned on and the page says why.
+      </Tab>
+      <Tab title="CLI">
+        ```bash
+        qovery environment update -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" --isolated=true
+        ```
 
-    The body is, for example, `{"name": "production", "mode": "PRODUCTION", "isolated": true}`. Requiring `name` and `mode` on this call goes away in a later release. This call doesn't apply to preview environments: they copy `isolated` and the open ports from their source environment when they are created, so turn isolation on in the source environment.
+        The command then shows the environment's isolation status. The CLI doesn't set open ports: use the Console, Terraform or the API for them.
+      </Tab>
+      <Tab title="Terraform">
+        With provider 1.18.0 or later:
 
-    To keep some ports open to every source, add `isolation_open_ports` to the body. The list you send replaces the current one, so this example keeps the existing entries and adds one:
+        ```hcl
+        resource "qovery_environment" "production" {
+          project_id = qovery_project.my_project.id
+          cluster_id = qovery_cluster.my_cluster.id
+          name       = "production"
+          mode       = "PRODUCTION"
+          isolated   = true
+        }
 
-    ```bash
-    BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
-      -H "Authorization: Token $QOVERY_API_TOKEN" \
-      | jq -c --arg service_id "$SERVICE_ID" \
-        '{name, mode, isolated: true, isolation_open_ports: (((.isolation_open_ports // []) | map({service_id, port, protocol})) + [{service_id: $service_id, port: 8443, protocol: "TCP"}] | unique)}')
-    ```
+        resource "qovery_environment_isolation_open_ports" "production" {
+          environment_id = qovery_environment.production.id
 
-    Then send it with the same `PUT` call. Sending `true` again on an isolated environment is accepted. When `isolation_open_ports` is absent, the current list is kept; `[]` clears it.
+          ports = [
+            {
+              service_id = qovery_container.api.id
+              port       = 8443
+              protocol   = "TCP"
+            },
+          ]
+        }
+        ```
+
+        The open ports resource is optional and holds the environment's whole list: declare one per environment. Neither change redeploys the environment by itself. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation) for how to order it with `qovery_deployment`.
+      </Tab>
+      <Tab title="API">
+        The edit call needs the environment's `name` and `mode`: without `name` it answers 400, and without `mode` it resets the environment to `DEVELOPMENT`. Read them first with [`GET /environment/{environmentId}`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-by-id), then send them back with [`PUT /environment/{environmentId}`](https://www.qovery.com/docs/api-reference/environment-main-calls/edit-an-environment) and `isolated` set to `true`:
+
+        ```bash
+        BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          | jq -c '{name, mode, isolated: true}')
+
+        curl -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          -H "Content-Type: application/json" \
+          -d "$BODY"
+        ```
+
+        The body is, for example, `{"name": "production", "mode": "PRODUCTION", "isolated": true}`. Requiring `name` and `mode` on this call goes away in a later release. This call doesn't apply to preview environments.
+
+        To keep some ports open to every source, add `isolation_open_ports` to the body. The list you send replaces the current one, so this example keeps the existing entries and adds one:
+
+        ```bash
+        BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          | jq -c --arg service_id "$SERVICE_ID" \
+            '{name, mode, isolated: true, isolation_open_ports: (((.isolation_open_ports // []) | map({service_id, port, protocol})) + [{service_id: $service_id, port: 8443, protocol: "TCP"}] | unique)}')
+        ```
+
+        Then send it with the same `PUT` call. Sending `true` again on an isolated environment is accepted. When `isolation_open_ports` is absent, the current list is kept; `[]` clears it.
+      </Tab>
+    </Tabs>
   </Step>
 
   <Step title="Deploy or restart the environment">
@@ -57265,36 +57318,75 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
   </Step>
 
   <Step title="Read the status">
-    Call [`GET /environment/{environmentId}/networkIsolationStatus`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status):
+    <Tabs>
+      <Tab title="Console">
+        The environment's **Settings > Network** page shows the status and, when isolation isn't applied, what to do next.
+      </Tab>
+      <Tab title="CLI">
+        ```bash
+        qovery environment isolation -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" --json
+        ```
 
-    ```bash
-    curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/networkIsolationStatus" \
-      -H "Authorization: Token $QOVERY_API_TOKEN"
-    ```
+        Without `--json`, the command says the same in plain words.
+      </Tab>
+      <Tab title="Terraform">
+        Read the `qovery_environment_network_isolation_status` data source in a `check` block, so that a status other than `APPLIED` is a warning on plan and apply:
 
-    Expect:
+        ```hcl
+        check "production_isolation_applied" {
+          data "qovery_environment_network_isolation_status" "production" {
+            environment_id = qovery_environment.production.id
+          }
+
+          assert {
+            condition     = data.qovery_environment_network_isolation_status.production.state == "APPLIED"
+            error_message = "Network isolation is ${data.qovery_environment_network_isolation_status.production.state}."
+          }
+        }
+        ```
+      </Tab>
+      <Tab title="API">
+        Call [`GET /environment/{environmentId}/networkIsolationStatus`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status):
+
+        ```bash
+        curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/networkIsolationStatus" \
+          -H "Authorization: Token $QOVERY_API_TOKEN"
+        ```
+      </Tab>
+    </Tabs>
+
+    Expect the state `APPLIED` with no reason, which the API returns as:
 
     ```json
     { "isolated": true, "state": "APPLIED", "reason": null }
     ```
 
-    On a catalog-managed cluster, `{"isolated": true, "state": "APPLIED", "reason": "BASE_POLICY_ONLY"}` is also a success.
+    On a catalog-managed cluster, `APPLIED` with the reason `BASE_POLICY_ONLY` (`{"isolated": true, "state": "APPLIED", "reason": "BASE_POLICY_ONLY"}`) is also a success.
   </Step>
 
   <Step title="Check the result">
-    A pod in another environment of the cluster can still reach public TCP and UDP ports, ports listed in `isolation_open_ports` and your public URLs through the gateway. To test the isolation, call a service's private port through its internal hostname from a pod in another environment: that call times out. Your own services and your public URLs keep working.
+    A pod in another environment of the cluster can still reach public TCP and UDP ports, the environment's open ports and your public URLs through the gateway. To test the isolation, call a service's private port through its internal hostname from a pod in another environment: that call times out. Your own services and your public URLs keep working.
   </Step>
 </Steps>
 
-To turn it off, read the environment and send it back with `jq -c '{name, mode, isolated: false}'` in place of the first `jq` filter above, then redeploy. Cross-environment traffic comes back.
+To turn it off, then redeploy:
+
+- **Console:** turn off **Isolate this environment** on the **Settings > Network** page and click **Save**. The Console asks you to type `turn off` to confirm.
+- **CLI:** `qovery environment update -e "$ENVIRONMENT" --isolated=false`.
+- **Terraform:** write `isolated = false`. Removing `isolated` from the configuration keeps the current value.
+- **API:** read the environment and send it back with `jq -c '{name, mode, isolated: false}'` in place of the first `jq` filter above.
+
+Cross-environment traffic comes back. The open ports are kept, unused, and apply again when isolation is turned back on.
 
 ### New environments
 
-The cluster setting `network.isolation.new_environments_isolated` (default `false`) decides whether new environments start isolated. It is read once, when the environment is created. Clones and preview environments copy their source, and environments discovered by ArgoCD start with `false`. Creating an environment also accepts `isolated` explicitly.
+The cluster setting `network.isolation.new_environments_isolated` (default `false`) decides whether new environments start isolated. It is read once, when the environment is created. Clones and preview environments copy their source, and environments discovered by ArgoCD start with `false`. Creating an environment through the API or Terraform also accepts `isolated` explicitly.
 
 ## Settings reference
 
-### Environment (API)
+### Environment
+
+The Console's **Settings > Network** page, the CLI's `--isolated` flag and Terraform set these API fields: `isolated` is the **Isolate this environment** toggle and `isolated` on `qovery_environment`; `isolation_open_ports` is the Console's **Open ports** and the `qovery_environment_isolation_open_ports` resource.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -57318,14 +57410,14 @@ See [Cluster advanced settings](https://www.qovery.com/docs/configuration/cluste
 
 ## Status
 
-[`GET /environment/{environmentId}/networkIsolationStatus`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status) tells whether Qovery applies the environment's isolation now and, when it doesn't, why. It needs read access to the environment's project and returns one environment per call.
+The status tells whether Qovery applies the environment's isolation now and, when it doesn't, why. Read it on the environment's **Settings > Network** page in the Console, with `qovery environment isolation`, with the `qovery_environment_network_isolation_status` Terraform data source, or with [`GET /environment/{environmentId}/networkIsolationStatus`](https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status). The API call needs read access to the environment's project and returns one environment per call.
 
 The status under-reports. `APPLIED` means the last successful deploy or restart applied the current rules, with an engine that applies them. It is not a live check of the cluster.
 
 | State | Reason | Meaning | What to do |
 |-------|--------|---------|------------|
 | `APPLIED` | `null` | Every rule is applied. | Nothing. |
-| `APPLIED` | `BASE_POLICY_ONLY` | Catalog-managed cluster: the environment's rules and open ports are applied, the cluster's allowed namespaces and ranges are not. | Nothing. List ports that must stay reachable in `isolation_open_ports`. |
+| `APPLIED` | `BASE_POLICY_ONLY` | Catalog-managed cluster: the environment's rules and open ports are applied, the cluster's allowed namespaces and ranges are not. | Nothing. List ports that must stay reachable in the environment's open ports. |
 | `NOT_APPLIED` | `ISOLATION_OFF` | `isolated` is false and nothing is left to remove. | Turn `isolated` on if you want isolation. |
 | `NOT_APPLIED` | `KILL_SWITCH_ON` | `network.isolation.disable_all_policies` is on. | Turn the kill switch off, then redeploy. |
 | `PENDING_REDEPLOY` | `KILL_SWITCH_ON` | The kill switch is on and the policies are not removed yet. | Redeploy the cluster, or the environment. |
@@ -57350,7 +57442,7 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
   <Accordion title="A monitoring or logging agent can't reach the services">
     **Cause:** the agent (Datadog, an APM collector and so on) runs in its own namespace, which isolation blocks.
 
-    **Fix:** add its namespace to `network.isolation.allowed_namespaces`, then redeploy. On a catalog-managed cluster this setting is ignored: add the port the agent calls to `isolation_open_ports` instead.
+    **Fix:** add its namespace to `network.isolation.allowed_namespaces`, then redeploy. On a catalog-managed cluster this setting is ignored: add the port the agent calls to the environment's open ports instead.
   </Accordion>
 
   <Accordion title="An admission webhook served from the environment times out">
@@ -57358,13 +57450,13 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
 
     **Cause:** the Kubernetes API server calls the webhook from outside the environment, which isolation blocks.
 
-    **Fix:** add the webhook's container port (the `targetPort` of its Service, as a number) to `isolation_open_ports` for that service, then redeploy. The port opens to every source: the webhook must use TLS and must not trust its caller.
+    **Fix:** add the webhook's container port (the `targetPort` of its Service, as a number) to the environment's open ports for that service, then redeploy. The port opens to every source: the webhook must use TLS and must not trust its caller.
   </Accordion>
 
   <Accordion title="A service in another environment must call this one">
     **Cause:** other environments are blocked by design.
 
-    **Fix:** add the target service's container port to `isolation_open_ports`. It opens to every source that can reach the service's pods. Or put both services in the same environment.
+    **Fix:** add the target service's container port to the environment's open ports. It opens to every source that can reach the service's pods. Or put both services in the same environment.
   </Accordion>
 
   <Accordion title="A public TCP or UDP port stopped answering">
@@ -57373,16 +57465,16 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
     **Fix:** check that the port is declared public on the service, redeploy the environment, and read the status.
   </Accordion>
 
-  <Accordion title="Turning isolation on answers 400">
-    **Cause:** the cluster's engine doesn't apply isolation yet, the environment has apps discovered by ArgoCD, or the body has no `name`.
+  <Accordion title="Turning isolation on is refused (400)">
+    **Cause:** the cluster's engine doesn't apply isolation yet, the environment has apps discovered by ArgoCD, or, with the API, the body has no `name`.
 
-    **Fix:** read the message in the answer and see [Before you start](#before-you-start). On a cluster kind that doesn't support isolation, turning it on is not refused: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
+    **Fix:** read the message the Console, the CLI, Terraform or the API shows and see [Before you start](#before-you-start). On a cluster kind that doesn't support isolation, turning it on is not refused: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
   </Accordion>
 
   <Accordion title="An isolated deploy fails">
     **Cause:** a service has more than 24 port and protocol pairs (public ports plus listed ports), or an allowed range is refused by the engine.
 
-    **Fix:** the deployment log names the cause. Remove ports from `isolation_open_ports` or fix the range, then redeploy.
+    **Fix:** the deployment log names the cause. Remove ports from the environment's open ports or fix the range, then redeploy.
   </Accordion>
 </AccordionGroup>
 
@@ -57390,11 +57482,11 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
 
 To remove every isolation NetworkPolicy Qovery created on a cluster, set `network.isolation.disable_all_policies` to `true`, then redeploy the cluster, or each environment. The status reads `KILL_SWITCH_ON`. To restore isolation, set it back to `false` and redeploy.
 
-To remove isolation from one environment only, read the environment and send it back with `isolated` set to `false`, as in [Turn it on](#turn-it-on), and redeploy that environment.
+To remove isolation from one environment only, turn its isolation off in the Console, the CLI, Terraform or the API, as described after [Turn it on](#turn-it-on), and redeploy that environment.
 
 ### Contact Qovery support
 
-Send the environment ID, the response of the status route and the output of the `kubectl get networkpolicy` command above.
+Send the environment ID, the status (the output of `qovery environment isolation --json` or the response of the status route) and the output of the `kubectl get networkpolicy` command above.
 
 ## Related
 

@@ -26864,6 +26864,16 @@ Notes:
 - For Azure, verify values are valid IP addresses and that you provide at most one IPv4 and one IPv6.
 - For GCP and Scaleway, verify you do not exceed the maximum number of values.
 
+<a id="envoy-proxies"></a>
+
+**Envoy proxies: `envoy.hpa.*` and `envoy.proxy.*`**
+
+These settings scale and size the Envoy proxies of the cluster's public gateway: the pods that serve your services' traffic through Gateway API. They apply to clusters with [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on. The Envoy Gateway controller, which configures the proxies, has its own settings: see [Envoy Gateway controller](#envoy-gateway-controller).
+
+<Info>
+The `envoy.proxy.*` settings are not available on clusters deployed from the self-managed platform catalog (Engine v2): Qovery does not return the keys there and does not keep them if sent.
+</Info>
+
 <a id="envoy-hpa-cpu-average-utilization-percentage-threshold"></a>
 
 ### envoy.hpa.cpu_average_utilization_percentage_threshold
@@ -26916,7 +26926,98 @@ Notes:
 
 **Default Value:** `25`
 
+<a id="envoy-proxy-vcpu-request-in-milli-cpu"></a>
+
+### envoy.proxy.vcpu.request_in_milli_cpu
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `integer`
+
+**Description:** CPU request, in millicores, of each Envoy proxy of the cluster's public gateway. Unless only the autoscaler's memory threshold is set, the proxy autoscaler measures CPU use against this request, so it also sets how much traffic a proxy takes before a new one starts: see [Sizing the Envoy proxies](#sizing-the-envoy-proxies). It does not size the Envoy Gateway controller ([`envoy.vcpu.request_in_milli_cpu`](#envoy-vcpu-request-in-milli-cpu)) or the proxies of other Gateways. The proxies have no CPU limit.
+
+**Valid values:** `100` to `4000`
+
+**Default Value:** `null` (Envoy Gateway's default request of 100 millicores)
+
+**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready. Clearing the last `envoy.proxy.*` setting uses the standard rolling update instead: see [Rolling back the proxy sizes](#rolling-back-the-proxy-sizes).
+
+<a id="envoy-proxy-memory-request-in-mib"></a>
+
+### envoy.proxy.memory.request_in_mib
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `integer`
+
+**Description:** Memory request, in MiB, of each Envoy proxy of the cluster's public gateway. Kubernetes reserves this memory for each proxy on its node, and [`envoy.hpa.memory_average_utilization_percentage_threshold`](#envoy-hpa-memory-average-utilization-percentage-threshold) measures memory use against it. It does not size the Envoy Gateway controller ([`envoy.memory.request_in_mib`](#envoy-memory-request-in-mib)) or the proxies of other Gateways. Must be less than or equal to `envoy.proxy.memory.limit_in_mib` when both are set.
+
+**Valid values:** `256` to `8192`
+
+**Default Value:** `null` (Envoy Gateway's default request of 512 MiB)
+
+**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready. Clearing the last `envoy.proxy.*` setting uses the standard rolling update instead: see [Rolling back the proxy sizes](#rolling-back-the-proxy-sizes).
+
+<a id="envoy-proxy-memory-limit-in-mib"></a>
+
+### envoy.proxy.memory.limit_in_mib
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `integer`
+
+**Description:** Memory limit, in MiB, of each Envoy proxy of the cluster's public gateway. A proxy that uses more memory is restarted (`OOMKilled`). With no limit, no container limit restarts it, but it can still be evicted when its node runs short of memory. It does not size the Envoy Gateway controller ([`envoy.memory.limit_in_mib`](#envoy-memory-limit-in-mib)) or the proxies of other Gateways. Must be greater than or equal to `envoy.proxy.memory.request_in_mib` when both are set.
+
+**Valid values:** `512` to `16384`
+
+**Default Value:** `null` (no memory limit)
+
+**When it applies:** at the next cluster deploy. The proxies then roll, new ones first: an old proxy stops only once a new one is ready. Clearing the last `envoy.proxy.*` setting uses the standard rolling update instead: see [Rolling back the proxy sizes](#rolling-back-the-proxy-sizes).
+
+#### Sizing the Envoy proxies
+
+Each `envoy.proxy.*` setting works alone: a setting left unset keeps Envoy Gateway's default while the others are set. A memory limit set alone, for example, keeps the 100 millicores CPU request and the 512 MiB memory request.
+
+- **CPU request.** When neither autoscaler threshold is set, the autoscaler targets 80% of the CPU request: it runs about one proxy for every 0.8 x the CPU request of CPU use. At the default 100 millicores, that is one proxy per 80 millicores of use, so proxies that use 1 vCPU in total run about 13; at 500 millicores, about 3. With [`envoy.hpa.cpu_average_utilization_percentage_threshold`](#envoy-hpa-cpu-average-utilization-percentage-threshold) set, use its value instead of 0.8. With only [`envoy.hpa.memory_average_utilization_percentage_threshold`](#envoy-hpa-memory-average-utilization-percentage-threshold) set, the autoscaler scales on memory alone, and the CPU request no longer sets the number of proxies.
+- **Memory.** Read the memory the proxies use at peak traffic (their working set, command below). Set `envoy.proxy.memory.request_in_mib` close to it, and `envoy.proxy.memory.limit_in_mib` at twice it or more: a limit close to the working set restarts proxies under load. A request below what the proxies really use makes them among the first pods Kubernetes evicts when a node runs short of memory.
+- **Many proxies.** Raising a request on a cluster that runs many proxies briefly adds nodes: every proxy is replaced at the new size before the autoscaler lowers their number.
+- **Peak capacity.** At the autoscaler's maximum ([`envoy.hpa.max_number_instances`](#envoy-hpa-max-number-instances)), the proxies reserve that many times their requests. At the default maximum of 25, a 500 millicores CPU request reserves 12.5 vCPU, against 2.5 vCPU at the default 100 millicores. During a traffic spike, the cluster may need that much more node capacity. If that is too much, lower `envoy.hpa.max_number_instances`.
+
+#### Checking the proxy roll
+
+After the cluster deploy, list the proxies:
+
+```bash
+kubectl -n qovery get pods -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway,gateway.envoyproxy.io/owning-gateway-namespace=qovery
+```
+
+The roll is done when every proxy is `Running` with all its containers ready, and no restart count grows. To read the values a proxy runs with, or why it restarted:
+
+```bash
+kubectl -n qovery describe pod <proxy pod name>
+```
+
+In the `envoy` container, `Requests` and `Limits` show the values, and `Last State: Terminated` with `Reason: OOMKilled` means the memory limit is too low. To read the memory the proxies use, look at the `envoy` rows, the container the memory limit applies to:
+
+```bash
+kubectl -n qovery top pods --containers -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway,gateway.envoyproxy.io/owning-gateway-namespace=qovery
+```
+
+If new proxies stay `Pending`, keep restarting or are `OOMKilled`, the roll stops there: the old proxies keep serving traffic, and the cluster deploy does not report it. Fix or clear the value, then deploy the cluster again.
+
+#### Rolling back the proxy sizes
+
+Clear the three `envoy.proxy.*` settings (remove them or set them to `null`), then deploy the cluster. With Terraform, set each one to `null` in `advanced_settings_json`: removing a key there does not reset it (see [Via Terraform](#via-terraform)). The proxies go back to Envoy Gateway's defaults: a 100 millicores CPU request, a 512 MiB memory request and no memory limit.
+
+The new-proxies-first roll applies only while at least one `envoy.proxy.*` setting is set. The cluster deploy that clears the last one rolls the proxies with the standard Kubernetes rolling update: up to 25% of the proxies may stop before their replacements are ready. Plan that cluster deploy in a quiet window.
+
 ---
+
+<a id="envoy-gateway-controller"></a>
+
+**Envoy Gateway controller: `envoy.gateway.hpa.*`, `envoy.vcpu.*` and `envoy.memory.*`**
+
+These settings scale and size the Envoy Gateway controller (the `envoy-gateway` deployment), which reads the Gateway API resources and configures the proxies. The controller serves no traffic: to size the proxies, use the [`envoy.proxy.*` settings](#envoy-proxies).
 
 <a id="envoy-gateway-hpa-cpu-average-utilization-percentage-threshold"></a>
 
@@ -26980,7 +27081,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU request value in millicores assigned to Envoy Gateway pods. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`.
+**Description:** vCPU request value in millicores assigned to the Envoy Gateway controller pods. This defines the minimum CPU resources guaranteed for each controller pod. It does not size the Envoy proxies: see [`envoy.proxy.vcpu.request_in_milli_cpu`](#envoy-proxy-vcpu-request-in-milli-cpu). Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`.
 
 **Default Value:** `250`
 
@@ -26992,7 +27093,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU limit value in millicores assigned to Envoy Gateway pods. This defines the maximum CPU resources that each pod can consume. Must be greater than or equal to `envoy.vcpu.request_in_milli_cpu`.
+**Description:** vCPU limit value in millicores assigned to the Envoy Gateway controller pods. This defines the maximum CPU resources that each controller pod can consume. It does not apply to the Envoy proxies, which have no CPU limit. Must be greater than or equal to `envoy.vcpu.request_in_milli_cpu`.
 
 **Default Value:** `250`
 
@@ -27004,7 +27105,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** Memory request value in MiB assigned to Envoy Gateway pods. This defines the minimum memory resources guaranteed for each pod. Must be less than or equal to `envoy.memory.limit_in_mib`.
+**Description:** Memory request value in MiB assigned to the Envoy Gateway controller pods. This defines the minimum memory resources guaranteed for each controller pod. It does not size the Envoy proxies: see [`envoy.proxy.memory.request_in_mib`](#envoy-proxy-memory-request-in-mib). Must be less than or equal to `envoy.memory.limit_in_mib`.
 
 **Default Value:** `768`
 
@@ -27016,7 +27117,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** Memory limit value in MiB assigned to Envoy Gateway pods. This defines the maximum memory resources that each pod can consume. Must be greater than or equal to `envoy.memory.request_in_mib`.
+**Description:** Memory limit value in MiB assigned to the Envoy Gateway controller pods. This defines the maximum memory resources that each controller pod can consume. It does not size the Envoy proxies: see [`envoy.proxy.memory.limit_in_mib`](#envoy-proxy-memory-limit-in-mib). Must be greater than or equal to `envoy.memory.request_in_mib`.
 
 **Default Value:** `768`
 
@@ -79005,6 +79106,14 @@ Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-env
 
 GET /environment/{environmentId}/status
 
+# Get environment network isolation status
+Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status
+
+GET /environment/{environmentId}/networkIsolationStatus
+
+Whether Qovery applies the environment's network isolation now and, when it doesn't, why. One environment per call; needs read access to its project.
+It under-reports: it says `APPLIED` only when the last successful deploy or restart applied the current rules.
+
 # Get environment statuses with services status
 Source: https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-statuses-with-services-status
 
@@ -79564,9 +79673,11 @@ A policy api token carries two limits, and a request must pass both:
 
 Effective access is therefore the intersection of the policy and the role. When `role_id` is omitted, the token gets the organization admin role, so a policy that allows everything then grants full admin access. A token can never act as the Owner role.
 
+With `allowed_cidrs`, the token also works only from those client IP ranges: a request from any other address is refused with 403 `IP_NOT_ALLOWED` before the policy is evaluated.
+
 Who can create one depends on the role requested: an organization owner or admin can create a token for any role except Owner; a DevOps member only for the DevOps, Viewer or Billing role or a custom role. Other callers are refused with 403.
 
-A token cannot be edited: its policy, role and expiry are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
+A token cannot be edited: its policy, role, expiry and IP ranges are fixed at creation. To change them, create a new token and delete the old one. Deleting a custom role also deletes the policy api tokens that use it.
 
 The generated token value is returned only in this response and cannot be retrieved afterwards.
 
@@ -80272,6 +80383,8 @@ POST /environment/{environmentId}/blueprint
 
 Instantiates a blueprint from the service catalog into the given environment. Pass `deploy=true` to trigger an immediate deployment after creation.
 
+The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
+
 # Create a blueprint service and report the dispatch it started
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/create-a-blueprint-service-and-report-the-dispatch-it-started
 
@@ -80280,6 +80393,8 @@ POST /environment/{environmentId}/blueprintDeployment
 Instantiates a blueprint from the service catalog into the given environment and returns the ids of the engine dispatch it started. Pass `deploy=true` to trigger an immediate deployment after creation.
 
 Takes the same request as POST /environment/{environmentId}/blueprint. That endpoint answers 201, which claims a service that does not exist yet: the dispatch creating the underlying Helm/Terraform service runs on a background executor after the transaction commits. This one always answers 202 and hands back `deployment_id` and `execution_id`, which GET /blueprint/{blueprintId} resolves.
+
+The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
 
 # Check if a blueprint service has an available update
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/check-if-a-blueprint-service-has-an-available-update
@@ -80316,12 +80431,16 @@ POST /blueprint/{blueprintId}/update/preview
 
 Dry-runs a blueprint update without persisting any changes. Returns a preview ID and the resolved service type. Both `variables` and `spec_overrides` follow RFC 7396 patch semantics.
 
+On a stack, or on a member of a stack, it returns 400.
+
 # Deploy (apply) the current blueprint spec
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/deploy-apply-the-current-blueprint-spec
 
 POST /blueprint/{blueprintId}/deploy
 
 Deploys the blueprint's currently saved settings to its service. Call this after saving changes with PATCH /blueprint/{blueprintId} (and, optionally, previewing them) to roll them out. No request body: it deploys whatever is currently saved on the blueprint.
+
+On a stack it redeploys every stage, in order. On a member of a stack, it returns 400, naming the stack.
 
 # Get a blueprint service and the status of its latest dispatch
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/get-a-blueprint-service-and-the-status-of-its-latest-dispatch
@@ -80342,6 +80461,23 @@ Persists new values for a deployed blueprint service. Intended to be called afte
 `variables` and `spec_overrides` follow JSON Merge Patch (RFC 7396) semantics: non-null value on a key upserts it, null value removes it, absent keys are left untouched, and passing null for the whole field leaves all existing values unchanged.
 
 **Note:** `name`, `tag`, and `icon` are required on every call.
+
+On a stack, or on a member of a stack, it returns 400.
+
+# Delete a blueprint and the services it created
+Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/delete-a-blueprint-and-the-services-it-created
+
+DELETE /blueprint/{blueprintId}
+
+Deletes a blueprint and the services it created.
+- A `ServiceBlueprint`: deletes its Helm or Terraform service, as the service's own delete does. The blueprint goes once the engine has deleted the service, or at once when it has no service (a failed dispatch).
+- A stack: one deletion over its members, in reverse stage order. Each stage is deleted only once every later stage is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
+- A stack whose members are being created or whose stages are being deployed returns 409: call this again once that deployment ends.
+- A `ServiceBlueprint` whose service is still being created returns 409: call this again once that dispatch ends. A creation older than 45 minutes no longer blocks the delete.
+- Allowed even when stacks are not enabled for the organization. On the blueprint of a stack member it returns 400, naming the stack.
+- Needs the same permission as deleting the services the blueprint created.
+
+A call while the deletion runs returns 202 again, so the call can be retried safely.
 
 # List project services
 Source: https://www.qovery.com/docs/api-reference/service-main-calls/list-project-services

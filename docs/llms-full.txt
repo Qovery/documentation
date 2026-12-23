@@ -79188,6 +79188,38 @@ Source: https://www.qovery.com/docs/api-reference/environment-main-calls/list-de
 
 GET /service/{serviceId}/deploymentQueue
 
+# Get the environment's allowed traffic sources
+Source: https://www.qovery.com/docs/api-reference/environment-network/get-the-environments-allowed-traffic-sources
+
+GET /environment/{environmentId}/allowedTrafficSources
+
+The environments and projects whose services may open connections to this environment over the cluster network. The list is used only while the environment is isolated, and changes apply at its next deploy or restart.
+It adds sources; it never narrows what isolation already opens: the services' public TCP and UDP ports and the ports listed in `isolation_open_ports` stay reachable from every pod of the cluster whatever this list says, and HTTP traffic through Qovery's gateway and ingress follows the isolation rules, not this list.
+Needs VIEWER on the environment. A source's name and its project or cluster are returned only to a caller who can view that source.
+A clone of this environment copies the list as it is: an entry that names this environment or its project keeps naming them.
+* An environment with apps discovered by ArgoCD can be a source, but only the services Qovery deploys in its namespace are covered. Apps that ArgoCD deploys run in ArgoCD's own namespaces: add those to the cluster's `network.isolation.allowed_namespaces`. Isolation can't be turned on for such an environment; when one is isolated already, on a cluster that supports isolation, its status says `NOT_APPLIED` with reason `ARGOCD_DISCOVERED`, and each entry of its own list says `NOT_APPLIED`.
+* On a cluster kind that doesn't support isolation the list is stored and has no effect: the status says `CLUSTER_NOT_SUPPORTED`.
+
+# Edit the environment's allowed traffic sources
+Source: https://www.qovery.com/docs/api-reference/environment-network/edit-the-environments-allowed-traffic-sources
+
+PUT /environment/{environmentId}/allowedTrafficSources
+
+Replaces the whole list; an empty `sources` clears it. Saving never deploys anything: the change applies at the environment's next deploy or restart, and until then each entry's `state` and the response's `isolation` show what waits for it. On some clusters (EKS), connections already open when an entry is removed stay up until they close.
+* Needs MANAGER on the environment, for its environment type. Only the `(kind, id)` pairs the request adds, those not on the list now, are checked for VIEWER on their source, and only they can answer 400 `SOURCE_NOT_FOUND`. A kept entry is not checked: one the caller can't view, read with `visible` false, can be sent back as is and stays.
+* Adding an entry answers 400 `NOT_AVAILABLE_YET` while the environment's cluster runs an engine that doesn't apply allowed traffic sources yet. Keeping or removing entries is always accepted.
+* An environment source must be on the same cluster as this environment. Only an entry the request adds is checked: an entry kept from before, for example one a clone copied from another cluster, stays and shows as `NOT_APPLIED` with reason `NOT_ON_CLUSTER`.
+* A project source means the project's environments on this environment's cluster, preview environments excluded, as they stand when this environment deploys or restarts. An environment created in, cloned into or moved into that project later gets in after this environment's next deploy or restart. This environment's own project is accepted: it means every other environment of the project on the cluster.
+* Duplicates are removed. At most 50 entries.
+* Every change is recorded in the audit log, with the list before and after.
+
+# List the environment's allowed traffic source candidates
+Source: https://www.qovery.com/docs/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates
+
+GET /environment/{environmentId}/allowedTrafficSourceCandidates
+
+What the source picker of this environment may offer: the environments on the same cluster, this environment excluded, and the projects of the organization, each limited to what the caller can view. Needs VIEWER on the environment. It does not say which candidates are already on the list: read the list for that.
+
 # List environment secrets
 Source: https://www.qovery.com/docs/api-reference/environment-secret/list-environment-secrets
 
@@ -80432,6 +80464,8 @@ POST /environment/{environmentId}/blueprint
 
 Instantiates a blueprint from the service catalog into the given environment. Pass `deploy=true` to trigger an immediate deployment after creation.
 
+The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
+
 # Create a blueprint service and report the dispatch it started
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/create-a-blueprint-service-and-report-the-dispatch-it-started
 
@@ -80440,6 +80474,8 @@ POST /environment/{environmentId}/blueprintDeployment
 Instantiates a blueprint from the service catalog into the given environment and returns the ids of the engine dispatch it started. Pass `deploy=true` to trigger an immediate deployment after creation.
 
 Takes the same request as POST /environment/{environmentId}/blueprint. That endpoint answers 201, which claims a service that does not exist yet: the dispatch creating the underlying Helm/Terraform service runs on a background executor after the transaction commits. This one always answers 202 and hands back `deployment_id` and `execution_id`, which GET /blueprint/{blueprintId} resolves.
+
+The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
 
 # Check if a blueprint service has an available update
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/check-if-a-blueprint-service-has-an-available-update
@@ -80476,12 +80512,16 @@ POST /blueprint/{blueprintId}/update/preview
 
 Dry-runs a blueprint update without persisting any changes. Returns a preview ID and the resolved service type. Both `variables` and `spec_overrides` follow RFC 7396 patch semantics.
 
+On a stack, or on a member of a stack, it returns 400.
+
 # Deploy (apply) the current blueprint spec
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/deploy-apply-the-current-blueprint-spec
 
 POST /blueprint/{blueprintId}/deploy
 
 Deploys the blueprint's currently saved settings to its service. Call this after saving changes with PATCH /blueprint/{blueprintId} (and, optionally, previewing them) to roll them out. No request body: it deploys whatever is currently saved on the blueprint.
+
+On a stack it redeploys every stage, in order. On a member of a stack, it returns 400, naming the stack.
 
 # Get a blueprint service and the status of its latest dispatch
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/get-a-blueprint-service-and-the-status-of-its-latest-dispatch
@@ -80502,6 +80542,23 @@ Persists new values for a deployed blueprint service. Intended to be called afte
 `variables` and `spec_overrides` follow JSON Merge Patch (RFC 7396) semantics: non-null value on a key upserts it, null value removes it, absent keys are left untouched, and passing null for the whole field leaves all existing values unchanged.
 
 **Note:** `name`, `tag`, and `icon` are required on every call.
+
+On a stack, or on a member of a stack, it returns 400.
+
+# Delete a blueprint and the services it created
+Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/delete-a-blueprint-and-the-services-it-created
+
+DELETE /blueprint/{blueprintId}
+
+Deletes a blueprint and the services it created.
+- A `ServiceBlueprint`: deletes its Helm or Terraform service, as the service's own delete does. The blueprint goes once the engine has deleted the service, or at once when it has no service (a failed dispatch).
+- A stack: one deletion over its members, in reverse stage order. Each stage is deleted only once every later stage is gone. A failed step stops the deletion and keeps every member not yet deleted: `latest_deployment` then shows `phase` `DELETING`, `status` `FAILED` and `failed_member`, and calling this again retries.
+- A stack whose members are being created or whose stages are being deployed returns 409: call this again once that deployment ends.
+- A `ServiceBlueprint` whose service is still being created returns 409: call this again once that dispatch ends. A creation older than 45 minutes no longer blocks the delete.
+- Allowed even when stacks are not enabled for the organization. On the blueprint of a stack member it returns 400, naming the stack.
+- Needs the same permission as deleting the services the blueprint created.
+
+A call while the deletion runs returns 202 again, so the call can be retried safely.
 
 # List project services
 Source: https://www.qovery.com/docs/api-reference/service-main-calls/list-project-services

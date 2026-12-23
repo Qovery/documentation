@@ -1501,6 +1501,43 @@ After changing this setting, redeploy your applications and services in this clu
 600
 ```
 
+<a id="envoy-gateway-api-http-max-request-headers-count"></a>
+
+### envoy.gateway_api.http_max_request_headers_count
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `integer` (from `100` to `500`)
+
+**Description:** Sets the maximum number of request headers that the cluster's public Envoy Gateway accepts. This maps to Envoy `max_headers_count`. A request with more headers gets a `431` response on HTTP/1.1, and its stream is reset on HTTP/2.
+
+It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) set to `true`: Qovery refuses the setting otherwise. That setting deploys Gateway API but does not move services to it: only services exposed through Gateway API get the new limit, so check how each service is exposed. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on; services still exposed through Ingress NGINX are not affected.
+
+**Use Case:** Accept requests that carry more than 100 headers, such as traffic behind a CDN or a proxy that adds its own headers.
+
+**Limits that still apply:**
+- The total request header size limit of 60 KiB.
+- Your backends' own header limits, which this setting does not raise, such as Tomcat `maxHeaderCount` (100 by default) or nginx `large_client_header_buffers`.
+
+**When it applies:** on the next cluster deploy. An environment deploy does not apply it.
+
+<Warning>
+Setting or unsetting this value drains every open connection on the cluster's public gateway at the cluster deploy, including WebSocket, gRPC streams and SSE, and clients have to reconnect. Change it right before a planned cluster deploy.
+</Warning>
+
+<Info>
+This setting is available on managed AWS, GCP, Scaleway and Azure clusters only. It is not available on self-managed clusters, on EKS Anywhere clusters, or on clusters deployed from the self-managed platform catalog (Engine v2), where Qovery does not return the key and does not keep it if sent.
+</Info>
+
+**Learn More:** See [Envoy `max_headers_count` reference](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto#envoy-v3-api-field-config-core-v3-httpprotocoloptions-max-headers-count).
+
+**Default Value:** `null` (uses Envoy's default of 100)
+
+**Example:**
+```json
+300
+```
+
 <a id="envoy-gateway-api-path-disable-merge-slashes"></a>
 
 ### envoy.gateway_api.path.disable_merge_slashes

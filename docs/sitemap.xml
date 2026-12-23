@@ -418,19 +418,23 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/create-a-blueprint-service-and-report-the-dispatch-it-started</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/create-a-blueprint-service-in-an-environment</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/delete-a-blueprint-and-the-services-it-created</loc>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/deploy-apply-the-current-blueprint-spec</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/get-a-blueprint-service-and-the-status-of-its-latest-dispatch</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/get-master-credentials-of-a-blueprint-database</loc>
@@ -450,11 +454,11 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/preview-a-blueprint-update</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/blueprint-main-calls/update-a-blueprint-service</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/cloud-provider-credentials/create-aws-credentials-set</loc>
@@ -670,7 +674,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/clusters/edit-advanced-settings</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/clusters/edit-cluster-dns-provider</loc>
@@ -694,7 +698,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/clusters/get-advanced-settings</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/clusters/get-cluster-analysis</loc>
@@ -754,7 +758,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/clusters/list-default-cluster-advanced-settings</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/clusters/list-eks-anywhere-commits</loc>
@@ -1246,7 +1250,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-status</loc>
@@ -1271,6 +1275,18 @@
   <url>
     <loc>https://www.qovery.com/docs/api-reference/environment-main-calls/list-services-by-environmentid</loc>
     <lastmod>2026-12-11</lastmod>
+  </url>
+  <url>
+    <loc>https://www.qovery.com/docs/api-reference/environment-network/edit-the-environments-allowed-traffic-sources</loc>
+    <lastmod>2026-12-22</lastmod>
+  </url>
+  <url>
+    <loc>https://www.qovery.com/docs/api-reference/environment-network/get-the-environments-allowed-traffic-sources</loc>
+    <lastmod>2026-12-22</lastmod>
+  </url>
+  <url>
+    <loc>https://www.qovery.com/docs/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates</loc>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/environment-secret/add-a-secret-to-the-environment</loc>
@@ -1926,7 +1942,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/organization-event/get-all-events-inside-the-organization</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/api-reference/organization-event/get-available-event-targets-to-filter-events</loc>
@@ -2766,7 +2782,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/configuration/cluster-advanced-settings</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/configuration/clusters</loc>
@@ -3254,7 +3270,7 @@
   </url>
   <url>
     <loc>https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/microservices-monorepo</loc>

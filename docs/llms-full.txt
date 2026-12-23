@@ -27257,68 +27257,6 @@ Setting or unsetting this value drains every open connection on the cluster's pu
 This setting is available on managed AWS, GCP, Scaleway and Azure clusters only. It is not available on self-managed clusters, on EKS Anywhere clusters, or on clusters deployed from the self-managed platform catalog (Engine v2), where Qovery does not return the key and does not keep it if sent.
 </Info>
 
-**How to check:** after the cluster deploy, check the policy, then the running proxy. Use a kubectl version within one minor version of the cluster's Kubernetes version.
-
-1. Read the policy:
-
-   ```bash
-   kubectl get envoypatchpolicy -n qovery qovery-cluster-public-gateway-max-headers-patch -o yaml
-   ```
-
-   Both entries under `spec.jsonPatches`, one for the `http` listener and one for `https`, must show your count as `operation.value`. Under `status.ancestors`, the entry for the `qovery-cluster-public-gateway` Gateway must show both the `Accepted` and the `Programmed` conditions with `status: "True"`, and each condition's `observedGeneration` must equal the policy's `metadata.generation`. A lower `observedGeneration` means Envoy Gateway has not processed your last change yet: check again in a minute.
-
-2. These conditions say that Envoy Gateway translated the patch, not that the proxies loaded it. Each replica of the public gateway loads it on its own, so read the active listener configuration of every ready Envoy pod. The script below forwards each pod's admin port to a free local port that `kubectl` picks, so no other local process can answer in its place, and `curl` reaches it directly, without any proxy your shell sets. It stops with an error when it finds no ready pod, a port-forward that doesn't start, an admin port that doesn't answer or a dump with no listener, and it closes each port-forward on every exit:
-
-   ```bash
-   bash <<'EOF'
-   set -euo pipefail
-   PODS=$(kubectl get pods -n qovery -l app.kubernetes.io/component=proxy,gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway -o json \
-     | jq -r '.items[] | select(any(.status.conditions[]?; .type == "Ready" and .status == "True")) | .metadata.name')
-   [ -n "$PODS" ] || { echo "no ready public gateway pod found" >&2; exit 1; }
-   LOG=$(mktemp)
-   PF=""
-   trap 'if [ -n "$PF" ]; then kill "$PF" 2>/dev/null || true; fi; rm -f "$LOG"' EXIT
-   for POD in $PODS; do
-     echo "== $POD"
-     : >"$LOG"
-     kubectl port-forward -n qovery "pod/$POD" :19000 >"$LOG" 2>&1 &
-     PF=$!
-     PORT=""
-     for _ in 1 2 3 4 5 6 7 8 9 10; do
-       PORT=$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) .*/\1/p' "$LOG" | head -n 1)
-       if [ -n "$PORT" ] || ! kill -0 "$PF" 2>/dev/null; then break; fi
-       sleep 1
-     done
-     [ -n "$PORT" ] || { echo "the port-forward to $POD did not start: $(cat "$LOG")" >&2; exit 1; }
-     DUMP=""
-     for _ in 1 2 3 4 5 6 7 8 9 10; do
-       DUMP=$(curl -fsS --noproxy '*' --max-time 5 "http://127.0.0.1:$PORT/config_dump?resource=dynamic_listeners" 2>/dev/null) && break
-       sleep 1
-     done
-     [ -n "$DUMP" ] || { echo "the admin port of $POD did not answer" >&2; exit 1; }
-     echo "$DUMP" | jq -ec '.configs[]
-       | ([.active_state.listener // {} | .. | objects
-           | select(.name == "envoy.filters.network.http_connection_manager")]) as $managers
-       | {
-           name,
-           warming: (.active_state == null),
-           http_connection_managers: ($managers | length),
-           max_headers_count: [$managers[] | .typed_config.common_http_protocol_options.max_headers_count]
-         }' || { echo "the config dump of $POD lists no dynamic listener" >&2; exit 1; }
-     kill "$PF"; wait "$PF" 2>/dev/null || true
-     PF=""
-   done
-   EOF
-   ```
-
-   For each pod, read the `http` and `https` listeners. Both must show `warming: false` and at least one under `http_connection_managers`. `max_headers_count` has one entry per HTTP connection manager, one per filter chain, and `null` where the manager sets no count:
-
-   - For a count you set, every entry on every pod must be your count. A `null` entry or the previous count means that filter chain still runs the previous configuration.
-   - After you unset the setting, step 1 answers `NotFound` because the policy is removed, and every entry on every pod must be `null`: Envoy uses its default of 100.
-   - A listener with `warming: true`, or with `0` HTTP connection managers, has no active HTTP configuration yet, so it proves nothing either way. Check again in a minute.
-
-   If the script exits with an error, whatever the cause, the check is incomplete: fix the error it prints and run it again.
-
 **Learn More:** See [Envoy `max_headers_count` reference](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto#envoy-v3-api-field-config-core-v3-httpprotocoloptions-max-headers-count).
 
 **Default Value:** `null` (uses Envoy's default of 100)

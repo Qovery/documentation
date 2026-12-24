@@ -274,9 +274,9 @@ The list is used only while the environment is isolated.
     BODY=$(curl -fsS "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
       -H "Authorization: Token $QOVERY_API_TOKEN" \
       | jq -c --arg id "$SOURCE_ID" \
-        '{sources: ((.sources | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}') || exit 1
+        '{sources: ((.sources | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}')
 
-    curl -fsS -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+    [ -n "$BODY" ] && curl -fsS -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
       -H "Authorization: Token $QOVERY_API_TOKEN" \
       -H "Content-Type: application/json" \
       -d "$BODY"

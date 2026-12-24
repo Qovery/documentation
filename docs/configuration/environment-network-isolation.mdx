@@ -61,14 +61,14 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 - **The cluster's engine must apply isolation.** Until it does, turning isolation on is refused with a message that starts with "Network isolation is not available yet:". Retry once the engine is updated: for an engine Qovery manages, once Qovery has updated it, as the message says. How to update depends on where the engine runs; the deployment log says which.
 - **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
 - **Where to set it.** The environment setting is available in four places:
-  - **Console:** the environment's **Settings > Network** page, for `isolated` and the open ports.
-  - **CLI:** `qovery environment update --isolated=true|false`, and `qovery environment isolation` to read the status. The CLI doesn't set open ports: use the Console, Terraform or the API for them.
-  - **Terraform**, provider 1.18.0 or later: `isolated` on `qovery_environment`, the `qovery_environment_isolation_open_ports` resource and the `qovery_environment_network_isolation_status` data source. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation).
-  - **API:** the environment's `isolated` and `isolation_open_ports` fields, and the status route.
+  - **Console:** the environment's **Settings > Network** page, for `isolated`, the open ports and the allowed traffic sources.
+  - **CLI:** `qovery environment update --isolated=true|false`, and `qovery environment isolation` to read the status. With version 1.192.0 or later, `qovery environment isolation source` lists, adds and removes allowed traffic sources. The CLI doesn't set open ports: use the Console, Terraform or the API for them.
+  - **Terraform**, provider 1.18.0 or later: `isolated` on `qovery_environment`, the `qovery_environment_isolation_open_ports` resource and the `qovery_environment_network_isolation_status` data source. The `qovery_environment_isolation_allowed_traffic_sources` resource needs provider 1.19.0 or later. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation).
+  - **API:** the environment's `isolated` and `isolation_open_ports` fields, the status route and the allowed traffic sources routes.
 
   The cluster settings are in the cluster advanced settings (Console, API and Terraform).
 
-  The allowed traffic sources are available in the API only, with the routes described in [Allow traffic from other environments](#allow-traffic-from-other-environments). The Console, the CLI and Terraform come later.
+  To allow chosen environments and projects, see [Allow traffic from other environments](#allow-traffic-from-other-environments).
 
 ## Turn it on
 
@@ -220,7 +220,7 @@ The cluster setting `network.isolation.new_environments_isolated` (default `fals
 
 ## Allow traffic from other environments
 
-By default, an isolated environment blocks every other environment, except on public TCP and UDP ports, open ports, and the cluster's allowed namespaces and ranges. The allowed traffic sources let an isolated environment accept new connections from the pods of chosen environments and projects on the same cluster, without opening its ports to everyone. They are available in the API only: the Console, the CLI and Terraform come later.
+By default, an isolated environment blocks every other environment, except on public TCP and UDP ports, open ports, and the cluster's allowed namespaces and ranges. The allowed traffic sources let an isolated environment accept new connections from the pods of chosen environments and projects on the same cluster, without opening its ports to everyone. You can edit them in the Console, the CLI, Terraform or the API.
 
 ### What it does
 
@@ -235,12 +235,12 @@ The list is used only while the environment is isolated.
 ### Rules
 
 - **Changes apply at the next deploy or restart.** Saving the list deploys nothing.
-- **An `ENVIRONMENT` source that the `PUT` adds must be on the same cluster** as this environment. A kept entry that is no longer on the cluster (after a clone, for example) stays and reads `NOT_APPLIED` with `NOT_ON_CLUSTER`.
+- **An `ENVIRONMENT` source that you add must be on the same cluster** as this environment. A kept entry that is no longer on the cluster (after a clone, for example) stays and reads `NOT_APPLIED` with `NOT_ON_CLUSTER`.
 - **A `PROJECT` source means the project's environments on this cluster**, preview environments excluded. The environment's own project is accepted: it means every other environment of that project on the cluster. An environment created, cloned or moved into the project later gets in after this environment's next deploy or restart.
 - **At most 50 entries.** Duplicates are removed.
-- **The `PUT` replaces the whole list.** `[]` clears it.
+- **Every edit replaces the whole list.** The API's `PUT`, the Console and the CLI send the full list, and the Terraform resource holds it. The last edit wins, so don't edit the same environment's list twice at once.
 - **A clone copies the list as it is.**
-- **Permissions.** All three routes need VIEWER on the environment and on its cluster. Editing also needs MANAGER on the environment's type, plus VIEWER on each source the request adds. A kept entry whose `visible` is false, one you can't view, can be sent back as is.
+- **Permissions.** Reading the list or its candidates needs VIEWER on the environment and on its cluster. Editing also needs MANAGER on the environment's type, plus VIEWER on each source the request adds. A kept entry whose `visible` is false, one you can't view, can be sent back as is.
 - **Audit log.** Every change is recorded in the audit log.
 - **ArgoCD.** A source with apps discovered by ArgoCD covers only the services Qovery deploys in its namespace. Add ArgoCD's namespaces to `network.isolation.allowed_namespaces`, which catalog-managed clusters don't apply.
 - **Unsupported cluster kinds.** The list is stored and has no effect: the status reads `CLUSTER_NOT_SUPPORTED`.
@@ -249,40 +249,78 @@ The list is used only while the environment is isolated.
 ### Allow a source
 
 <Steps>
-  <Step title="List the candidates">
-    Call [`GET /environment/{environmentId}/allowedTrafficSourceCandidates`](/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates). It returns the environments on the same cluster, this environment excluded, and the projects of the organization that you can view. It doesn't say which are already on the list.
+  <Step title="Edit the list">
+    <Tabs>
+      <Tab title="Console">
+        In the environment, open **Settings**, then **Network**. Under **Allowed traffic sources**, choose an entry in **Add an environment or a project**. To remove a source, click the bin icon on its row. Then click **Save**.
 
-    ```bash
-    curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSourceCandidates" \
-      -H "Authorization: Token $QOVERY_API_TOKEN"
-    ```
-  </Step>
+        The section shows while **Isolate this environment** is on.
+      </Tab>
+      <Tab title="CLI">
+        With version 1.192.0 or later:
 
-  <Step title="Read the list">
-    Call [`GET /environment/{environmentId}/allowedTrafficSources`](/api-reference/environment-network/get-the-environments-allowed-traffic-sources):
+        ```bash
+        qovery environment isolation source add -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" \
+          --source-environment "checkout/staging" \
+          --source-project "data-platform"
+        ```
 
-    ```bash
-    curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
-      -H "Authorization: Token $QOVERY_API_TOKEN"
-    ```
-  </Step>
+        `--source-environment` takes a name, `project/environment` or an id. `--source-project` takes a name or an id. You can repeat both. The command keeps the sources already on the list. `qovery environment isolation source remove` takes the same flags.
+      </Tab>
+      <Tab title="Terraform">
+        With provider 1.19.0 or later:
 
-  <Step title="Replace the list">
-    Call [`PUT /environment/{environmentId}/allowedTrafficSources`](/api-reference/environment-network/edit-the-environments-allowed-traffic-sources). The list you send replaces the current one, so this example reads it, keeps the existing entries and adds one:
+        ```hcl
+        resource "qovery_environment_isolation_allowed_traffic_sources" "production" {
+          environment_id = qovery_environment.production.id
 
-    ```bash
-    BODY=$(curl -fsS "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
-      -H "Authorization: Token $QOVERY_API_TOKEN" \
-      | jq -c --arg id "$SOURCE_ID" \
-        '{sources: ((.sources | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}')
+          sources = [
+            {
+              kind = "ENVIRONMENT"
+              id   = qovery_environment.backoffice.id
+            },
+            {
+              kind = "PROJECT"
+              id   = qovery_project.data.id
+            },
+          ]
+        }
+        ```
 
-    [ -n "$BODY" ] && curl -sS --fail-with-body -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
-      -H "Authorization: Token $QOVERY_API_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d "$BODY"
-    ```
+        The resource holds the environment's whole list: declare one per environment. If the environment already has a different list, creating the resource fails and writes nothing: import the list first. List the resource in the `depends_on` of the environment's `qovery_deployment`. The provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation) shows how, and how to redeploy when the list changes.
+      </Tab>
+      <Tab title="API">
+        Call [`GET /environment/{environmentId}/allowedTrafficSourceCandidates`](/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates). It returns the environments on the same cluster, this environment excluded, and the projects of the organization that you can view. It doesn't say which are already on the list.
 
-    Use `"kind": "PROJECT"` to allow a project. A refused request answers 400 and saves nothing: see [Refusals](#refusals). The last `PUT` wins, so don't edit the same environment's list twice at once. A 500 can mean the list was saved but couldn't be read back: read the list before you retry.
+        ```bash
+        curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSourceCandidates" \
+          -H "Authorization: Token $QOVERY_API_TOKEN"
+        ```
+
+        Call [`GET /environment/{environmentId}/allowedTrafficSources`](/api-reference/environment-network/get-the-environments-allowed-traffic-sources):
+
+        ```bash
+        curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+          -H "Authorization: Token $QOVERY_API_TOKEN"
+        ```
+
+        Call [`PUT /environment/{environmentId}/allowedTrafficSources`](/api-reference/environment-network/edit-the-environments-allowed-traffic-sources). The list you send replaces the current one, so this example reads it, keeps the existing entries and adds one:
+
+        ```bash
+        BODY=$(curl -fsS "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          | jq -c --arg id "$SOURCE_ID" \
+            '{sources: ((.sources | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}')
+
+        [ -n "$BODY" ] && curl -sS --fail-with-body -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          -H "Content-Type: application/json" \
+          -d "$BODY"
+        ```
+
+        Use `"kind": "PROJECT"` to allow a project, and send `{"sources": []}` to clear the list. A refused request answers 400 and saves nothing: see [Refusals](#refusals). A 500 can mean the list was saved but couldn't be read back: read the list before you retry.
+      </Tab>
+    </Tabs>
   </Step>
 
   <Step title="Deploy or restart the environment">
@@ -290,7 +328,23 @@ The list is used only while the environment is isolated.
   </Step>
 
   <Step title="Read the result">
-    Read the list again. Each entry has a `state` and a `reason`, and `removed_since_last_deploy` lists the removed sources that can still connect. See [Entry states](#entry-states).
+    <Tabs>
+      <Tab title="Console">
+        The **Allowed traffic sources** section shows a badge on each source: **Applied**, **Redeploy needed**, **Not applied** or **Unknown**. It also names the removed sources that can still connect.
+      </Tab>
+      <Tab title="CLI">
+        ```bash
+        qovery environment isolation source list -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT"
+        ```
+
+        Add `--json` for the full response.
+      </Tab>
+      <Tab title="API">
+        Read the list again. Each entry has a `state` and a `reason`, and `removed_since_last_deploy` lists the removed sources that can still connect.
+      </Tab>
+    </Tabs>
+
+    See [Entry states](#entry-states).
   </Step>
 </Steps>
 

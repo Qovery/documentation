@@ -57566,7 +57566,7 @@ The list is used only while the environment is isolated.
 
 <Steps>
   <Step title="List the candidates">
-    Call [`GET /environment/{environmentId}/allowedTrafficSourceCandidates`](https://www.qovery.com/docs/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates). It returns the environments on the same cluster and the projects of the organization that you can view. It doesn't say which are already on the list.
+    Call [`GET /environment/{environmentId}/allowedTrafficSourceCandidates`](https://www.qovery.com/docs/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates). It returns the environments on the same cluster, this environment excluded, and the projects of the organization that you can view. It doesn't say which are already on the list.
 
     ```bash
     curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSourceCandidates" \
@@ -57602,7 +57602,7 @@ The list is used only while the environment is isolated.
   </Step>
 
   <Step title="Deploy or restart the environment">
-    The rules are applied by the deployment. Until then the entry reads `PENDING_REDEPLOY`.
+    The rules are applied by the deployment. Until then a new entry usually reads `PENDING_REDEPLOY` with `CHANGED_SINCE_LAST_DEPLOY`; see [Entry states](#entry-states) for the other cases.
   </Step>
 
   <Step title="Read the result">
@@ -57628,7 +57628,7 @@ The states under-report and never over-report: an entry reads `APPLIED` only whe
 
 ### Refusals
 
-A refused request answers 400 and saves nothing. The body lists the errors in `errors`, each with a `code`, an `index` (the position of the entry in `sources`, from 0) and a `message`.
+A refused request answers 400 and saves nothing. The body lists the errors in `errors`, each with a `code`, an `index` (the position of the entry in `sources`, from 0), the entry's `kind` and `id` as sent, and a `message`. `kind` and `id` are null when `index` is null. `errors` is absent when the body can't be read, for example an unknown `kind` or an id that is not a UUID.
 
 | Code | When | What to do |
 |------|------|------------|

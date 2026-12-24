@@ -57370,7 +57370,7 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 
 - **Ingress only.** Egress is unchanged.
 - **Supported clusters.** Managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule. Self-managed and EKS Anywhere clusters are not supported: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
-- **Catalog-managed clusters.** Only the environment's own rules and open ports are applied. The cluster's allowed namespaces and ranges are not (status reason `BASE_POLICY_ONLY`).
+- **Catalog-managed clusters.** Only the environment's own rules, open ports and allowed traffic sources are applied. The cluster's allowed namespaces and ranges are not (status reason `BASE_POLICY_ONLY`).
 - **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on is refused, and the status reads `ARGOCD_DISCOVERED`.
 - **Limits.** At most 10 open ports per environment, at most 50 entries in each allowed list and at most 50 allowed traffic sources per environment. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
 - **Changes apply at the next deploy or restart**, never by themselves.
@@ -57536,7 +57536,7 @@ The cluster setting `network.isolation.new_environments_isolated` (default `fals
 
 ## Allow traffic from other environments
 
-By default, an isolated environment blocks every other environment. The allowed traffic sources let an isolated environment accept new connections from the pods of chosen environments and projects on the same cluster, without opening its ports to everyone. They are available in the API only: the Console, the CLI and Terraform come later.
+By default, an isolated environment blocks every other environment, except on public TCP and UDP ports, open ports, and the cluster's allowed namespaces and ranges. The allowed traffic sources let an isolated environment accept new connections from the pods of chosen environments and projects on the same cluster, without opening its ports to everyone. They are available in the API only: the Console, the CLI and Terraform come later.
 
 ### What it does
 
@@ -57551,14 +57551,14 @@ The list is used only while the environment is isolated.
 ### Rules
 
 - **Changes apply at the next deploy or restart.** Saving the list deploys nothing.
-- **An `ENVIRONMENT` source must be on the same cluster** as this environment.
+- **An `ENVIRONMENT` source that the `PUT` adds must be on the same cluster** as this environment. A kept entry that is no longer on the cluster (after a clone, for example) stays and reads `NOT_APPLIED` with `NOT_ON_CLUSTER`.
 - **A `PROJECT` source means the project's environments on this cluster**, preview environments excluded. The environment's own project is accepted: it means every other environment of that project on the cluster. An environment created, cloned or moved into the project later gets in after this environment's next deploy or restart.
 - **At most 50 entries.** Duplicates are removed.
 - **The `PUT` replaces the whole list.** `[]` clears it.
 - **A clone copies the list as it is.**
-- **Permissions.** Reading needs VIEWER on the environment. Editing needs MANAGER on the environment, plus VIEWER on each source the request adds. A kept entry whose `visible` is false, one you can't view, can be sent back as is.
+- **Permissions.** All three routes need VIEWER on the environment and on its cluster. Editing also needs MANAGER on the environment's type, plus VIEWER on each source the request adds. A kept entry whose `visible` is false, one you can't view, can be sent back as is.
 - **Audit log.** Every change is recorded in the audit log.
-- **ArgoCD.** A source with apps discovered by ArgoCD covers only the services Qovery deploys in its namespace. Add ArgoCD's namespaces to `network.isolation.allowed_namespaces`.
+- **ArgoCD.** A source with apps discovered by ArgoCD covers only the services Qovery deploys in its namespace. Add ArgoCD's namespaces to `network.isolation.allowed_namespaces`, which catalog-managed clusters don't apply.
 - **Unsupported cluster kinds.** The list is stored and has no effect: the status reads `CLUSTER_NOT_SUPPORTED`.
 - **Existing connections.** On some clusters (EKS), connections already open when an entry is removed stay up until they close. See [Existing connections](#before-you-start).
 
@@ -57587,18 +57587,18 @@ The list is used only while the environment is isolated.
     Call [`PUT /environment/{environmentId}/allowedTrafficSources`](https://www.qovery.com/docs/api-reference/environment-network/edit-the-environments-allowed-traffic-sources). The list you send replaces the current one, so this example reads it, keeps the existing entries and adds one:
 
     ```bash
-    BODY=$(curl -s "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+    BODY=$(curl -fsS "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
       -H "Authorization: Token $QOVERY_API_TOKEN" \
       | jq -c --arg id "$SOURCE_ID" \
-        '{sources: (((.sources // []) | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}')
+        '{sources: ((.sources | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}') || exit 1
 
-    curl -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+    curl -fsS -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
       -H "Authorization: Token $QOVERY_API_TOKEN" \
       -H "Content-Type: application/json" \
       -d "$BODY"
     ```
 
-    Use `"kind": "PROJECT"` to allow a project. A refused request answers 400 and saves nothing: see [Refusals](#refusals).
+    Use `"kind": "PROJECT"` to allow a project. A refused request answers 400 and saves nothing: see [Refusals](#refusals). The last `PUT` wins, so don't edit the same environment's list twice at once. A 500 can mean the list was saved but couldn't be read back: read the list before you retry.
   </Step>
 
   <Step title="Deploy or restart the environment">
@@ -57638,9 +57638,9 @@ A refused request answers 400 and saves nothing. The body lists the errors in `e
 | `TOO_MANY_SOURCES` | More than 50 entries, counted before duplicates are removed. `index` is null. | Send at most 50 entries. |
 | `NOT_AVAILABLE_YET` | The request adds an entry while the cluster's engine doesn't apply allowed traffic sources yet. `index` is null. Keeping or removing entries is always accepted. | Retry once the engine is updated. |
 
-After `TOO_MANY_SOURCES` no entry is checked, and after `NOT_AVAILABLE_YET` no added entry is: fixing them can reveal more refused entries.
+`SELF_REFERENCE` is still reported next to `TOO_MANY_SOURCES` or `NOT_AVAILABLE_YET`, but the other checks are not run: fixing them can reveal more refused entries.
 
-A 403 means only that you are not MANAGER of the environment, or, with `IP_NOT_ALLOWED`, that the request came from outside the token's `allowed_cidrs`.
+A 403 means only that you are not MANAGER of the environment's type, that you lack VIEWER on the environment's cluster, or, with `IP_NOT_ALLOWED`, that the request came from outside the token's `allowed_cidrs`.
 
 ## Settings reference
 
@@ -57747,15 +57747,15 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
     - Not deployed since the change (`CHANGED_SINCE_LAST_DEPLOY`).
     - The source is on another cluster (`NOT_ON_CLUSTER`).
     - A project source with no eligible environment on the cluster, or only preview environments (`NOT_ON_CLUSTER`).
-    - The environment's own status (`ENVIRONMENT_STATUS`): isolation is off, the kill switch is on, or the status reads `ENGINE_OUTDATED`. Read `isolation.reason`.
+    - The environment's own status (`ENVIRONMENT_STATUS`), for example isolation off, the kill switch on or `ENGINE_OUTDATED`. Read `isolation.reason` and see the [Status](#status) table.
 
-    **Fix:** deploy or restart the environment, or fix the cause above. With isolation off, Qovery blocks nothing: look elsewhere, such as your own NetworkPolicies and the container port the caller uses.
+    **Fix:** deploy or restart the environment, or fix the cause above. Once the status reads `NOT_APPLIED` with `ISOLATION_OFF`, Qovery blocks nothing: look elsewhere, such as your own NetworkPolicies and the container port the caller uses.
   </Accordion>
 
   <Accordion title="I removed one and it still connects">
     **Cause:** one of these:
 
-    - The environment was not redeployed: the source is listed in `removed_since_last_deploy`.
+    - The environment was not redeployed, or the redeploy failed or hasn't finished: the source stays in `removed_since_last_deploy`.
     - On EKS, the connection was already open when the entry was removed.
     - Another entry still covers the source: its project, or an allowed namespace or CIDR.
     - The connection uses a public TCP or UDP port, an open port or the gateway, which this list doesn't close.

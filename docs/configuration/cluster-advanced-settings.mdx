@@ -1040,6 +1040,67 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 **Default Value:** `null`
 
 ---
+
+<a id="network-environment-isolation"></a>
+
+## Network - Environment isolation
+
+The Console shows these four settings only on managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule clusters. On other clusters, set them through the API or Terraform.
+
+<a id="network-isolation-new-environments-isolated"></a>
+
+### network.isolation.new_environments_isolated
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Whether environments created on this cluster start with `isolated: true`. Read only when an environment is created: changing it never changes existing environments. Clones and preview environments copy their source, and environments discovered by ArgoCD start with `false`. Saving `true` answers 400 on cluster kinds that don't support isolation (supported: managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule), and when turned on while the cluster's engine doesn't apply isolation yet. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
+
+**Default Value:** `false`
+
+<a id="network-isolation-disable-all-policies"></a>
+
+### network.isolation.disable_all_policies
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** The cluster-wide off switch for environment network isolation. When `true`, Qovery removes every isolation NetworkPolicy it created on the cluster at the next cluster deploy, and at each environment's next deploy or restart, whatever the environment's `isolated` says. Also available on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
+
+**Default Value:** `false`
+
+<a id="network-isolation-allowed-namespaces"></a>
+
+### network.isolation.allowed_namespaces
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `array of strings`
+
+**Description:** Namespaces whose pods may open connections to isolated environments, for example the namespace of a monitoring agent. At most 50 entries. Saving the list answers 400 on more than 50 entries, the same name twice, a name that isn't a DNS-1123 label, a system namespace (Qovery's own components are already allowed), or a name in the form of a Qovery environment namespace. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
+
+**Default Value:** `[]`
+
+<a id="network-isolation-allowed-cidrs"></a>
+
+### network.isolation.allowed_cidrs
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `array of strings`
+
+**Description:** IP ranges, IPv4 or IPv6 in canonical CIDR notation, allowed to open connections to isolated environments. At most 50 entries. Saving the list answers 400 on more than 50 entries, the same range twice, a range that isn't in canonical CIDR notation (no host bits set, no leading zeros), a `/0` range, an IPv6 range that overlaps `::ffff:0:0/96`, and on EKS a range that overlaps the cluster's VPC range. Applied at each isolated environment's next deploy or restart. Not used on catalog-managed clusters. See [Environment network isolation](/configuration/environment-network-isolation).
+
+<Warning>
+Don't list a range that holds the cluster's nodes, pods or services.
+</Warning>
+
+**Default Value:** `[]`
+
+---
+
 ## Network - Gateway API
 
 <a id="k8s.deploy_api_gateway"></a>

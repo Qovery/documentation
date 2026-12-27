@@ -80888,6 +80888,15 @@ Takes the same request as POST /environment/{environmentId}/blueprint. That endp
 
 The tag can name a stack: see `kind` in `BlueprintCreateRequest`. For a stack, the dispatch creates its members, and `deploy=true` then deploys its stages in one deployment. With `deploy=false` the stack deployment ends once the members exist.
 
+# List the blueprint stacks of an environment
+Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/list-the-blueprint-stacks-of-an-environment
+
+GET /environment/{environmentId}/blueprintStack
+
+Lists the stacks of this environment only, in creation order: each with its members, its latest deployment and, for a stack that publishes a site, the site's address and the Git source it is built from. `results` is empty when the environment has no stack. Stacks are listed even in an organization where they aren't enabled.
+
+The list holds no variable, input, wiring or error text, and no output but the site's `url`. Read why a deployment failed with GET /blueprint/{blueprintId}.
+
 # Check if a blueprint service has an available update
 Source: https://www.qovery.com/docs/api-reference/blueprint-main-calls/check-if-a-blueprint-service-has-an-available-update
 

@@ -48,9 +48,11 @@ Rolling updates ensure your applications continue running while infrastructure i
 Qovery performs weekly maintenance on managed clusters following a staged rollout to minimize risk:
 
 - **Monday**: Dev and staging clusters are updated first
-- **Wednesday**: Production clusters are updated, 2 days later
+- **Tuesday and Thursday**: Production clusters are updated, from 5 January 2027. Before that date, production clusters are updated on Wednesday.
 
-This 2-day gap allows the team to validate that updates are stable before rolling them out to production workloads.
+Updating non-production clusters first lets the team check that an update is stable before it reaches production workloads.
+
+Major Kubernetes version upgrades follow their own announced dates (see **Major Kubernetes Updates** in the [Update Strategy](#update-strategy)).
 
 **Where to track maintenance operations**
 

@@ -1471,7 +1471,7 @@ In the `envoy` container, `Requests` and `Limits` show the values, and `Last Sta
 kubectl -n qovery top pods --containers -l gateway.envoyproxy.io/owning-gateway-name=qovery-cluster-public-gateway,gateway.envoyproxy.io/owning-gateway-namespace=qovery
 ```
 
-If new proxies stay `Pending`, keep restarting or are `OOMKilled`, the roll stops there: the old proxies keep serving traffic, and the cluster deploy does not report it. Fix or clear the value, then deploy the cluster again.
+If new proxies stay `Pending`, keep restarting or are `OOMKilled`, the roll stops there: the old proxies keep serving traffic. The cluster deploy still succeeds, but it follows the new proxies for up to 5 minutes, and its logs warn that the roll did not finish, with the reason and, when a size is the cause, the `envoy.proxy.*` setting to change. Fix or clear the value, then deploy the cluster again.
 
 #### Rolling back the proxy sizes
 

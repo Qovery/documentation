@@ -1120,7 +1120,7 @@ Don't list a range that holds the cluster's nodes, pods or services.
   instead of Ingress NGINX controller.
 </Warning>
 
-**Default Value:** `false`
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
 
 <a id="k8s-use-api-gateway"></a>
 
@@ -1139,10 +1139,10 @@ Don't list a range that holds the cluster's nodes, pods or services.
   - When enabled, all new services will be exposed through
     Gateway API instead of Ingress NGINX controller. NGINX controller will still
     be deployed in the cluster and will remain until we've fully migrated to
-    Gateway API, but it will not be used for routing.
+    Gateway API, but it will not be used for routing. This does not apply on clusters where [`k8s.remove_nginx`](#k8s-remove-nginx) is `true`, which includes every new cluster: NGINX is scaled to 0 there.
 </Warning>
 
-**Default Value:** `false`
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
 
 <a id="k8s-remove-nginx"></a>
 

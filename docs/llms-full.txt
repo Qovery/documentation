@@ -20320,7 +20320,7 @@ With the API or Terraform, set the same keys in the advanced settings of the ser
 
 ## Fix on the Gateway API
 
-When the cluster advanced setting [`k8s.use_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s.use_api_gateway) is `true`, new services are exposed through the Gateway API instead of NGINX. Services created before the switch can still route through NGINX, where the `network.ingress.*` settings above apply. Check how your own service is exposed before changing settings. For a service exposed through the Gateway API, the `network.ingress.*` settings do not apply. Use these instead, then redeploy the service:
+When the cluster advanced setting [`k8s.use_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s-use-api-gateway) is `true`, new services are exposed through the Gateway API instead of NGINX. Services created before the switch can still route through NGINX, where the `network.ingress.*` settings above apply. Check how your own service is exposed before changing settings. For a service exposed through the Gateway API, the `network.ingress.*` settings do not apply. Use these instead, then redeploy the service:
 
 - [`network.gateway_api.http_request_timeout_seconds`](https://www.qovery.com/docs/configuration/service-advanced-settings#network-gateway-api-http-request-timeout-seconds): maximum time to wait for the complete response. Requests that take longer end with `504 Gateway Timeout`.
 - [`envoy.gateway_api.http_request_timeout_seconds`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#envoy-gateway-api-http-request-timeout-seconds): the cluster-wide default, used by services that do not set their own value.
@@ -20548,7 +20548,7 @@ For jobs that call external systems that can fail for a moment, set **Number of 
 
 ### Two runs overlap
 
-If a run is still going when the next schedule starts, [`cronjob.concurrency_policy`](https://www.qovery.com/docs/configuration/service-advanced-settings#cronjob-concurrency-policy) decides what happens. With `Replace`, the running job is stopped. Keep the default `Forbidden` unless your job is built for it.
+If a run is still going when the next schedule starts, [`cronjob.concurrency_policy`](https://www.qovery.com/docs/configuration/service-advanced-settings#cronjob-concurrency-policy) decides what happens. With `Replace`, the running job is stopped. Keep the default `Forbid` unless your job is built for it.
 
 ## Make failures visible
 
@@ -26471,7 +26471,7 @@ Enabling this feature will create a 10 min max downtime on your application's pu
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `list of cidr string`
+**Type:** `array of strings`
 
 **Description:** Specifies the CIDRs that are allowed to access the NLB. https://kubernetes-sigs.github.io/aws-load-balancer-controller/v3.2/guide/service/annotations/#lb-source-ranges
 
@@ -26838,7 +26838,7 @@ Don't list a range that holds the cluster's nodes, pods or services.
 
 ## Network - Gateway API
 
-<a id="k8s.deploy_api_gateway"></a>
+<a id="k8s-deploy-api-gateway"></a>
 
 ### k8s.deploy_api_gateway
 
@@ -26849,15 +26849,17 @@ Don't list a range that holds the cluster's nodes, pods or services.
 **Description:** Deploys Gateway API resources on the cluster if true.
 
 <Warning>
-  - Gateway API will be deployed on the cluster alongside Ingress NGINX
-  controller, and both will be active. - It will allow you to access your
-  service using a dedicated service URL pointing to the Gateway API controller
-  instead of Ingress NGINX controller.
+  - Gateway API is deployed alongside the Ingress NGINX controller, and both
+    are active, except on clusters where [`k8s.remove_nginx`](#k8s-remove-nginx)
+    is `true` (every new cluster included): NGINX is scaled to 0 there.
+
+  - It will allow you to access your service using a dedicated service URL
+    pointing to the Gateway API controller instead of Ingress NGINX controller.
 </Warning>
 
-**Default Value:** `false`
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
 
-<a id="k8s.use_api_gateway"></a>
+<a id="k8s-use-api-gateway"></a>
 
 ### k8s.use_api_gateway
 
@@ -26874,10 +26876,32 @@ Don't list a range that holds the cluster's nodes, pods or services.
   - When enabled, all new services will be exposed through
     Gateway API instead of Ingress NGINX controller. NGINX controller will still
     be deployed in the cluster and will remain until we've fully migrated to
-    Gateway API, but it will not be used for routing.
+    Gateway API, but it will not be used for routing. This does not apply on clusters where [`k8s.remove_nginx`](#k8s-remove-nginx) is `true`, which includes every new cluster: NGINX is scaled to 0 there.
 </Warning>
 
-**Default Value:** `false`
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
+
+<a id="k8s-remove-nginx"></a>
+
+### k8s.remove_nginx
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Removes the Ingress NGINX controller from the cluster, so it serves traffic through the Gateway API only. Once the setting is `true`:
+
+- The NGINX controller drops to 0 replicas and its autoscaling is turned off, whatever the Gateway API settings are.
+- Qovery stops rendering the NGINX Ingress objects of your services.
+- Only the Helm uninstall of NGINX waits for both `k8s.deploy_api_gateway` and `k8s.use_api_gateway` to be `true`.
+
+Qovery does not refuse the setting while the Gateway API is off.
+
+<Warning>
+Services still exposed through Ingress NGINX lose their route as soon as the setting is `true`. Move every service to the Gateway API first.
+</Warning>
+
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`, together with `true` for `k8s.deploy_api_gateway` and `k8s.use_api_gateway`.
 
 <a id="k8s-gateway-load-balancer-ip-allocation-ids"></a>
 
@@ -27098,57 +27122,17 @@ Notes:
 
 ---
 
-<a id="envoy-gateway-hpa-cpu-average-utilization-percentage-threshold"></a>
+<a id="envoy-gateway-controller-replicas"></a>
 
-### envoy.gateway.hpa.cpu_average_utilization_percentage_threshold
-
-**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
-
-**Type:** `float`
-
-**Description:** HPA CPU average utilization threshold for the Envoy Gateway control-plane deployment, expressed as a value between 0.0 and 1.0 (e.g., 0.8 for 80%). When CPU usage exceeds this threshold, Kubernetes scales the `envoy-gateway` controller deployment. This setting applies to the Gateway Helm chart HPA for the control plane.
-
-**Valid values:** `0.0` to `1.0`
-
-**Default Value:** `null` (uses Kubernetes default behavior)
-
-<a id="envoy-gateway-hpa-memory-average-utilization-percentage-threshold"></a>
-
-### envoy.gateway.hpa.memory_average_utilization_percentage_threshold
-
-**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
-
-**Type:** `float`
-
-**Description:** HPA memory average utilization threshold for the Envoy Gateway control-plane deployment, expressed as a value between 0.0 and 1.0 (e.g., 0.8 for 80%). When memory usage exceeds this threshold, Kubernetes scales the `envoy-gateway` controller deployment. This setting applies to the Gateway Helm chart HPA for the control plane.
-
-**Valid values:** `0.0` to `1.0`
-
-**Default Value:** `null` (uses Kubernetes default behavior)
-
-<a id="envoy-gateway-hpa-min-number-instances"></a>
-
-### envoy.gateway.hpa.min_number_instances
+### envoy.gateway_controller.replicas
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
 **Type:** `integer`
 
-**Description:** Minimum number of Envoy Gateway control-plane replicas for horizontal pod autoscaling. This ensures baseline controller availability for reconciliation and configuration updates. Must be less than or equal to `envoy.gateway.hpa.max_number_instances`.
+**Description:** Number of Envoy Gateway controller replicas. This is a fixed count: the controller has no autoscaling setting. It does not change how many Envoy proxies carry the traffic, which `envoy.hpa.*` sets. Must be at least `1`: Qovery answers 400 below that.
 
-**Default Value:** `2` for production clusters, `1` for non-production clusters
-
-<a id="envoy-gateway-hpa-max-number-instances"></a>
-
-### envoy.gateway.hpa.max_number_instances
-
-**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
-
-**Type:** `integer`
-
-**Description:** Maximum number of Envoy Gateway control-plane replicas for horizontal pod autoscaling. This sets an upper limit on controller scaling and resource consumption. Must be greater than or equal to `envoy.gateway.hpa.min_number_instances`.
-
-**Default Value:** `5`
+**Default Value:** `2`. Clusters created from now on get `2` on production clusters and `1` on non-production clusters.
 
 ---
 
@@ -27160,9 +27144,9 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU request value in millicores assigned to Envoy Gateway pods. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`.
+**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, Qovery sets the request to at least `500` when the cluster is created or updated, and refuses a value below `500` when the advanced settings are saved.
 
-**Default Value:** `250`
+**Default Value:** `250`, `500` on GKE
 
 <a id="envoy-vcpu-limit-in-milli-cpu"></a>
 
@@ -27172,9 +27156,9 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU limit value in millicores assigned to Envoy Gateway pods. This defines the maximum CPU resources that each pod can consume. Must be greater than or equal to `envoy.vcpu.request_in_milli_cpu`.
+**Description:** vCPU limit value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the maximum CPU resources that each pod can consume. Must be greater than or equal to `envoy.vcpu.request_in_milli_cpu`. On GKE, Qovery raises the limit to at least the request, so to at least `500`.
 
-**Default Value:** `250`
+**Default Value:** `250`, `500` on GKE
 
 <a id="envoy-memory-request-in-mib"></a>
 
@@ -27184,7 +27168,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** Memory request value in MiB assigned to Envoy Gateway pods. This defines the minimum memory resources guaranteed for each pod. Must be less than or equal to `envoy.memory.limit_in_mib`.
+**Description:** Memory request value in MiB assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum memory resources guaranteed for each pod. Must be less than or equal to `envoy.memory.limit_in_mib`.
 
 **Default Value:** `768`
 
@@ -27196,7 +27180,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** Memory limit value in MiB assigned to Envoy Gateway pods. This defines the maximum memory resources that each pod can consume. Must be greater than or equal to `envoy.memory.request_in_mib`.
+**Description:** Memory limit value in MiB assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the maximum memory resources that each pod can consume. Must be greater than or equal to `envoy.memory.request_in_mib`.
 
 **Default Value:** `768`
 
@@ -27306,7 +27290,7 @@ After changing this setting, redeploy your applications and services in this clu
 
 **Description:** Sets the maximum number of request headers that the cluster's public Envoy Gateway accepts. This maps to Envoy `max_headers_count`. A request with more headers gets a `431` response on HTTP/1.1, and its stream is reset on HTTP/2.
 
-It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) set to `true`: Qovery refuses the setting otherwise. That setting deploys Gateway API but does not move services to it: only services exposed through Gateway API get the new limit, so check how each service is exposed. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on; services still exposed through Ingress NGINX are not affected.
+It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s-deploy-api-gateway) set to `true`: Qovery refuses the setting otherwise. That setting deploys Gateway API but does not move services to it: only services exposed through Gateway API get the new limit, so check how each service is exposed. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s-use-api-gateway) is on; services still exposed through Ingress NGINX are not affected.
 
 **Use Case:** Accept requests that carry more than 100 headers, such as traffic behind a CDN or a proxy that adds its own headers.
 
@@ -27536,7 +27520,7 @@ At engine rendering level, CIDR strategy has precedence when both values are pre
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `array[string]`
+**Type:** `array of strings`
 
 **Description:** List of trusted CIDR ranges used to evaluate `X-Forwarded-For` and determine the original client IP address. This is the CIDR-based strategy for Envoy client IP detection. See [Envoy Gateway documentation](https://gateway.envoyproxy.io/latest/tasks/traffic/client-traffic-policy/#configure-client-ip-detection).
 
@@ -27717,7 +27701,7 @@ Changing this setting after the cluster has been deployed, requires manual inter
 
 **Description:** Offers the hybrid post-quantum TLS key exchange `X25519MLKEM768` on the cluster's Envoy Gateway HTTPS listener, before `X25519` and `P-256`.
 
-It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway). That setting deploys Gateway API but does not move services to it: a service gets the new key exchange only if it is exposed through Gateway API. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s.use_api_gateway) is on. Services still exposed through Ingress NGINX keep their key exchange.
+It applies to traffic served by Envoy Gateway, so the cluster needs [`k8s.deploy_api_gateway`](#k8s-deploy-api-gateway). That setting deploys Gateway API but does not move services to it: a service gets the new key exchange only if it is exposed through Gateway API. New services are exposed through Gateway API once [`k8s.use_api_gateway`](#k8s-use-api-gateway) is on. Services still exposed through Ingress NGINX keep their key exchange.
 
 - `true`: clients that support `X25519MLKEM768` negotiate it. Other clients keep using `X25519` or `P-256`.
 - `false`: only the classic curves `X25519` and `P-256` are offered.
@@ -27754,7 +27738,7 @@ With the setting on, the handshake completes and the output names `X25519MLKEM76
 
 ##### How do I turn on post-quantum key exchange?
 
-On a cluster that has [`k8s.deploy_api_gateway`](#k8s.deploy_api_gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
+On a cluster that has [`k8s.deploy_api_gateway`](#k8s-deploy-api-gateway) on, set `envoy.enable_post_quantum_key_exchange` to `true` from the cluster's **Advanced Settings** in the Console, the API or Terraform (see [Configuring Cluster Advanced Settings](#configuring-cluster-advanced-settings)), then deploy the cluster. Only services exposed through Gateway API get the new key exchange.
 
 ##### Do I need to redeploy after changing it?
 
@@ -27770,13 +27754,13 @@ openssl s_client -groups X25519MLKEM768 -connect <Envoy Gateway load balancer ad
 
 With the setting on, the handshake completes and the output names `X25519MLKEM768` as the negotiated group. With the setting off, the handshake fails.
 
-<a id="envoy-controller-custom-http-errors"></a>
+<a id="envoy-custom-http-errors"></a>
 
-### envoy.controller.custom_http_errors
+### envoy.custom_http_errors
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `list of integers`
+**Type:** `array of integers`
 
 **Description:** List of HTTP status codes for which Envoy Gateway should serve custom error pages. When you specify a status code in this list, Envoy Gateway will intercept that error and serve a hardcoded HTML error page instead of passing through the upstream error response. Each HTTP error code has its own hardcoded HTML page built into Envoy Gateway.
 
@@ -27790,9 +27774,9 @@ The hardcoded error pages cannot be customized at this time. If you need to cust
 
 **Example:** `[404, 503, 502, 500]` - This will serve custom hardcoded HTML pages for Not Found, Service Unavailable, Bad Gateway, and Internal Server Error responses.
 
-<a id="envoy-controller-enable-compression"></a>
+<a id="envoy-enable-compression"></a>
 
-### envoy.controller.enable_compression
+### envoy.enable_compression
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
@@ -27813,9 +27797,9 @@ Envoy Gateway automatically selects the best compression algorithm based on the 
 
 **Default Value:** `true`
 
-<a id="envoy-default-backend-enabled"></a>
+<a id="envoy-default-backend-enable"></a>
 
-### envoy.default_backend.enabled
+### envoy.default_backend.enable
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
@@ -27876,7 +27860,7 @@ Envoy Gateway automatically selects the best compression algorithm based on the 
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `string`
+**Type:** `array of strings`
 
 **Description:** List of allowed CIDR ranges for PostgreSQL database access. Only traffic from these CIDRs can reach the database. Ignored if `database.postgresql.deny_any_access` is `true`.
 
@@ -27910,11 +27894,13 @@ Envoy Gateway automatically selects the best compression algorithm based on the 
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `string`
+**Type:** `array of strings`
 
 **Description:** List of allowed CIDR ranges for MySQL database access. Ignored if `database.mysql.deny_any_access` is `true`.
 
 **Default Value:** `["0.0.0.0/0"]`
+
+**Example:** `["10.0.0.0/8", "192.168.0.0/16"]`
 
 <a id="database-mongodb-deny-any-access"></a>
 
@@ -27939,11 +27925,13 @@ Envoy Gateway automatically selects the best compression algorithm based on the 
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `string`
+**Type:** `array of strings`
 
 **Description:** List of allowed CIDR ranges for MongoDB database access. Ignored if `database.mongodb.deny_any_access` is `true`.
 
 **Default Value:** `["0.0.0.0/0"]`
+
+**Example:** `["10.0.0.0/8", "192.168.0.0/16"]`
 
 <a id="database-redis-deny-any-access"></a>
 
@@ -27968,11 +27956,13 @@ Envoy Gateway automatically selects the best compression algorithm based on the 
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `string`
+**Type:** `array of strings`
 
 **Description:** List of allowed CIDR ranges for Redis database access. Ignored if `database.redis.deny_any_access` is `true`.
 
 **Default Value:** `["0.0.0.0/0"]`
+
+**Example:** `["10.0.0.0/8", "192.168.0.0/16"]`
 
 ---
 
@@ -28119,13 +28109,27 @@ It won't be possible to go back once this feature is activated.
 
 **Default Value:** `null`
 
+<a id="gcp-gke-authenticator-security-group"></a>
+
+### gcp.gke.authenticator_security_group
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** Google Group used by GKE for Google Groups for RBAC. The value must be `gke-security-groups@<your-domain>`. Qovery refuses it on clusters that are not GKE. Setting an empty string clears the value in Qovery, but GKE keeps the last group that was set.
+
+**Default Value:** `null`
+
+**Example:** `"gke-security-groups@example.com"`
+
 <a id="k8s-api-allowed-public-access-cidrs"></a>
 
 ### k8s.api.allowed_public_access_cidrs
 
 **Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} /> <img src="/images/logos/cloud-providers/azure-icon.svg" alt="Azure" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
-**Type:** `string`
+**Type:** `array of strings`
 
 **Description:** Contains additional CIDRs that should be whitelisted to access the Kubernetes API. Use this to allow your team or CI/CD pipelines to reach the K8s API when `qovery.static_ip_mode` is enabled.
 
@@ -28139,6 +28143,23 @@ It won't be possible to go back once this feature is activated.
 ```json
 ["203.0.113.0/24", "198.51.100.10/32"]
 ```
+
+<a id="k8s-api-pod-access-enabled"></a>
+
+### k8s.api.pod_access.enabled
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Lets members with the shell or port-forward right on an environment open a shell or a port-forward to one of its pods through the cluster's Kubernetes API, instead of the Qovery relay (`qovery shell --direct`, `qovery port-forward --direct`).
+
+- Takes effect after a cluster update, then one redeploy of each environment.
+- Direct pod access must also be turned on for the organization.
+- Only managed AWS EKS clusters, not catalog-managed, on Kubernetes 1.30 or later use it. Other clusters ignore it and stay on the relay.
+- Laptops must reach the cluster's API endpoint: see [`qovery.static_ip_mode`](#qovery-static-ip-mode) and [`k8s.api.allowed_public_access_cidrs`](#k8s-api-allowed-public-access-cidrs).
+
+**Default Value:** `false`
 
 ---
 
@@ -28378,6 +28399,18 @@ When left empty, Qovery uses the following storageClasses per provider:
 <Info>
 GCP also supports `gcp-pd-ssd` for higher IOPS. Azure supports `azure-premium-lrs`, `azure-premium-v2-lrs`, `azure-premium-zrs`, `azure-ultra-ssd-lrs`, and `azure-standard-ssd-lrs`.
 </Info>
+
+<a id="aws-eks-enable-pod-identity-addon"></a>
+
+### aws.eks.enable_pod_identity_addon
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `boolean`
+
+**Description:** Installs the Amazon EKS Pod Identity Agent add-on on the cluster.
+
+**Default Value:** `false`
 
 <a id="aws-eks-enable-efs-addon"></a>
 
@@ -35999,7 +36032,7 @@ A [cloned environment](#clone-environment) keeps the routing mode of its source.
 You need the permission to deploy the environment. The migration is not offered while one of these applies:
 
 - The organization is not enabled for the preview.
-- The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s.deploy_api_gateway) and [`k8s.use_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s.use_api_gateway) cluster settings), or the cluster is not ready for a deployment.
+- The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s-deploy-api-gateway) and [`k8s.use_api_gateway`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#k8s-use-api-gateway) cluster settings), or the cluster is not ready for a deployment.
 - The environment is stopped, uninstalled or deleted. Start a stopped or uninstalled environment first.
 - A deployment of the environment is queued or running.
 - A public HTTP port uses a regex path. The environment router matches path prefixes only.
@@ -49219,13 +49252,13 @@ These settings work together to cover different high-availability strategies. He
 
 <span class="badge-app">Application</span> <span class="badge-container">Container</span>
 
-**Type:** `string`
+**Type:** `array of strings`
 
-**Description:** Allows you to specify a command to execute immediately after a container starts. The command runs **in parallel** with the container's main process and the readiness probe — it does **not** block traffic on its own.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute immediately after a container starts. The hook runs alongside the container's main process, but Kubernetes does not mark the container `Running` until the hook finishes: a slow hook delays readiness and traffic, and a hook that fails restarts the container.
 
 **Use Case:** Use this for initialization side-effects like warming a local cache, registering the instance with a service mesh, or writing a marker file that a readiness probe checks.
 
-**Default Value:** `""`
+**Default Value:** `[]`
 
 **Examples:**
 ```json
@@ -49244,9 +49277,9 @@ These settings work together to cover different high-availability strategies. He
 
 <span class="badge-app">Application</span> <span class="badge-container">Container</span>
 
-**Type:** `string`
+**Type:** `array of strings`
 
-**Description:** Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The main process receives `SIGTERM` **at the same time** as the hook starts.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The hook runs first: the container receives `SIGTERM` only after it completes. The termination grace period starts before the hook, so a long hook leaves less time for the shutdown that follows.
 
 **Use Case:** Use this to give your service time to drain in-flight requests, close database connections, or deregister from a load balancer before the pod disappears.
 
@@ -49466,11 +49499,16 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Allows you to specify IP CIDR ranges allowed to access your service. Use this for IP whitelisting.
+**Description:** Allows you to specify IP CIDR ranges allowed to access your service. Use this for IP whitelisting. Comma-separated CIDRs, not a JSON list.
 
 **Use Case:** Restrict access to your service to specific IP addresses or ranges for enhanced security.
 
-**Default Value:** `0.0.0.0/0`
+**Default Value:** `"0.0.0.0/0, ::/0"`
+
+**Example:**
+```json
+"10.0.0.0/8, 192.168.0.0/16"
+```
 
 <a id="network-ingress-denylist-source-range"></a>
 
@@ -49480,9 +49518,14 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Allows you to specify IP CIDR ranges denied access to your service. Use this for IP blacklisting.
+**Description:** Allows you to specify IP CIDR ranges denied access to your service. Use this for IP blacklisting. Comma-separated CIDRs, not a JSON list.
 
-**Default Value:** `null`
+**Default Value:** `""`
+
+**Example:**
+```json
+"10.0.0.0/8, 192.168.0.0/16"
+```
 
 <a id="network-ingress-basic-auth-env-var"></a>
 
@@ -49811,7 +49854,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Comma-separated list of IP addresses or CIDR ranges that are allowed to access the service. All other IP addresses will be denied. Use this for IP-based access control.
+**Description:** Comma-separated list of IP addresses or CIDR ranges that are allowed to access the service, not a JSON list. All other IP addresses will be denied. An empty value lets every source in, as `0.0.0.0/0` does. Use this for IP-based access control.
 
 **Use Case:** Restrict access to your service to specific IP ranges (e.g., corporate VPN, trusted partners).
 
@@ -49821,7 +49864,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Example:**
 ```json
-"10.0.0.0/8, 192.168.1.0/24"
+"10.0.0.0/8, 192.168.0.0/16"
 ```
 
 <a id="network-gateway-api-denylist-source-range"></a>
@@ -49832,7 +49875,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Comma-separated list of IP addresses or CIDR ranges that are explicitly denied access to the service. All other IP addresses will be allowed.
+**Description:** Comma-separated list of IP addresses or CIDR ranges, not a JSON list, that are explicitly denied access to the service. All other IP addresses will be allowed.
 
 **Use Case:** Block specific IP addresses or ranges that are known to be malicious or unwanted.
 
@@ -49921,7 +49964,7 @@ printf '%s\n' 'MyStrongPassword123!' | htpasswd -ni -s qovery-user
 
 **Type:** `string`
 
-**Description:** Comma-separated list of IP addresses or CIDR ranges to which rate limiting applies. When specified, only traffic from these sources will be subject to the configured rate limits.
+**Description:** Comma-separated list of IP addresses or CIDR ranges, not a JSON list, to which rate limiting applies. When specified, only traffic from these sources will be subject to the configured rate limits.
 
 **Use Case:** Apply rate limiting selectively to specific IP ranges while allowing unlimited access from trusted networks.
 
@@ -50385,13 +50428,13 @@ Setting `ndots=2` reduces this to **1 DNS query** since the hostname already has
 
 **Default Value:** `1`
 
-<a id="cronjob-success-job-history-limit"></a>
+<a id="cronjob-success-jobs-history-limit"></a>
 
-### cronjob.success_job_history_limit
+### cronjob.success_jobs_history_limit
 
 <span class="badge-cronjob">Cronjob</span>
 
-**Type:** `string`
+**Type:** `integer`
 
 **Description:** Allows you to specify the number of successful job executions to keep in history.
 
@@ -50405,11 +50448,11 @@ Setting `ndots=2` reduces this to **1 DNS query** since the hostname already has
 
 **Type:** `string`
 
-**Description:** Allows you to specify how concurrent executions of a job are handled. Options are `Forbidden` (do not allow concurrent runs), `Allow` (allow concurrent runs), or `Replace` (replace currently running job).
+**Description:** Allows you to specify how concurrent executions of a job are handled. Options are `Forbid` (do not allow concurrent runs), `Allow` (allow concurrent runs), or `Replace` (replace currently running job). Any other value fails the deployment.
 
-**Use Case:** Use `Forbidden` to prevent overlapping executions, `Allow` for independent parallel runs, or `Replace` to cancel old runs when a new one starts.
+**Use Case:** Use `Forbid` to prevent overlapping executions, `Allow` for independent parallel runs, or `Replace` to cancel old runs when a new one starts.
 
-**Default Value:** `Forbidden`
+**Default Value:** `Forbid`
 
 ---
 

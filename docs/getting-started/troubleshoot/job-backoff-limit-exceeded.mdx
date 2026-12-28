@@ -68,7 +68,7 @@ For jobs that call external systems that can fail for a moment, set **Number of 
 
 ### Two runs overlap
 
-If a run is still going when the next schedule starts, [`cronjob.concurrency_policy`](/configuration/service-advanced-settings#cronjob-concurrency-policy) decides what happens. With `Replace`, the running job is stopped. Keep the default `Forbidden` unless your job is built for it.
+If a run is still going when the next schedule starts, [`cronjob.concurrency_policy`](/configuration/service-advanced-settings#cronjob-concurrency-policy) decides what happens. With `Replace`, the running job is stopped. Keep the default `Forbid` unless your job is built for it.
 
 ## Make failures visible
 

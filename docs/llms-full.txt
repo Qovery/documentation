@@ -57920,9 +57920,19 @@ Give the right to deploy on this cluster only to people you trust with every env
 
 ## Existing nodes
 
-A node created before the setting was turned on can have all its network interfaces in use. It then offers no interface for pods with their own group until it is replaced. The cluster deployment log names these nodes.
+A node created before the setting was turned on can have all its network interfaces in use. It then offers no interface for pods with their own group until it is replaced.
 
-To replace one, delete its NodeClaim. Find it, then delete it:
+The cluster deployment log names the Karpenter nodes, the nodes of a node pool, that can't host pods with their own group. Before you replace a node, check it yourself: it can host these pods when its allocatable `vpc.amazonaws.com/pod-eni` is above 0.
+
+```bash
+kubectl get nodes -o custom-columns='NODE:.metadata.name,NODEPOOL:.metadata.labels.karpenter\.sh/nodepool,POD_ENI:.status.allocatable.vpc\.amazonaws\.com/pod-eni'
+```
+
+A node with `<none>` or `0` in `POD_ENI` can't host them. Nodes without a free network interface show it, and so do instance types that don't support it, such as small `t4g` instances (see [Limits](#limits)).
+
+Right after the setting is turned on, a node that can host these pods may have no value yet: it appears a few minutes after the node's `aws-node` pod restarts. A node named in that deployment's log, or showing `<none>`, may only need those minutes: check again before you delete any NodeClaim.
+
+To replace a node, delete its NodeClaim. Find it, then delete it:
 
 ```bash
 kubectl get nodeclaims -o custom-columns='NODECLAIM:.metadata.name,NODEPOOL:.metadata.labels.karpenter\.sh/nodepool,NODE:.status.nodeName'

@@ -57732,9 +57732,14 @@ A pod that reads its node's credentials from the instance metadata service can u
 
 {/* TODO(SOL-98): require the node metadata hop limit setting (key and values from SOL-98 once live), with how to turn it on and what it breaks */}
 
-Don't rely on a Kubernetes NetworkPolicy for this. On EKS, with the network policy support of the Amazon VPC CNI, a policy that denied egress to `169.254.169.254` did not stop a build pod from getting an instance metadata token: see [Builds and node credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok#builds-and-node-credentials).
+A Kubernetes NetworkPolicy that denies egress to `169.254.169.254` is not a substitute for the node metadata hop limit:
 
-{/* TODO(test steps 3, 4 and 6): record whether a NetworkPolicy blocks the metadata token; the isolation doesn't depend on it */}
+- A new pod can still get an instance metadata token before its policy rules are loaded.
+- A NetworkPolicy doesn't apply to pods on the host network.
+
+For more on pods and node credentials, see [Builds and node credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok#builds-and-node-credentials).
+
+{/* TODO(test steps 3, 4 and 6): record the startup window measured, how long a new pod can get a metadata token before its NetworkPolicy rules load; the isolation doesn't depend on it */}
 
 Once the pods are kept away from the metadata service:
 

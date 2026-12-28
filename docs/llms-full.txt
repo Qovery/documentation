@@ -28266,6 +28266,30 @@ At `info`, the agent [writes DENY flow logs but not ACCEPT ones](https://github.
 While event logs are on, changing the level changes the VPC CNI add-on configuration: the next cluster update restarts the `aws-node` pods on every node. Switching to `debug` and back means two restarts.
 </Warning>
 
+<a id="aws-eks-vpc-cni-enable-pod-security-groups"></a>
+
+### aws.eks.vpc_cni.enable_pod_security_groups
+
+**Cloud Provider:** <img src="/images/logos/cloud-providers/aws-icon.svg" alt="AWS" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+
+**Type:** `string`
+
+**Description:** Turn on security groups for pods on the VPC CNI (EKS clusters managed by Qovery with Karpenter only, Kubernetes 1.34 or later). A `SecurityGroupPolicy` deployed in an environment then gives its pods their own security group, so an Amazon RDS instance can accept the pods of that environment and no other. Read [Security groups for pods on EKS](https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups) before you turn it on.
+
+**Valid values:**
+- `"false"` — Off.
+- `"true"` — On. Send the value as a string (`"true"`, not `true`).
+
+**Default Value:** `"false"`
+
+The API answers 400, naming the setting, for any other value, and for `"true"` on a cluster that isn't EKS, doesn't use Karpenter or runs Kubernetes older than 1.34. These checks run only when the value changes. Catalog-managed clusters don't keep this setting.
+
+Turning it on attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role: on a cluster with [Restricted Credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#restricted-credentials), it uses the extended credentials. Turning it off leaves the policy attached. If Qovery has pinned the cluster's VPC CNI add-on to a version that doesn't support it, the cluster deployment stops with an error: contact [Qovery Support](https://www.qovery.com/docs/getting-started/useful-resources/help-and-support).
+
+<Warning>
+Block pod access to the instance metadata service in every environment of the cluster first: see [Step 1](https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups#step-1-block-the-instance-metadata-service). The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Turning it off is breaking: see [Turn it off](https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups#turn-it-off).
+</Warning>
+
 <a id="aws-eks-ec2-ami"></a>
 
 ### aws.eks.ec2.ami
@@ -30587,6 +30611,7 @@ Each of the two credentials uses the STS Assume Role method and targets its own 
 - Creating the cluster
 - Deleting the cluster
 - Any change to the IAM roles and policies of the cluster, for example when enabling [Secret Manager Access with AWS Automatic Authentication](https://www.qovery.com/docs/configuration/integrations/secret-managers/aws-secrets-manager), [Qovery Observe](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe), or [KEDA](https://www.qovery.com/docs/configuration/application#event-driven-autoscaling-with-keda)
+- Turning on [`aws.eks.vpc_cni.enable_pod_security_groups`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#aws-eks-vpc-cni-enable-pod-security-groups), which attaches the `AmazonEKSVPCResourceController` AWS managed policy to the cluster's IAM role. Turning it off doesn't need them: the policy stays attached.
 - Any other operation for which Qovery explicitly requests them
 
 **Restricted credentials**: used for day-to-day operations:
@@ -57651,6 +57676,308 @@ Send the environment ID, the status (the output of `qovery environment isolation
   </Card>
   <Card title="Get environment network isolation status" icon="brackets-curly" href="https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status">
     API reference of the status route.
+  </Card>
+</CardGroup>
+
+# Security groups for pods on EKS
+Source: https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups
+
+> Give the pods of an environment their own AWS security group, so an Amazon RDS instance accepts that environment of a shared cluster and no other.
+
+On an EKS cluster, pods use the security groups of the node they run on. A database that accepts the cluster's nodes accepts every environment of the cluster. With security groups for pods, the pods of an environment get a security group of their own, and an Amazon RDS instance that accepts only that group accepts only that environment's pods, even when other environments share the cluster.
+
+Use it when several environments share a cluster and each one needs a database the others can't connect to. [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation) blocks connections between the pods of different environments; it doesn't cover resources outside the cluster, such as RDS.
+
+```mermaid
+flowchart LR
+    subgraph A[Environment A]
+        A1[pods<br/>group sg-env-a]
+    end
+    subgraph B[Environment B]
+        B1[pods<br/>group sg-env-b]
+    end
+    RDS[(RDS of environment A<br/>accepts sg-env-a only)]
+    A1 --> RDS
+    B1 -. refused .-x RDS
+    style RDS fill:#642DFF,color:#fff
+    style A fill:#D8CBFF
+    style B fill:#D8CBFF
+```
+
+The setup has five parts, one step each:
+
+1. A NetworkPolicy that blocks the instance metadata service, in every environment of the cluster.
+2. The cluster advanced setting [`aws.eks.vpc_cni.enable_pod_security_groups`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#aws-eks-vpc-cni-enable-pod-security-groups).
+3. One security group per environment, created outside the environment.
+4. A `SecurityGroupPolicy` in the environment, which gives its pods that group.
+5. A security group on the RDS instance that accepts only the environment's group.
+
+<Warning>
+Read the whole page before you turn it on:
+
+- [Step 1](#step-1-block-the-instance-metadata-service) comes first, in every environment of the cluster. A pod that reaches the instance metadata service can read the node's credentials and change the security groups the isolation relies on.
+- The isolation protects against a compromised workload, not against someone who can deploy to the cluster: see [Trust boundary](#trust-boundary).
+- Turning the setting off is breaking: see [Turn it off](#turn-it-off).
+</Warning>
+
+You need:
+
+- An AWS EKS cluster managed by Qovery, with Karpenter, on Kubernetes 1.34 or later. See [Limits](#limits).
+- `kubectl` access to the cluster with admin rights: see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster).
+- AWS CLI v2 with credentials allowed to create security groups in the cluster's AWS account.
+
+## Step 1: Block the instance metadata service
+
+A pod that reads the node's credentials from the instance metadata service could use them to change the security groups of a pod, and reach a database meant for another environment. A pod of an environment without its own group can do it too, so the block goes in **every environment of the cluster**, whether it gets its own group or not.
+
+The block is an egress NetworkPolicy that allows every destination except the instance metadata service. Deploy it with the generic `raw` Helm chart, as in [Isolate environments with Kubernetes NetworkPolicies](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies):
+
+1. Add the Helm repository `https://bedag.github.io/helm-charts` to the organization, once: see [Step 1 of that guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies#step-1-add-the-helm-repository).
+2. In each environment of the cluster, create a **Helm** service:
+   - Name: `block-instance-metadata`
+   - Helm source: **Helm repository**, the repository above
+   - Chart name: `raw`
+   - Version: `2.0.2`
+   - **Allow cluster-wide resources**: disabled
+3. In **Values override file**, choose **Raw YAML** and paste:
+
+   ```yaml
+   resources:
+     - apiVersion: networking.k8s.io/v1
+       kind: NetworkPolicy
+       metadata:
+         name: block-instance-metadata
+       spec:
+         podSelector: {}
+         policyTypes: [Egress]
+         egress:
+           - to:
+               - ipBlock:
+                   cidr: 0.0.0.0/0
+                   except:
+                     - 169.254.169.254/32
+   ```
+
+   If the cluster's pods use IPv6 addresses, add a second entry under `to`:
+
+   ```yaml
+               - ipBlock:
+                   cidr: ::/0
+                   except:
+                     - fd00:ec2::254/128
+   ```
+
+4. Move the service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, then deploy the environment.
+
+{/* TODO(test, no step yet): confirm that this policy stops a pod from getting an IMDS token, with and without its own security group: byok.mdx reports a NetworkPolicy that did not stop a build step */}
+
+`podSelector: {}` selects every pod of the environment, including the services you add later.
+
+- **Every environment, now and later.** Add the service to each environment you create. Clones copy it; for preview environments, include it in the services they get.
+- **Policies add up.** If another NetworkPolicy of the environment allows egress to a range that holds `169.254.169.254`, the metadata service is reachable again. The egress example of the NetworkPolicy guide is such a rule: add `169.254.169.254/32` to its `except` list too. Qovery's environment network isolation adds ingress rules only and doesn't change the block.
+- **Node credentials stop working for these pods.** A service that calls AWS with permissions attached to the nodes, for example through [`aws.eks.node_iam_policy_arns`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#aws-eks-node-iam-policy-arns), needs its own IAM role first: use [IAM roles for service accounts](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/aws-iam-roles) or [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
+- **New pods are open for a few seconds.** A new pod starts before its egress rules are loaded: for about 2 to 3 seconds, it can still reach the metadata service. What an image runs as it starts is in the hands of whoever deploys it: see [Trust boundary](#trust-boundary).
+- **Credentials already read stay valid** until they expire.
+
+## Step 2: Turn on the setting
+
+In the [cluster advanced settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings#configuring-cluster-advanced-settings), set [`aws.eks.vpc_cni.enable_pod_security_groups`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#aws-eks-vpc-cni-enable-pod-security-groups) to `"true"`, as a string, then deploy the cluster.
+
+- The API answers 400 if the cluster isn't an EKS cluster with Karpenter on Kubernetes 1.34 or later.
+- Qovery attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role. On a cluster with [Restricted Credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#restricted-credentials), this uses the extended credentials.
+- The cluster deployment restarts the `aws-node` pods on every node.
+- If Qovery has pinned the cluster's VPC CNI add-on to a version that doesn't support it, the cluster deployment stops with an error: contact [Qovery Support](https://www.qovery.com/docs/getting-started/useful-resources/help-and-support).
+
+Pods keep the node's groups until a `SecurityGroupPolicy` selects them ([Step 4](#step-4-give-the-pods-their-group)), and a selected pod gets its group only when it starts.
+
+{/* TODO(test step 10): whether liveness and readiness probes of selected pods pass as is, or need an extra VPC CNI add-on variable */}
+
+## Step 3: Create a security group for the environment
+
+Create one security group per environment, in the cluster's VPC. Never share one between environments: a database that accepts the group accepts every environment that holds it.
+
+Create it outside the environment, with the AWS console, the AWS CLI or your own infrastructure code, not with a service of that environment. Deleting an environment deletes its services, and the group must outlive the pods that still hold it.
+
+Replace the values with yours:
+
+```bash
+export AWS_REGION=eu-west-3
+EKS_CLUSTER_NAME="<eks-cluster-name>"   # the cluster's name in the AWS EKS console
+ENVIRONMENT="<environment>"             # a short name for the environment, used in the group names
+
+VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER_NAME" \
+  --query 'cluster.resourcesVpcConfig.vpcId' --output text)
+CLUSTER_SG_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER_NAME" \
+  --query 'cluster.resourcesVpcConfig.clusterSecurityGroupId' --output text)
+
+ENV_SG_ID=$(aws ec2 create-security-group \
+  --vpc-id "$VPC_ID" \
+  --group-name "pods-$ENVIRONMENT" \
+  --description "Pods of the $ENVIRONMENT environment" \
+  --query GroupId --output text)
+
+echo "EKS cluster security group: $CLUSTER_SG_ID"
+echo "Environment security group: $ENV_SG_ID"
+```
+
+Keep the rules AWS creates the group with (no inbound rule, all outbound traffic allowed). The group marks the environment's pods; the database's group decides who gets in.
+
+<Warning>
+Clones and preview environments copy the services of their source environment, the policy of [Step 4](#step-4-give-the-pods-their-group) included, with the group ID in it. A copy deployed with that ID gives its pods the source environment's group, and they reach its database. Create a new group for each clone, and put its ID in the clone's policy before you deploy it. Preview environments are created by themselves when a pull request opens, so they can't get a new group first: leave `pod-security-group` out of the services they include. Keep `block-instance-metadata` in them, as in every environment of the cluster.
+</Warning>
+
+## Step 4: Give the pods their group
+
+In the environment, create a second **Helm** service with the same chart as in Step 1:
+
+- Name: `pod-security-group`
+- Helm source: **Helm repository**, `https://bedag.github.io/helm-charts`
+- Chart name: `raw`
+- Version: `2.0.2`
+- **Allow cluster-wide resources**: disabled. A `SecurityGroupPolicy` lives in the environment namespace.
+
+In **Values override file**, choose **Raw YAML** and paste, with the two IDs printed in Step 3:
+
+```yaml
+resources:
+  - apiVersion: vpcresources.k8s.aws/v1beta1
+    kind: SecurityGroupPolicy
+    metadata:
+      name: environment-security-group
+    spec:
+      podSelector: {}
+      securityGroups:
+        groupIds:
+          - sg-0123456789abcdef0   # the EKS cluster security group (CLUSTER_SG_ID)
+          - sg-0fedcba9876543210   # this environment's group (ENV_SG_ID)
+```
+
+List exactly these two groups:
+
+- **The EKS cluster security group**, so the pods keep working with the rest of the cluster.
+- **The environment's own group**, the one the database accepts.
+
+Never add the cluster's workers security group (`qovery-eks-workers`): pods that carry it lose DNS. Never add another environment's group.
+
+`podSelector: {}` selects every pod of the environment. Each selected pod takes one pod interface of its node: see [Limits](#limits).
+
+Put the service in the same early deployment stage as `block-instance-metadata`, deploy it, then redeploy the environment's services so their pods restart with the group. Set `NAMESPACE` to the environment's namespace (see [Find your application namespace](https://www.qovery.com/docs/configuration/connect-to-cluster#find-your-application-namespace)) and check that every pod has its own network interface:
+
+```bash
+kubectl get pods -n "$NAMESPACE" \
+  -o custom-columns='POD:.metadata.name,POD_ENI:.metadata.annotations.vpc\.amazonaws\.com/pod-eni'
+```
+
+A pod with `<none>` doesn't have its own group: restart it. If it stays without one, see [Existing nodes](#existing-nodes).
+
+## Step 5: Set up the RDS instance
+
+Create the database with the [Amazon RDS for PostgreSQL](https://www.qovery.com/docs/configuration/blueprints/aws-rds-postgresql) or [Amazon RDS for MySQL](https://www.qovery.com/docs/configuration/blueprints/aws-rds-mysql) blueprint, in the environment. Give it its own security group, which accepts only the environment's group on the database port:
+
+```bash
+DB_PORT=5432   # 3306 for MySQL
+
+DB_SG_ID=$(aws ec2 create-security-group \
+  --vpc-id "$VPC_ID" \
+  --group-name "rds-$ENVIRONMENT" \
+  --description "RDS of the $ENVIRONMENT environment" \
+  --query GroupId --output text)
+
+aws ec2 authorize-security-group-ingress \
+  --group-id "$DB_SG_ID" --protocol tcp --port "$DB_PORT" \
+  --source-group "$ENV_SG_ID"
+
+echo "Database security group: $DB_SG_ID"
+```
+
+Set these blueprint variables:
+
+| Variable | Value | Why |
+|---|---|---|
+| `security_group_ids` | The database's group (`DB_SG_ID`), alone | Left empty, the blueprint attaches the cluster's workers security group, which also carries the cluster-wide `database.postgresql.allowed_cidrs` or `database.mysql.allowed_cidrs` rule (`0.0.0.0/0` by default). The variable's description says to set it only on a user-provided VPC: set it here too, on any VPC. |
+| `db_subnet_group_name` | Empty on a VPC managed by Qovery, a DB subnet group of the cluster's VPC otherwise | The instance must be in the cluster's VPC. |
+| `publicly_accessible` | `false`, the default | |
+| `read_replica_allowed_cidrs` (PostgreSQL) | Empty | Empty, the replicas use the primary's groups. Set, they accept the whole VPC range on the database port. |
+
+For a database the environment already uses, set `security_group_ids` once every pod of the environment has its group (Step 4): from then on, the database refuses the pods that don't.
+
+Never add any of these to the database's security groups:
+
+- the cluster's workers security group;
+- the EKS cluster security group: the selected pods of every environment carry it;
+- a VPC-wide range, or any range that holds the cluster's nodes or pods.
+
+The database must be in the cluster's VPC. A database in a peered VPC sees the node's address, not the pod's group, so the isolation can't work there.
+
+{/* TODO(test step 5): how long selected pods took to reconnect after an RDS failover, and that the isolation held */}
+
+To check the isolation, open a [shell](https://www.qovery.com/docs/cli/commands/shell) on a service of the environment and on a service of another environment of the cluster, and connect to the database's endpoint on its port, for example with `nc -vz -w 3 <endpoint> 5432` (the image needs `nc`). The first connects; the second times out.
+
+## Trust boundary
+
+The isolation protects a database against a compromised workload of another environment. It doesn't protect it against someone who can deploy to the cluster:
+
+- Anyone who can deploy a Helm service on the cluster can write a `SecurityGroupPolicy` that names any security group of the VPC, another environment's included.
+- [Terraform services](https://www.qovery.com/docs/configuration/terraform) run with the cluster's credentials unless you give them another role, and those credentials can change the security groups of the VPC.
+- A pod on the host network uses the node's network and the node's credentials: neither the block of Step 1 nor the pod security groups apply to it.
+
+Give the right to deploy on this cluster only to people you trust with every environment on it: see [Members & RBAC](https://www.qovery.com/docs/configuration/organization/members-rbac).
+
+## Limits
+
+- **Clusters.** AWS EKS clusters managed by Qovery, with Karpenter, on Kubernetes 1.34 or later. Catalog-managed clusters don't keep the setting.
+- **No `t` instances.** Burstable `t` instance types can't give pods their own group: keep them out of the cluster's [instance types](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#resources).
+- **Pods with their own group per node.** At most 9 on `m7g.large`, 18 on `m7g.xlarge` and 38 on `m7g.2xlarge`. AWS lists the number for every instance type in [`limits.go`](https://github.com/aws/amazon-vpc-resource-controller-k8s/blob/master/pkg/aws/vpc/limits.go) (`BranchInterface`).
+- **New nodes hold fewer pods.** Each new node reserves one network interface: Karpenter computes its maximum number of pods with one interface less, so the same pods can need more nodes.
+- **Legacy managed databases** ([Managed mode](https://www.qovery.com/docs/configuration/database#legacy-managed-databases)) can't be isolated this way. Use an RDS blueprint.
+
+## Existing nodes
+
+A node created before the setting was turned on can have all its network interfaces in use. It then offers no interface for pods with their own group until it is replaced. The cluster deployment log names these nodes.
+
+To replace one, delete its NodeClaim. Find it, then delete it:
+
+```bash
+kubectl get nodeclaims -o custom-columns='NODECLAIM:.metadata.name,NODE:.status.nodeName'
+kubectl delete nodeclaim <nodeclaim-name>
+```
+
+Karpenter drains the node and creates a compatible one for the pods that need it. The node's pods restart elsewhere: replace one node at a time. Nodes you don't replace expire within 30 days, and Karpenter replaces them.
+
+## Turn it off
+
+Turning the setting off is breaking: pods lose their own group, and a database that accepts only an environment's group stops accepting that environment.
+
+{/* TODO(test step 6): what happens to pods still selected by a SecurityGroupPolicy when the setting is turned off */}
+
+Follow this order:
+
+1. **Move each database off the environment's group**, or accept that its environment loses access to it. Setting the blueprint's `security_group_ids` back to empty attaches the workers security group again: the database then accepts every environment of the cluster.
+2. **Delete the policies.** Delete the `pod-security-group` Helm service of every environment, then redeploy the environment's services, so their pods restart with the node's groups.
+3. **Turn the setting off.** Set `aws.eks.vpc_cni.enable_pod_security_groups` to `"false"` and deploy the cluster. The `aws-node` pods restart on every node, and the deployment log names the `SecurityGroupPolicy` objects left in the cluster.
+
+The `AmazonEKSVPCResourceController` policy stays attached to the cluster's IAM role.
+
+<Warning>
+End a database's isolation only on purpose, as in the first step. Never add the EKS cluster security group, the workers security group or the VPC range to the rules of a database's own group to get access back: every pod of the cluster could then connect, while the policies still look in place, and nothing shows that the isolation is gone.
+</Warning>
+
+When you delete the cluster, Qovery removes the trunk and branch network interfaces left in a VPC it manages. On your own VPC, the deletion log lists them, and you delete them. The security groups you created in Steps 3 and 5 are yours to delete once nothing uses them.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Cluster advanced settings" icon="gear" href="https://www.qovery.com/docs/configuration/cluster-advanced-settings#aws-eks-vpc-cni-enable-pod-security-groups">
+    The `aws.eks.vpc_cni.enable_pod_security_groups` setting.
+  </Card>
+  <Card title="Environment network isolation" icon="shield" href="https://www.qovery.com/docs/configuration/environment-network-isolation">
+    Block connections between the pods of different environments.
+  </Card>
+  <Card title="Amazon RDS for PostgreSQL" icon="database" href="https://www.qovery.com/docs/configuration/blueprints/aws-rds-postgresql">
+    The blueprint and its network variables.
+  </Card>
+  <Card title="Restricted Credentials" icon="key" href="https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#restricted-credentials">
+    Which operations use the extended credentials.
   </Card>
 </CardGroup>
 

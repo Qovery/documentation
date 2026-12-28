@@ -1114,10 +1114,12 @@ Don't list a range that holds the cluster's nodes, pods or services.
 **Description:** Deploys Gateway API resources on the cluster if true.
 
 <Warning>
-  - Gateway API will be deployed on the cluster alongside Ingress NGINX
-  controller, and both will be active. Both are active only where [`k8s.remove_nginx`](#k8s-remove-nginx) is `false`: on clusters where it is `true`, which includes every new cluster, NGINX is scaled to 0. - It will allow you to access your
-  service using a dedicated service URL pointing to the Gateway API controller
-  instead of Ingress NGINX controller.
+  - Gateway API is deployed alongside the Ingress NGINX controller, and both
+    are active, except on clusters where [`k8s.remove_nginx`](#k8s-remove-nginx)
+    is `true` (every new cluster included): NGINX is scaled to 0 there.
+
+  - It will allow you to access your service using a dedicated service URL
+    pointing to the Gateway API controller instead of Ingress NGINX controller.
 </Warning>
 
 **Default Value:** `false` on existing clusters. Clusters created from now on get `true`.

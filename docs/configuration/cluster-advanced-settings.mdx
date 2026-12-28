@@ -1406,9 +1406,9 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, Qovery refuses a value below `500` when the cluster settings are saved, although the default is `250`: set it to `500` or more on GKE clusters.
+**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, Qovery sets the request to at least `500` when the cluster is created or updated, and refuses a value below `500` when the advanced settings are saved.
 
-**Default Value:** `250`
+**Default Value:** `250`, `500` on GKE
 
 <a id="envoy-vcpu-limit-in-milli-cpu"></a>
 
@@ -1418,9 +1418,9 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU limit value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the maximum CPU resources that each pod can consume. Must be greater than or equal to `envoy.vcpu.request_in_milli_cpu`.
+**Description:** vCPU limit value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the maximum CPU resources that each pod can consume. Must be greater than or equal to `envoy.vcpu.request_in_milli_cpu`. On GKE, Qovery raises the limit to at least the request, so to at least `500`.
 
-**Default Value:** `250`
+**Default Value:** `250`, `500` on GKE
 
 <a id="envoy-memory-request-in-mib"></a>
 

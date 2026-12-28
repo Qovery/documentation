@@ -57769,7 +57769,7 @@ The block is an egress NetworkPolicy that allows every destination except the in
 
 4. Move the service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, then deploy the environment.
 
-{/* TODO(test, no step yet): confirm that this policy stops a pod from getting an IMDS token, with and without its own security group: byok.mdx reports a NetworkPolicy that did not stop a build step */}
+{/* TODO(test step 4): confirm a pod in a namespace with this policy gets no IMDS token (IMDSv2 PUT /latest/api/token returns no response), with and without its own security group; byok.mdx:365 reports a case where such a policy didn't stop a build pod */}
 
 `podSelector: {}` selects every pod of the environment, including the services you add later.
 
@@ -57790,7 +57790,7 @@ In the [cluster advanced settings](https://www.qovery.com/docs/configuration/clu
 
 Pods keep the node's groups until a `SecurityGroupPolicy` selects them ([Step 4](#step-4-give-the-pods-their-group)), and a selected pod gets its group only when it starts.
 
-{/* TODO(test step 10): whether liveness and readiness probes of selected pods pass as is, or need an extra VPC CNI add-on variable */}
+{/* TODO(test step 5): whether TCP and HTTP health checks of selected pods pass as is, or need an extra VPC CNI add-on variable */}
 
 ## Step 3: Create a security group for the environment
 
@@ -57909,7 +57909,7 @@ Never add any of these to the database's security groups:
 
 The database must be in the cluster's VPC. A database in a peered VPC sees the node's address, not the pod's group, so the isolation can't work there.
 
-{/* TODO(test step 5): how long selected pods took to reconnect after an RDS failover, and that the isolation held */}
+{/* TODO(test step 6): how long selected pods took to reconnect after an RDS failover, and that the isolation held */}
 
 To check the isolation, open a [shell](https://www.qovery.com/docs/cli/commands/shell) on a service of the environment and on a service of another environment of the cluster, and connect to the database's endpoint on its port, for example with `nc -vz -w 3 <endpoint> 5432` (the image needs `nc`). The first connects; the second times out.
 
@@ -57948,7 +57948,7 @@ Karpenter drains the node and creates a compatible one for the pods that need it
 
 Turning the setting off is breaking: pods lose their own group, and a database that accepts only an environment's group stops accepting that environment.
 
-{/* TODO(test step 6): what happens to pods still selected by a SecurityGroupPolicy when the setting is turned off */}
+{/* TODO(test step 10): what happens to pods still selected by a SecurityGroupPolicy when the setting is turned off, in the documented order */}
 
 Follow this order:
 

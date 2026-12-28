@@ -26887,7 +26887,13 @@ Don't list a range that holds the cluster's nodes, pods or services.
 
 **Type:** `boolean`
 
-**Description:** Removes the Ingress NGINX controller from the cluster, so it serves traffic through the Gateway API only. Qovery uninstalls NGINX once the Gateway API is the default routing component: both `k8s.deploy_api_gateway` and `k8s.use_api_gateway` must be `true`.
+**Description:** Removes the Ingress NGINX controller from the cluster, so it serves traffic through the Gateway API only. Once the setting is `true`:
+
+- The NGINX controller drops to 0 replicas and its autoscaling is turned off, whatever the Gateway API settings are.
+- Qovery stops rendering the NGINX Ingress objects of your services.
+- Only the Helm uninstall of NGINX waits for both `k8s.deploy_api_gateway` and `k8s.use_api_gateway` to be `true`.
+
+Qovery does not refuse the setting while the Gateway API is off.
 
 <Warning>
 Services still exposed through Ingress NGINX lose their route once it is removed. Move every service to the Gateway API first.
@@ -28105,7 +28111,7 @@ It won't be possible to go back once this feature is activated.
 
 ### gcp.gke.authenticator_security_group
 
-**Cloud Provider:** <img src="/images/logos/cloud-providers/scaleway-icon.svg" alt="Scaleway" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
+**Cloud Provider:** <img src="/images/logos/cloud-providers/gcp-icon.svg" alt="GCP" width="20"  style={{display: "inline", verticalAlign: "middle", marginRight: "4px"}} />
 
 **Type:** `string`
 
@@ -49495,7 +49501,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Use Case:** Restrict access to your service to specific IP addresses or ranges for enhanced security.
 
-**Default Value:** `0.0.0.0/0`
+**Default Value:** `"0.0.0.0/0, ::/0"`
 
 **Example:**
 ```json

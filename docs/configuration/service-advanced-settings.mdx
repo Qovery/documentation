@@ -371,13 +371,13 @@ These settings work together to cover different high-availability strategies. He
 
 <span class="badge-app">Application</span> <span class="badge-container">Container</span>
 
-**Type:** `string`
+**Type:** `array of strings`
 
-**Description:** Allows you to specify a command to execute immediately after a container starts. The command runs **in parallel** with the container's main process and the readiness probe — it does **not** block traffic on its own.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute immediately after a container starts. The command runs **in parallel** with the container's main process and the readiness probe — it does **not** block traffic on its own.
 
 **Use Case:** Use this for initialization side-effects like warming a local cache, registering the instance with a service mesh, or writing a marker file that a readiness probe checks.
 
-**Default Value:** `""`
+**Default Value:** `[]`
 
 **Examples:**
 ```json
@@ -395,9 +395,9 @@ These settings work together to cover different high-availability strategies. He
 
 <span class="badge-app">Application</span> <span class="badge-container">Container</span>
 
-**Type:** `string`
+**Type:** `array of strings`
 
-**Description:** Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The main process receives `SIGTERM` **at the same time** as the hook starts.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The main process receives `SIGTERM` **at the same time** as the hook starts.
 
 **Use Case:** Use this to give your service time to drain in-flight requests, close database connections, or deregister from a load balancer before the pod disappears.
 
@@ -616,11 +616,16 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Allows you to specify IP CIDR ranges allowed to access your service. Use this for IP whitelisting.
+**Description:** Allows you to specify IP CIDR ranges allowed to access your service. Use this for IP whitelisting. Comma-separated CIDRs, not a JSON list.
 
 **Use Case:** Restrict access to your service to specific IP addresses or ranges for enhanced security.
 
 **Default Value:** `0.0.0.0/0`
+
+**Example:**
+```json
+"10.0.0.0/8, 192.168.0.0/16"
+```
 
 <a id="network-ingress-denylist-source-range"></a>
 
@@ -630,9 +635,14 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Allows you to specify IP CIDR ranges denied access to your service. Use this for IP blacklisting.
+**Description:** Allows you to specify IP CIDR ranges denied access to your service. Use this for IP blacklisting. Comma-separated CIDRs, not a JSON list.
 
-**Default Value:** `null`
+**Default Value:** `""`
+
+**Example:**
+```json
+"10.0.0.0/8, 192.168.0.0/16"
+```
 
 <a id="network-ingress-basic-auth-env-var"></a>
 
@@ -961,7 +971,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Comma-separated list of IP addresses or CIDR ranges that are allowed to access the service. All other IP addresses will be denied. Use this for IP-based access control.
+**Description:** Comma-separated list of IP addresses or CIDR ranges that are allowed to access the service, not a JSON list. All other IP addresses will be denied. An empty value lets every source in, as `0.0.0.0/0` does. Use this for IP-based access control.
 
 **Use Case:** Restrict access to your service to specific IP ranges (e.g., corporate VPN, trusted partners).
 
@@ -971,7 +981,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Example:**
 ```json
-"10.0.0.0/8, 192.168.1.0/24"
+"10.0.0.0/8, 192.168.0.0/16"
 ```
 
 <a id="network-gateway-api-denylist-source-range"></a>
@@ -982,7 +992,7 @@ The default `sleep 15` gives Kubernetes networking time to remove the pod from s
 
 **Type:** `string`
 
-**Description:** Comma-separated list of IP addresses or CIDR ranges that are explicitly denied access to the service. All other IP addresses will be allowed.
+**Description:** Comma-separated list of IP addresses or CIDR ranges, not a JSON list, that are explicitly denied access to the service. All other IP addresses will be allowed.
 
 **Use Case:** Block specific IP addresses or ranges that are known to be malicious or unwanted.
 
@@ -1071,7 +1081,7 @@ printf '%s\n' 'MyStrongPassword123!' | htpasswd -ni -s qovery-user
 
 **Type:** `string`
 
-**Description:** Comma-separated list of IP addresses or CIDR ranges to which rate limiting applies. When specified, only traffic from these sources will be subject to the configured rate limits.
+**Description:** Comma-separated list of IP addresses or CIDR ranges, not a JSON list, to which rate limiting applies. When specified, only traffic from these sources will be subject to the configured rate limits.
 
 **Use Case:** Apply rate limiting selectively to specific IP ranges while allowing unlimited access from trusted networks.
 
@@ -1536,13 +1546,13 @@ Setting `ndots=2` reduces this to **1 DNS query** since the hostname already has
 
 **Default Value:** `1`
 
-<a id="cronjob-success-job-history-limit"></a>
+<a id="cronjob-success-jobs-history-limit"></a>
 
-### cronjob.success_job_history_limit
+### cronjob.success_jobs_history_limit
 
 <span class="badge-cronjob">Cronjob</span>
 
-**Type:** `string`
+**Type:** `integer`
 
 **Description:** Allows you to specify the number of successful job executions to keep in history.
 
@@ -1556,11 +1566,11 @@ Setting `ndots=2` reduces this to **1 DNS query** since the hostname already has
 
 **Type:** `string`
 
-**Description:** Allows you to specify how concurrent executions of a job are handled. Options are `Forbidden` (do not allow concurrent runs), `Allow` (allow concurrent runs), or `Replace` (replace currently running job).
+**Description:** Allows you to specify how concurrent executions of a job are handled. Options are `Forbid` (do not allow concurrent runs), `Allow` (allow concurrent runs), or `Replace` (replace currently running job). Any other value fails the deployment.
 
-**Use Case:** Use `Forbidden` to prevent overlapping executions, `Allow` for independent parallel runs, or `Replace` to cancel old runs when a new one starts.
+**Use Case:** Use `Forbid` to prevent overlapping executions, `Allow` for independent parallel runs, or `Replace` to cancel old runs when a new one starts.
 
-**Default Value:** `Forbidden`
+**Default Value:** `Forbid`
 
 ---
 

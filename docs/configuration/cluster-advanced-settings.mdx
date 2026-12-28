@@ -1161,7 +1161,7 @@ Don't list a range that holds the cluster's nodes, pods or services.
 Qovery does not refuse the setting while the Gateway API is off.
 
 <Warning>
-Services still exposed through Ingress NGINX lose their route once it is removed. Move every service to the Gateway API first.
+Services still exposed through Ingress NGINX lose their route as soon as the setting is `true`. Move every service to the Gateway API first.
 </Warning>
 
 **Default Value:** `false` on existing clusters. Clusters created from now on get `true`.

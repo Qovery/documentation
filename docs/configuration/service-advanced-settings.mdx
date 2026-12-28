@@ -373,7 +373,7 @@ These settings work together to cover different high-availability strategies. He
 
 **Type:** `array of strings`
 
-**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute immediately after a container starts. The command runs **in parallel** with the container's main process and the readiness probe — it does **not** block traffic on its own.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute immediately after a container starts. The hook runs alongside the container's main process, but Kubernetes does not mark the container `Running` until the hook finishes: a slow hook delays readiness and traffic, and a hook that fails restarts the container.
 
 **Use Case:** Use this for initialization side-effects like warming a local cache, registering the instance with a service mesh, or writing a marker file that a readiness probe checks.
 
@@ -397,7 +397,7 @@ These settings work together to cover different high-availability strategies. He
 
 **Type:** `array of strings`
 
-**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The main process receives `SIGTERM` **at the same time** as the hook starts.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The hook runs first: the container receives `SIGTERM` only after it completes. The termination grace period starts before the hook, so a long hook leaves less time for the shutdown that follows.
 
 **Use Case:** Use this to give your service time to drain in-flight requests, close database connections, or deregister from a load balancer before the pod disappears.
 

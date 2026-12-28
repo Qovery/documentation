@@ -26899,7 +26899,7 @@ Qovery does not refuse the setting while the Gateway API is off.
 Services still exposed through Ingress NGINX lose their route as soon as the setting is `true`. Move every service to the Gateway API first.
 </Warning>
 
-**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`, together with `true` for `k8s.deploy_api_gateway` and `k8s.use_api_gateway`.
 
 <a id="k8s-gateway-load-balancer-ip-allocation-ids"></a>
 
@@ -27142,7 +27142,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, must be at least `500`.
+**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, Qovery refuses a value below `500` when the cluster settings are saved, although the default is `250`: set it to `500` or more on GKE clusters.
 
 **Default Value:** `250`
 
@@ -49252,7 +49252,7 @@ These settings work together to cover different high-availability strategies. He
 
 **Type:** `array of strings`
 
-**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute immediately after a container starts. The command runs **in parallel** with the container's main process and the readiness probe — it does **not** block traffic on its own.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute immediately after a container starts. The hook runs alongside the container's main process, but Kubernetes does not mark the container `Running` until the hook finishes: a slow hook delays readiness and traffic, and a hook that fails restarts the container.
 
 **Use Case:** Use this for initialization side-effects like warming a local cache, registering the instance with a service mesh, or writing a marker file that a readiness probe checks.
 
@@ -49277,7 +49277,7 @@ These settings work together to cover different high-availability strategies. He
 
 **Type:** `array of strings`
 
-**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The main process receives `SIGTERM` **at the same time** as the hook starts.
+**Description:** JSON list of arguments, the command first. Allows you to specify a command to execute before a container is terminated. Kubernetes calls this hook when a pod is about to be stopped (scale-down, deployment, node drain). The hook runs first: the container receives `SIGTERM` only after it completes. The termination grace period starts before the hook, so a long hook leaves less time for the shutdown that follows.
 
 **Use Case:** Use this to give your service time to drain in-flight requests, close database connections, or deregister from a load balancer before the pod disappears.
 

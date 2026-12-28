@@ -1164,7 +1164,7 @@ Qovery does not refuse the setting while the Gateway API is off.
 Services still exposed through Ingress NGINX lose their route as soon as the setting is `true`. Move every service to the Gateway API first.
 </Warning>
 
-**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`, together with `true` for `k8s.deploy_api_gateway` and `k8s.use_api_gateway`.
 
 <a id="k8s-gateway-load-balancer-ip-allocation-ids"></a>
 
@@ -1406,7 +1406,7 @@ Notes:
 
 **Type:** `integer`
 
-**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, must be at least `500`.
+**Description:** vCPU request value in millicores assigned to each Envoy Gateway controller pod. It does not size the Envoy proxies that carry the traffic, whose count is set by `envoy.hpa.*`. This defines the minimum CPU resources guaranteed for each pod. Must be less than or equal to `envoy.vcpu.limit_in_milli_cpu`. On GKE, Qovery refuses a value below `500` when the cluster settings are saved, although the default is `250`: set it to `500` or more on GKE clusters.
 
 **Default Value:** `250`
 

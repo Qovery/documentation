@@ -57920,7 +57920,7 @@ Give the right to deploy on this cluster only to people you trust with every env
 
 ## Existing nodes
 
-A node created before the setting was turned on can have all its network interfaces in use. It then offers no interface for pods with their own group until it is replaced.
+A node created before the setting was turned on can have all its network interfaces in use. It then offers no interface for pods with their own group until one is freed. That can happen by itself: once enough pods leave the node for the VPC CNI to release an interface, the node starts offering interfaces for these pods without being replaced. Replacing the node is the way to get one now.
 
 The cluster deployment log names the Karpenter nodes, the nodes of a node pool, that can't host pods with their own group. Before you replace a node, check it yourself: it can host these pods when its allocatable `vpc.amazonaws.com/pod-eni` is above 0.
 
@@ -57928,11 +57928,11 @@ The cluster deployment log names the Karpenter nodes, the nodes of a node pool, 
 kubectl get nodes -o custom-columns='NODE:.metadata.name,NODEPOOL:.metadata.labels.karpenter\.sh/nodepool,POD_ENI:.status.allocatable.vpc\.amazonaws\.com/pod-eni'
 ```
 
-A node with `<none>` or `0` in `POD_ENI` can't host them. Nodes without a free network interface show it, and so do instance types that don't support it, such as small `t4g` instances (see [Limits](#limits)).
+A node with `<none>` or `0` in `POD_ENI` can't host them. Nodes without a free network interface show it, and so do instance types that don't support it, such as `t` instances (see [Limits](#limits)).
 
 Right after the setting is turned on, a node that can host these pods may have no value yet: it appears a few minutes after the node's `aws-node` pod restarts. A node named in that deployment's log, or showing `<none>`, may only need those minutes: check again before you delete any NodeClaim.
 
-To replace a node, delete its NodeClaim. Find it, then delete it:
+To get an interface now, replace the node by deleting its NodeClaim. Check the node again just before: it may have freed an interface in the meantime, and replacing it restarts its pods. Find the NodeClaim, then delete it:
 
 ```bash
 kubectl get nodeclaims -o custom-columns='NODECLAIM:.metadata.name,NODEPOOL:.metadata.labels.karpenter\.sh/nodepool,NODE:.status.nodeName'
@@ -57941,7 +57941,7 @@ kubectl delete nodeclaim <nodeclaim-name>
 
 Karpenter drains the node and creates a compatible one for the pods that need it. The node's pods restart elsewhere: replace one node at a time.
 
-Not every node expires by itself. Nodes of the `default` node pool expire within 30 days, and Karpenter replaces them. Nodes of the `stable` node pool never expire: replace each of them by hand, by deleting its NodeClaim. The stable node pool runs single-instance services and container databases, so replacing one of its nodes restarts those that run on it.
+Nodes of the `default` node pool also expire within 30 days, and Karpenter replaces them. Nodes of the `stable` node pool never expire: if one of them stays without an interface for these pods, replace it by hand. The stable node pool runs single-instance services and container databases, so replacing one of its nodes restarts those that run on it.
 
 ## Turn it off
 

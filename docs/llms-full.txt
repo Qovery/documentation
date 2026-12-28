@@ -57769,11 +57769,11 @@ The block is an egress NetworkPolicy that allows every destination except the in
 
 4. Move the service to a [deployment stage](https://www.qovery.com/docs/configuration/deployment/pipeline) that runs before your applications, then deploy the environment.
 
-{/* TODO(test step 4): confirm a pod in a namespace with this policy gets no IMDS token (IMDSv2 PUT /latest/api/token returns no response), with and without its own security group; byok.mdx:365 reports a case where such a policy didn't stop a build pod */}
+{/* TODO(test step 4): confirm a pod in a namespace with this policy gets no IMDS token, with and without its own security group */}
 
 `podSelector: {}` selects every pod of the environment, including the services you add later.
 
-- **Every environment, now and later.** Add the service to each environment you create. Clones copy it; for preview environments, include it in the services they get.
+- **Every environment, now and later.** Add the service to each environment you create. Clones and preview environments copy it from their source environment: never mark it skipped in the pipeline.
 - **Policies add up.** If another NetworkPolicy of the environment allows egress to a range that holds `169.254.169.254`, the metadata service is reachable again. The egress example of the NetworkPolicy guide is such a rule: add `169.254.169.254/32` to its `except` list too. Qovery's environment network isolation adds ingress rules only and doesn't change the block.
 - **Node credentials stop working for these pods.** A service that calls AWS with permissions attached to the nodes, for example through [`aws.eks.node_iam_policy_arns`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#aws-eks-node-iam-policy-arns), needs its own IAM role first: use [IAM roles for service accounts](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/aws-iam-roles) or [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
 - **New pods are open for a few seconds.** A new pod starts before its egress rules are loaded: for about 2 to 3 seconds, it can still reach the metadata service. What an image runs as it starts is in the hands of whoever deploys it: see [Trust boundary](#trust-boundary).
@@ -57823,7 +57823,7 @@ echo "Environment security group: $ENV_SG_ID"
 Keep the rules AWS creates the group with (no inbound rule, all outbound traffic allowed). The group marks the environment's pods; the database's group decides who gets in.
 
 <Warning>
-Clones and preview environments copy the services of their source environment, the policy of [Step 4](#step-4-give-the-pods-their-group) included, with the group ID in it. A copy deployed with that ID gives its pods the source environment's group, and they reach its database. Create a new group for each clone, and put its ID in the clone's policy before you deploy it. Preview environments are created by themselves when a pull request opens, so they can't get a new group first: leave `pod-security-group` out of the services they include. Keep `block-instance-metadata` in them, as in every environment of the cluster.
+Clones and preview environments copy the group IDs of their source environment. Read [Clones and preview environments](#clones-and-preview-environments) before you clone this environment or create previews from it.
 </Warning>
 
 ## Step 4: Give the pods their group
@@ -57857,7 +57857,7 @@ List exactly these two groups:
 - **The EKS cluster security group**, so the pods keep working with the rest of the cluster.
 - **The environment's own group**, the one the database accepts.
 
-Never add the cluster's workers security group (`qovery-eks-workers`): pods that carry it lose DNS. Never add another environment's group.
+Never add the cluster's workers security group (`qovery-eks-workers-<cluster id>`): pods that carry it lose DNS. Never add another environment's group.
 
 `podSelector: {}` selects every pod of the environment. Each selected pod takes one pod interface of its node: see [Limits](#limits).
 
@@ -57913,6 +57913,31 @@ The database must be in the cluster's VPC. A database in a peered VPC sees the n
 
 To check the isolation, open a [shell](https://www.qovery.com/docs/cli/commands/shell) on a service of the environment and on a service of another environment of the cluster, and connect to the database's endpoint on its port, for example with `nc -vz -w 3 <endpoint> 5432` (the image needs `nc`). The first connects; the second times out.
 
+## Clones and preview environments
+
+A clone or a preview environment copies every service of its source environment, with the IDs in them. Its `pod-security-group` service names the source environment's group, and its copy of the RDS blueprint names the source's database group, which accepts only the source environment's pods. Deployed as they are, the copy's pods get the source's group and reach the source's database, while the source's pods can reach the copy's database.
+
+### Clones
+
+Before you deploy a clone:
+
+1. Create a new environment group and a new database group for it: run the commands of [Step 3](#step-3-create-a-security-group-for-the-environment) and [Step 5](#step-5-set-up-the-rds-instance) again, with a new `ENVIRONMENT` name.
+2. In the clone's `pod-security-group` service, replace the environment group ID with the new one. Keep the EKS cluster security group.
+3. In the clone's RDS blueprint, set `security_group_ids` to the new database group.
+
+Then deploy the clone and check its pods as in Step 4. If the source environment skips these two services (see below), the clone skips them too: deploy each of them from the service once its ID is set.
+
+### Preview environments
+
+Preview environments are created and deployed by themselves when a pull request opens, so they can't get new groups first. Keep the policy and the database out of them:
+
+1. In the environment previews are created from, mark `pod-security-group` and the RDS blueprint as [skipped](https://www.qovery.com/docs/configuration/deployment/pipeline#skipped-services) in the pipeline. Previews inherit the skipped status, so their deployments leave both services out.
+2. In that source environment, deploy these two services from each service: deployments of the whole environment skip them there too.
+
+Preview pods then keep the node's groups. They can't reach the source environment's database, which accepts only the source's group, and previews get no copy of it: give their services another database, one that doesn't rely on this isolation.
+
+Keep `block-instance-metadata` in previews, not skipped: every environment of the cluster needs it.
+
 ## Trust boundary
 
 The isolation protects a database against a compromised workload of another environment. It doesn't protect it against someone who can deploy to the cluster:
@@ -57938,11 +57963,13 @@ A node created before the setting was turned on can have all its network interfa
 To replace one, delete its NodeClaim. Find it, then delete it:
 
 ```bash
-kubectl get nodeclaims -o custom-columns='NODECLAIM:.metadata.name,NODE:.status.nodeName'
+kubectl get nodeclaims -o custom-columns='NODECLAIM:.metadata.name,NODEPOOL:.metadata.labels.karpenter\.sh/nodepool,NODE:.status.nodeName'
 kubectl delete nodeclaim <nodeclaim-name>
 ```
 
-Karpenter drains the node and creates a compatible one for the pods that need it. The node's pods restart elsewhere: replace one node at a time. Nodes you don't replace expire within 30 days, and Karpenter replaces them.
+Karpenter drains the node and creates a compatible one for the pods that need it. The node's pods restart elsewhere: replace one node at a time.
+
+Not every node expires by itself. Nodes of the `default` node pool expire within 30 days, and Karpenter replaces them. Nodes of the `stable` node pool never expire: replace each of them by hand, by deleting its NodeClaim. The stable node pool runs single-instance services and container databases, so replacing one of its nodes restarts those that run on it.
 
 ## Turn it off
 

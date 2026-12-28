@@ -25,7 +25,7 @@ flowchart LR
 
 The setup has five parts, one step each:
 
-1. A NetworkPolicy that blocks the instance metadata service, in every environment of the cluster.
+1. The instance metadata service blocked for the pods of every environment of the cluster.
 2. The cluster advanced setting [`aws.eks.vpc_cni.enable_pod_security_groups`](/configuration/cluster-advanced-settings#aws-eks-vpc-cni-enable-pod-security-groups).
 3. One security group per environment, created outside the environment.
 4. A `SecurityGroupPolicy` in the environment, which gives its pods that group.
@@ -47,56 +47,20 @@ You need:
 
 ## Step 1: Block the instance metadata service
 
-A pod that reads the node's credentials from the instance metadata service could use them to change the security groups of a pod, and reach a database meant for another environment. A pod of an environment without its own group can do it too, so the block goes in **every environment of the cluster**, whether it gets its own group or not.
+A pod that reads its node's credentials from the instance metadata service can use them to change the security groups of its own network interface, and reach a database meant for another environment. A pod of an environment without its own group can do it too, so the isolation needs the pods of **every environment of the cluster** kept away from the node's credentials, whether they get their own group or not.
 
-The block is an egress NetworkPolicy that allows every destination except the instance metadata service. Deploy it with the generic `raw` Helm chart, as in [Isolate environments with Kubernetes NetworkPolicies](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies):
+{/* TODO(SOL-98): require the node metadata hop limit setting (key and values from SOL-98 once live), with how to turn it on and what it breaks */}
 
-1. Add the Helm repository `https://bedag.github.io/helm-charts` to the organization, once: see [Step 1 of that guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies#step-1-add-the-helm-repository).
-2. In each environment of the cluster, create a **Helm** service:
-   - Name: `block-instance-metadata`
-   - Helm source: **Helm repository**, the repository above
-   - Chart name: `raw`
-   - Version: `2.0.2`
-   - **Allow cluster-wide resources**: disabled
-3. In **Values override file**, choose **Raw YAML** and paste:
+Don't rely on a Kubernetes NetworkPolicy for this. On EKS, with the network policy support of the Amazon VPC CNI, a policy that denied egress to `169.254.169.254` did not stop a build pod from getting an instance metadata token: see [Builds and node credentials](/configuration/integrations/kubernetes/byok#builds-and-node-credentials).
 
-   ```yaml
-   resources:
-     - apiVersion: networking.k8s.io/v1
-       kind: NetworkPolicy
-       metadata:
-         name: block-instance-metadata
-       spec:
-         podSelector: {}
-         policyTypes: [Egress]
-         egress:
-           - to:
-               - ipBlock:
-                   cidr: 0.0.0.0/0
-                   except:
-                     - 169.254.169.254/32
-   ```
+{/* TODO(test steps 3, 4 and 6): record whether a NetworkPolicy blocks the metadata token; the isolation doesn't depend on it */}
 
-   If the cluster's pods use IPv6 addresses, add a second entry under `to`:
+Once the pods are kept away from the metadata service:
 
-   ```yaml
-               - ipBlock:
-                   cidr: ::/0
-                   except:
-                     - fd00:ec2::254/128
-   ```
-
-4. Move the service to a [deployment stage](/configuration/deployment/pipeline) that runs before your applications, then deploy the environment.
-
-{/* TODO(test step 4): confirm a pod in a namespace with this policy gets no IMDS token, with and without its own security group */}
-
-`podSelector: {}` selects every pod of the environment, including the services you add later.
-
-- **Every environment, now and later.** Add the service to each environment you create. Clones and preview environments copy it from their source environment: never mark it skipped in the pipeline.
-- **Policies add up.** If another NetworkPolicy of the environment allows egress to a range that holds `169.254.169.254`, the metadata service is reachable again. The egress example of the NetworkPolicy guide is such a rule: add `169.254.169.254/32` to its `except` list too. Qovery's environment network isolation adds ingress rules only and doesn't change the block.
-- **Node credentials stop working for these pods.** A service that calls AWS with permissions attached to the nodes, for example through [`aws.eks.node_iam_policy_arns`](/configuration/cluster-advanced-settings#aws-eks-node-iam-policy-arns), needs its own IAM role first: use [IAM roles for service accounts](/getting-started/guides/advanced-tutorials/aws-iam-roles) or [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
-- **New pods are open for a few seconds.** A new pod starts before its egress rules are loaded: for about 2 to 3 seconds, it can still reach the metadata service. What an image runs as it starts is in the hands of whoever deploys it: see [Trust boundary](#trust-boundary).
+- **Node credentials stop working for them.** A service that calls AWS with permissions attached to the nodes, for example through [`aws.eks.node_iam_policy_arns`](/configuration/cluster-advanced-settings#aws-eks-node-iam-policy-arns), needs its own IAM role first: use [IAM roles for service accounts](/getting-started/guides/advanced-tutorials/aws-iam-roles) or [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
 - **Credentials already read stay valid** until they expire.
+
+A pod on the host network still uses the node's credentials: see [Trust boundary](#trust-boundary).
 
 ## Step 2: Turn on the setting
 
@@ -147,10 +111,10 @@ Clones and preview environments copy the group IDs of their source environment. 
 
 ## Step 4: Give the pods their group
 
-In the environment, create a second **Helm** service with the same chart as in Step 1:
+Deploy the `SecurityGroupPolicy` with the generic `raw` Helm chart, as in [Isolate environments with Kubernetes NetworkPolicies](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies). Add the Helm repository `https://bedag.github.io/helm-charts` to the organization once (see [Step 1 of that guide](/getting-started/guides/advanced-tutorials/isolate-environments-network-policies#step-1-add-the-helm-repository)), then create a **Helm** service in the environment:
 
 - Name: `pod-security-group`
-- Helm source: **Helm repository**, `https://bedag.github.io/helm-charts`
+- Helm source: **Helm repository**, the repository above
 - Chart name: `raw`
 - Version: `2.0.2`
 - **Allow cluster-wide resources**: disabled. A `SecurityGroupPolicy` lives in the environment namespace.
@@ -180,7 +144,7 @@ Never add the cluster's workers security group (`qovery-eks-workers-<cluster id>
 
 `podSelector: {}` selects every pod of the environment. Each selected pod takes one pod interface of its node: see [Limits](#limits).
 
-Put the service in the same early deployment stage as `block-instance-metadata`, deploy it, then redeploy the environment's services so their pods restart with the group. Set `NAMESPACE` to the environment's namespace (see [Find your application namespace](/configuration/connect-to-cluster#find-your-application-namespace)) and check that every pod has its own network interface:
+Move the service to a [deployment stage](/configuration/deployment/pipeline) that runs before your applications, deploy it, then redeploy the environment's services so their pods restart with the group. Set `NAMESPACE` to the environment's namespace (see [Find your application namespace](/configuration/connect-to-cluster#find-your-application-namespace)) and check that every pod has its own network interface:
 
 ```bash
 kubectl get pods -n "$NAMESPACE" \
@@ -254,8 +218,6 @@ Preview environments are created and deployed by themselves when a pull request 
 2. In that source environment, deploy these two services from each service: deployments of the whole environment skip them there too.
 
 Preview pods then keep the node's groups. They can't reach the source environment's database, which accepts only the source's group, and previews get no copy of it: give their services another database, one that doesn't rely on this isolation.
-
-Keep `block-instance-metadata` in previews, not skipped: every environment of the cluster needs it.
 
 ## Trust boundary
 

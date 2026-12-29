@@ -54,7 +54,7 @@ The log collector (Alloy) and the application builds in the `qovery` namespace n
 kubectl create namespace qovery --dry-run=client -o yaml | kubectl label --local -f - pod-security.kubernetes.io/enforce=privileged -o yaml | kubectl apply --server-side --field-manager=qovery -f -
 ```
 
-It creates the namespace if it does not exist, and sets the level on a namespace that has none. If a different level is already set, it stops with a conflict and changes nothing.
+It creates the namespace if it does not exist, and sets the level on a namespace that has none. If a different level is already set, it stops with a conflict and changes nothing. Then set `privileged` with `kubectl label namespace qovery pod-security.kubernetes.io/enforce=privileged --overwrite`, or exempt the `qovery` namespace in the Pod Security admission configuration of the cluster.
 
 ## Quick Start
 

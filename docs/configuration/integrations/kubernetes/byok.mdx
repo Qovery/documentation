@@ -371,7 +371,7 @@ To check the level, run:
 kubectl get namespace qovery -L pod-security.kubernetes.io/enforce
 ```
 
-To replace a level you set, run `kubectl label namespace qovery pod-security.kubernetes.io/enforce=<level> --overwrite`. Qovery never overwrites a level, so this is always your choice.
+To change the level later, including the `privileged` level Qovery set, run `kubectl label namespace qovery pod-security.kubernetes.io/enforce=<level> --overwrite`. Qovery never overwrites a level, so the change stays yours.
 
 If you manage the namespace with GitOps, declare your level in your `Namespace` manifest, and Qovery keeps it.
 
@@ -381,15 +381,15 @@ Kyverno and Gatekeeper do not read the label. Exclude the `qovery` namespace fro
 
 In these cases, a cluster admin sets the level once with the command below, then deploys the cluster again:
 
-- the Qovery engine worker has no `patch` permission on namespaces;
-- a policy webhook refuses the label;
+- the Qovery engine worker has no `get` or `patch` permission on namespaces;
+- a policy webhook refuses the label. The webhook can refuse the command too: allow the label in the policy, or run the command as an admin the policy exempts;
 - the default level of the cluster is `restricted`. There, the Operator itself cannot start, so run the command **before** the Helm command of the installation.
 
 ```bash
 kubectl create namespace qovery --dry-run=client -o yaml | kubectl label --local -f - pod-security.kubernetes.io/enforce=privileged -o yaml | kubectl apply --server-side --field-manager=qovery -f -
 ```
 
-The command creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing.
+The command creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing. To set `privileged` anyway, use `--overwrite` as in [Use another level](#use-another-level), or exempt the namespace in the admission configuration.
 
 ### Nodes: user namespaces for builds
 
@@ -507,7 +507,7 @@ Deleting the cluster in Qovery removes only its Qovery configuration. The Operat
   <Accordion title="A component or a build is refused by Pod Security">
     Kubernetes refuses a pod of the `qovery` namespace with a message such as `violates PodSecurity "baseline:latest"`, for example the log collector (Alloy) or a builder pod.
 
-    1. Find the `Pod Security:` line in the cluster deployment logs. It says which level the namespace enforces and why Qovery could not set `privileged`.
+    1. Find the `Pod Security:` line in the cluster deployment logs. It says which level the namespace enforces and what to do.
     2. Do what the line says: set the level yourself, exempt the namespace in the admission configuration, allow the label in your policy, or have a cluster admin run the command of [When Qovery cannot set the level](#when-qovery-cannot-set-the-level).
     3. Deploy the cluster again from the Console. You do not need to reinstall the Operator.
 

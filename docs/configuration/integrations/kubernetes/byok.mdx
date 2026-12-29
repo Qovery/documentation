@@ -371,15 +371,15 @@ To check the level, run:
 kubectl get namespace qovery -L pod-security.kubernetes.io/enforce
 ```
 
-To change the level later, including the `privileged` level Qovery set, run `kubectl label namespace qovery pod-security.kubernetes.io/enforce=<level> --overwrite`. Qovery never overwrites a level, so the change stays yours.
+To change the level later, including the `privileged` level Qovery set, use `--overwrite` with the level you want (`privileged`, `baseline` or `restricted`), for example `kubectl label namespace qovery pod-security.kubernetes.io/enforce=baseline --overwrite`. Qovery never overwrites a level, so the change stays yours.
 
 If you manage the namespace with GitOps, declare your level in your `Namespace` manifest, and Qovery keeps it.
 
-Kyverno and Gatekeeper do not read the label. Exclude the `qovery` namespace from their pod-security policies, and allow the `pod-security.kubernetes.io/enforce=privileged` label on it if a policy forbids it.
+Kyverno and Gatekeeper do not enforce Pod Security from this label: their pod-security policies apply on their own. Exclude the `qovery` namespace from their pod-security policies, and allow the `pod-security.kubernetes.io/enforce=privileged` label on it if a policy forbids it.
 
 ### When Qovery cannot set the level
 
-In these cases, a cluster admin sets the level once with the command below, then deploys the cluster again:
+In these cases, a cluster admin sets the level once with the command below, then deploys the cluster again. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](/configuration/connect-to-cluster)).
 
 - the Qovery engine worker has no `get` or `patch` permission on namespaces;
 - a policy webhook refuses the label. The webhook can refuse the command too: allow the label in the policy, or run the command as an admin the policy exempts;
@@ -389,7 +389,7 @@ In these cases, a cluster admin sets the level once with the command below, then
 kubectl create namespace qovery --dry-run=client -o yaml | kubectl label --local -f - pod-security.kubernetes.io/enforce=privileged -o yaml | kubectl apply --server-side --field-manager=qovery -f -
 ```
 
-The command creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing. To set `privileged` anyway, use `--overwrite` as in [Use another level](#use-another-level), or exempt the namespace in the admission configuration.
+The command is for a namespace with no level: check the level first, as in [Use another level](#use-another-level). It creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing. To set `privileged` anyway, use `--overwrite` as in [Use another level](#use-another-level), or exempt the namespace in the admission configuration.
 
 ### Nodes: user namespaces for builds
 

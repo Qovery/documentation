@@ -123,7 +123,7 @@ The full list, with the cloud credential permissions, is in [Prerequisites](/con
 - A working cluster DNS (CoreDNS) that resolves public names.
 - Outbound internet access to Qovery and to public container registries.
 - metrics-server, for services with autoscaling.
-- Pod Security: when the default level of the cluster is `restricted`, the `qovery` namespace labelled `privileged` before you install the Operator. For builds, user namespaces on the nodes (`user.max_user_namespaces` on Talos Linux). See [Pod Security](/configuration/integrations/kubernetes/byok#pod-security).
+- Pod Security: when the default level of the cluster is `restricted`, the `qovery` namespace must be labelled `privileged` before you install the Operator. Builds also need user namespaces on the nodes (`user.max_user_namespaces` on Talos Linux). See [Pod Security](/configuration/integrations/kubernetes/byok#pod-security).
 
 ## Components that must not already run on the cluster
 

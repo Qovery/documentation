@@ -98,12 +98,11 @@ They are absent from every JSON lines record until they are recorded, and their 
 
 ## Values removed from the file
 
-Both formats apply the same rules to `target_id`, `target_name`, `change` and `original_change`:
+Both formats apply the same rules to `target_id`, `change` and `original_change`:
 
 - Invitation ids and links are not exported. On events whose `sub_target_type` is `INVITATION`, `target_id` is absent, and `change` and `original_change` hold no invitation id or link.
 - A value under a key whose name ends in `url`, in any case and at any depth, loses the user name and password before its host, its query string and its fragment: `https://git.example.com/team/repo.git?ref=main#readme` becomes `https://git.example.com/team/repo.git`.
 - When that URL is a Slack webhook URL, it keeps only its scheme and host: `https://hooks.slack.com`.
-- On events whose `target_type` is `WEBHOOK`, `target_name`, the webhook's URL, keeps only its scheme and host.
 
 Everything else is exported as recorded.
 
@@ -145,9 +144,9 @@ Every record carries `schema_version`. Adding a field, filling a reserved field,
 
 ## How to tell a download failed
 
-Qovery refuses an export before it sends the first byte of the file, with an error status and a body that says why (see [Refusals](#refusals)). Once the file has started, the download stops early only on a failure: the 4-minute limit, a server error or a restart. Qovery then cuts the connection without ending the transfer cleanly:
+Qovery refuses an export before it sends the first byte of the file, with an error status (see [Refusals](#refusals)). Once the file has started, the download stops early only on a failure: the 4-minute limit, a server error or a restart. Qovery then cuts the connection without ending the transfer cleanly:
 
-- A browser marks the download as failed. In the Console, the export dialog says that the download stopped before the end, and no file is saved.
+- In the Console, the export dialog says that the download stopped before the end, and no file is saved.
 - `curl` exits with a non-zero code. The output file holds the part that arrived: delete it.
 - An HTTP library raises an error while it reads the body.
 
@@ -177,7 +176,7 @@ Any other query parameter is refused with `400` and the code `UNKNOWN_PARAMETER`
 - The range is bounded by your plan's retention only: there is no 30-day window.
 - A `fromTimestamp` up to 1 hour before the start of retention is accepted, and the export starts at the start of retention. This covers clock differences. A `fromTimestamp` further back is refused with `RANGE_OUTSIDE_RETENTION`.
 - The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier, so that events still being written are left out.
-- A `fromTimestamp` that is not before `toTimestamp` is refused with `INVALID_RANGE`.
+- A `fromTimestamp` that is not before the end of the export is refused with `INVALID_RANGE`. The end of the export is `toTimestamp`, or 30 seconds before the request when `toTimestamp` is absent or later: without `toTimestamp`, a `fromTimestamp` in the last 30 seconds is refused.
 
 ### Response
 
@@ -191,12 +190,12 @@ Every export is itself recorded in the audit log: an `EXPORT` event on the targe
 
 ### Refusals
 
-A refusal comes before the first byte of the file. Its body is a problem detail (`application/problem+json`) with `title`, `status`, `detail` (a message to show, which says what was refused and what to do) and, for the refusals the export makes itself, a `code`:
+A refusal comes before the first byte of the file. A refusal with the status `400`, `422`, `429` or `503` has a problem detail body (`application/problem+json`) with `title`, `status`, `detail` (a message to show, which says what was refused and what to do) and, for the refusals the export makes itself, a `code`. `401`, `403` and `404` keep the API's usual responses.
 
 | Status | `code` | When | Also in the body |
 |---|---|---|---|
 | `400` | `UNKNOWN_PARAMETER` | The export does not take a query parameter you sent. | `parameter`: the refused parameter |
-| `400` | `INVALID_RANGE` | `fromTimestamp` is not before `toTimestamp`. | |
+| `400` | `INVALID_RANGE` | `fromTimestamp` is not before the end of the export: `toTimestamp`, or 30 seconds before the request when `toTimestamp` is absent or later. | |
 | `400` | none | A value cannot be read: an unknown `format`, a filter value that is not one of its values, an id that is not a UUID. | |
 | `401` | none | The request is not authenticated. | |
 | `403` | none | You are not an Owner or Admin of the organization, or not a member of it. | |

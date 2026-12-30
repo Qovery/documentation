@@ -55356,7 +55356,7 @@ Navigate to the **Alerts** section from the main organization navigation (top-le
 
 - **Alert rules**: Browse and manage all configured alert rules across all services in the organization
 - **Issues**: View all currently fired alerts with their severity, target service, and duration. Each issue shows which alert rule triggered it and how long it has been active.
-- **Notification channel**: Configure and manage notification channels (Slack and Email). [Webhook](https://www.qovery.com/docs/configuration/integrations/webhook) channels are created through the API and aren't listed on this page yet
+- **Notification channel**: Configure and manage notification channels (Slack, Email and [Webhook](https://www.qovery.com/docs/configuration/integrations/webhook))
 
 <img src="/images/observability/issues-overview.png" alt="Alerting Section - Issues Overview" />
 
@@ -56884,15 +56884,16 @@ A webhook notification channel sends Qovery Observe alerts to an HTTPS URL you c
 This page covers alerts. For deployment events, see [Webhooks](https://www.qovery.com/docs/configuration/integrations/webhooks).
 
 <Info>
-- The Console doesn't list webhook channels on the **Notification channel** page yet: create, edit and delete them through the API. Once created, a webhook channel can be picked in an alert rule's **Notification channels** like any other channel.
-- Qovery can't send a test message to a webhook channel: the first alert confirms it works.
+- Create, edit and delete webhook channels in the Console, in the **Webhooks** section of the **Notification channel** page (**Alerts** in the main navigation), or through the API as shown below. You can also create one from an alert rule's **New notification channel**. A webhook channel can then be picked in an alert rule's **Notification channels** like any other channel.
+- The Console form takes a display name, the **Webhook URL** (the rules below apply, and it is never shown again) and **Notify when resolved** (on by default, the API's `send_resolved`).
+- Qovery can't send a test message to a webhook channel, and the Console form has no test button: the first alert after the cluster's next deployment confirms it works.
 </Info>
 
 ## Prerequisites
 
 - Alerting enabled on the cluster (**Cluster settings > General > Alerting**). See [Qovery Observe](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe#alerts).
 - An HTTPS endpoint on a public hostname, reachable from your cluster.
-- The [Qovery CLI](https://www.qovery.com/docs/cli/overview), signed in with `qovery auth`. The `qovery api` command sends authenticated requests to the [Qovery API](https://www.qovery.com/docs/api-reference/introduction).
+- For the API steps, the [Qovery CLI](https://www.qovery.com/docs/cli/overview), signed in with `qovery auth`. The `qovery api` command sends authenticated requests to the [Qovery API](https://www.qovery.com/docs/api-reference/introduction).
 
 ## Create a webhook channel
 
@@ -56964,7 +56965,9 @@ To check delivery, use an alert rule with a low threshold on this channel. Like 
 
 ### Change the channel
 
-`PUT /alert-receivers/{alertReceiverId}` replaces the channel's settings with the ones you send: `name`, `description`, `type`, `send_resolved`, `owner` and `severity`. A request without `owner` or `severity` clears it, so carry both over from `GET /alert-receivers/{alertReceiverId}`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
+In the Console, edit the channel in the **Webhooks** section of the **Notification channel** page. The **Webhook URL** field starts empty: leave it empty to keep the saved URL, or enter a new one to replace it. The edit keeps the channel's `owner` and `severity`. A new URL applies from each cluster's next deployment.
+
+With the API, `PUT /alert-receivers/{alertReceiverId}` replaces the channel's settings with the ones you send: `name`, `description`, `type`, `send_resolved`, `owner` and `severity`. A request without `owner` or `severity` clears it, so carry both over from `GET /alert-receivers/{alertReceiverId}`. Add `webhook_url` only to replace the URL: leave it out, or set it to `null`, to keep the stored one. The API never returns the URL, so a lost URL can only be replaced. A new URL also reaches the cluster at its next deployment.
 
 ```bash
 ALERT_RECEIVER_ID="REPLACE_WITH_ALERT_RECEIVER_ID"  # id from the list above
@@ -56989,19 +56992,23 @@ JSON
 If the URL leaked, replacing it in Qovery isn't enough: the old URL keeps working until the receiving service revokes it.
 
 1. Revoke or rotate the URL's token at the receiving service.
-2. Read the new URL with `read -rs WEBHOOK_URL`, as when you created the channel, then send the `PUT` above with `"webhook_url": "$WEBHOOK_URL"` added to its body.
+2. Enter the new URL in the Console's **Webhook URL** field. With the API, read it with `read -rs WEBHOOK_URL`, as when you created the channel, then send the `PUT` above with `"webhook_url": "$WEBHOOK_URL"` added to its body.
 3. [Update](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster) every cluster whose alert rules use the channel: each one posts to the old URL until then.
 </Warning>
 
 ### Delete the channel
 
-`DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `200`. While an alert rule still uses the channel, the API refuses with `409` and lists those rules: in each rule listed, replace the channel's `id` in `alert_receiver_ids` with another channel, or delete the rule. Your cluster keeps posting to the URL until its next deployment: to stop it now, [update the cluster](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster).
+In the Console, delete the channel from the **Webhooks** section of the **Notification channel** page. With the API, `DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `200`.
+
+A channel that an alert rule still uses can't be deleted, from the Console or the API: the API refuses with `409` and lists those rules. First remove the channel from each of those rules (in the API, replace its `id` in `alert_receiver_ids` with another channel), or delete the rule.
 
 With `ALERT_RECEIVER_ID` set as above:
 
 ```bash
 qovery api "alert-receivers/$ALERT_RECEIVER_ID" --method DELETE
 ```
+
+Either way, your cluster keeps posting to the URL until its next deployment: to stop it now, [update the cluster](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster).
 
 ## Payload
 
@@ -80798,6 +80805,21 @@ POST /organization/{organizationId}/listDirectoriesFromGitRepository
 List immediate subdirectories at a specified path in a git repository.
 This endpoint is used when creating Terraform services to help users browse
 and select the appropriate root path.
+
+# Detect build settings from a Git repository
+Source: https://www.qovery.com/docs/api-reference/git-repositories/detect-build-settings-from-a-git-repository
+
+POST /organization/{organizationId}/detectBuildSettingsFromGitRepository
+
+Read the repository's `package.json` and Dockerfile with the organization's Git connection
+and return the settings derived from them: the frontend framework, and the folder of the
+final image that holds the static files. A setting that isn't detected has a `status` that
+says why.
+`package.json` is read next to the Dockerfile, else in `root_path`.
+The response holds only derived settings, never file contents. Nothing is saved.
+
+A 400 means that the input is invalid, or that the host of `url` isn't the Git connection's.
+A 404 means that the organization or the Git token doesn't exist.
 
 # Get organization members
 Source: https://www.qovery.com/docs/api-reference/members/get-organization-members

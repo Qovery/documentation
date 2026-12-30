@@ -209,9 +209,9 @@ A clone or a preview environment copies every service of its source environment,
 
 Before you deploy a clone:
 
-1. Create a new environment group and a new database group for it: run the commands of [Step 3](#step-3-create-a-security-group-for-the-environment) and [Step 5](#step-5-set-up-the-rds-instance) again, with a new `ENVIRONMENT` name. For a clone on another cluster, set `EKS_CLUSTER_NAME` to that cluster: the groups are then created in its VPC, and `CLUSTER_SG_ID` is its EKS cluster security group.
+1. Create a new environment group and a new database group for it: run the commands of [Step 3](#step-3-create-a-security-group-for-the-environment) and [Step 5](#step-5-set-up-the-rds-instance) again, with a new `ENVIRONMENT` name. For a clone on another cluster, set `EKS_CLUSTER_NAME` to that cluster and `AWS_REGION` to its region: the groups are then created in its VPC, and `CLUSTER_SG_ID` is its EKS cluster security group.
 2. In the clone's `pod-security-group` service, replace the environment group ID with the new one. On the same cluster, keep the EKS cluster security group. On another cluster, replace it with that cluster's (`CLUSTER_SG_ID`).
-3. In the clone's RDS blueprint, set `security_group_ids` to the new database group.
+3. In the clone's RDS blueprint, set `security_group_ids` to the new database group. For a clone on another cluster on your own VPC, also set `db_subnet_group_name` to a DB subnet group of that cluster's VPC.
 
 Then deploy the clone and check its pods as in Step 4. If the source environment skips these two services (see below), the clone skips them too: deploy each of them from the service once its ID is set.
 
@@ -275,7 +275,7 @@ Turning the setting off is breaking: pods lose their own group, and a database t
 
 Follow this order:
 
-1. **Move each database off the environment's group**, or accept that its environment loses access to it. For a database the blueprint created, setting `security_group_ids` back to empty attaches the workers security group again: the database then accepts every environment of the cluster. A database adopted into the blueprint (`import_identifier` set) keeps its current groups.
+1. **Move each database off the environment's group**, or accept that its environment loses access to it. For a database the blueprint created in a VPC Qovery manages, setting `security_group_ids` back to empty attaches the workers security group again: the database then accepts every environment of the cluster. On your own VPC, the cluster has no workers security group: leave `security_group_ids` set, and give the database a group that accepts what must reach it. A database adopted into the blueprint (`import_identifier` set) keeps its current groups.
 2. **Delete the policies.** Delete the `pod-security-group` Helm service of every environment, then redeploy the environment's services, so their pods restart with the node's groups.
 3. **Turn the setting off.** Set `aws.eks.vpc_cni.enable_pod_security_groups` to `"false"` and deploy the cluster. The `aws-node` pods restart on every node, and the deployment log names the `SecurityGroupPolicy` objects left in the cluster.
 

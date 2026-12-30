@@ -4432,6 +4432,8 @@ The Qovery Operator installation is in Preview. Run `qovery cluster preflight` w
 
   <Step title="Install the Qovery Operator">
     Download the Helm values file and run the Helm command shown in the Console, with a kubeconfig pointing to your cluster. The values file contains the cluster credential, so keep it private and delete it once the Operator is installed. Keep the page open, and the Console opens the cluster profile once the Operator connects.
+
+    If the default Pod Security level of your cluster is `restricted`, label the `qovery` namespace before you run the Helm command, as [Pod Security](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok#pod-security) shows.
   </Step>
 
   <Step title="Deploy the platform profile">
@@ -32685,6 +32687,7 @@ Want to try Qovery before you connect a real cluster? Run `qovery demo up`. It c
   - **Gateway API**: Envoy Gateway, which exposes your applications.
   - **DNS and certificates**: cert-manager and ExternalDNS, for the Qovery-provided domain and its TLS certificates.
 - Application images are built inside your cluster and pushed to a registry Qovery creates from your cloud credential: Amazon ECR on AWS, Artifact Registry on GCP, Scaleway Container Registry on Scaleway.
+- When the `qovery` namespace has no Pod Security level, Qovery sets `pod-security.kubernetes.io/enforce=privileged` on it at each cluster deployment. A level you set yourself is kept. See [Pod Security](#pod-security).
 
 ## Prerequisites
 
@@ -33000,6 +33003,60 @@ The checks cover:
 
 A blocking check that fails stops the deployment before Qovery changes anything in the cluster. The other checks only add a warning to the logs, and the deployment continues. Today, the checks on the Operator connection, the platform profile, its inputs and the DNS provider block, and so do Kubernetes API access and target namespaces still being deleted. The other in-cluster checks only warn.
 
+## Pod Security
+
+At each deployment of the cluster, before it installs the platform components, Qovery reads the `qovery` namespace. When the namespace has no `pod-security.kubernetes.io/enforce` label, Qovery sets it to `privileged`. It changes no other label. `warn` and `audit` keep the defaults of the cluster, so Kubernetes can still report `restricted` warnings. They block nothing.
+
+The cluster deployment logs show one `Pod Security:` line with the level Qovery found, what it did and, when it could not set the level, what to do.
+
+### Why the namespace needs `privileged`
+
+Pod Security applies to a whole namespace, with no exception per workload. Three Qovery workloads in `qovery` need more than `baseline` allows:
+
+- the log collector (Alloy) reads `/var/log` of the nodes, read-only;
+- application builds use rootless BuildKit, with seccomp and AppArmor unconfined;
+- node debug runs a privileged pod on the node.
+
+<Warning>
+Qovery's service accounts in the `qovery` namespace have `cluster-admin` rights. Anyone who can create workloads in that namespace can act as a cluster admin, so give that right to cluster administrators only. The `privileged` label gives them nothing more.
+</Warning>
+
+### Use another level
+
+- Set your own level before you install the Operator, or at any time. Qovery never changes a level that is already set, and the `Pod Security:` line of the cluster logs shows the level it found.
+- With `baseline` or `restricted`, Kubernetes refuses the log collector and the builds, unless you exempt the `qovery` namespace in the Pod Security admission configuration of the cluster.
+- Removing the label is not a way to opt out: the next deployment of the cluster sets it again.
+
+To check the level, run:
+
+```bash
+kubectl get namespace qovery -L pod-security.kubernetes.io/enforce
+```
+
+To change the level later, including the `privileged` level Qovery set, use `--overwrite` with the level you want (`privileged`, `baseline` or `restricted`), for example `kubectl label namespace qovery pod-security.kubernetes.io/enforce=baseline --overwrite`. Qovery never overwrites a level, so the change stays yours.
+
+If you manage the namespace with GitOps, declare your level in your `Namespace` manifest, and Qovery keeps it.
+
+Kyverno and Gatekeeper do not enforce Pod Security from this label: their pod-security policies apply on their own. Exclude the `qovery` namespace from their pod-security policies, and allow the `pod-security.kubernetes.io/enforce=privileged` label on it if a policy forbids it.
+
+### When Qovery cannot set the level
+
+In these cases, a cluster admin sets the level once with the command below, then deploys the cluster again. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)).
+
+- the Qovery engine worker has no `get` or `patch` permission on namespaces;
+- a policy webhook refuses the label. The webhook can refuse the command too: allow the label in the policy, or run the command as an admin the policy exempts;
+- the default level of the cluster is `restricted`. There, the Operator itself cannot start, so run the command **before** the Helm command of the installation.
+
+```bash
+kubectl create namespace qovery --dry-run=client -o yaml | kubectl label --local -f - pod-security.kubernetes.io/enforce=privileged -o yaml | kubectl apply --server-side --field-manager=qovery -f -
+```
+
+The command is for a namespace with no level: check the level first, as in [Use another level](#use-another-level). It creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing. To set `privileged` anyway, use `--overwrite` as in [Use another level](#use-another-level), or exempt the namespace in the admission configuration.
+
+### Nodes: user namespaces for builds
+
+Builds also need user namespaces on the nodes. On Talos Linux, set `user.max_user_namespaces` in `machine.sysctls` of the machine configuration, for example to `11255`. The label alone is not enough for builds there, and Qovery neither sets nor checks this setting.
+
 ## Builds and node credentials
 
 Verify that builds cannot use the node’s cloud credentials before allowing builds on your BYOK cluster.
@@ -33107,6 +33164,16 @@ Deleting the cluster in Qovery removes only its Qovery configuration. The Operat
 
   <Accordion title="Loki stays Pending">
     With the `pvc` storage, the Loki volume needs a default StorageClass and, on EKS, the EBS CSI driver. Check `kubectl get storageclass` and, on EKS, `kubectl -n kube-system get pods -l app.kubernetes.io/name=aws-ebs-csi-driver`. To mark a class as default, run `kubectl annotate storageclass <NAME> storageclass.kubernetes.io/is-default-class=true`, then deploy the cluster again. With object storage, Loki has no volume. Check the bucket and identity fields of the Loki page against [Loki object storage](#loki-object-storage).
+  </Accordion>
+
+  <Accordion title="A component or a build is refused by Pod Security">
+    Kubernetes refuses a pod of the `qovery` namespace with a message such as `violates PodSecurity "baseline:latest"`, for example the log collector (Alloy) or a builder pod.
+
+    1. Find the `Pod Security:` line in the cluster deployment logs. It says which level the namespace enforces and what to do.
+    2. Do what the line says: set the level yourself, exempt the namespace in the admission configuration, allow the label in your policy, or have a cluster admin run the command of [When Qovery cannot set the level](#when-qovery-cannot-set-the-level).
+    3. Deploy the cluster again from the Console. You do not need to reinstall the Operator.
+
+    If a build still fails once the namespace enforces `privileged`, check the [user namespaces of the nodes](#nodes-user-namespaces-for-builds).
   </Accordion>
 
   <Accordion title="A build stays on Provisioning builder">
@@ -33388,6 +33455,7 @@ The full list, with the cloud credential permissions, is in [Prerequisites](http
 - A working cluster DNS (CoreDNS) that resolves public names.
 - Outbound internet access to Qovery and to public container registries.
 - metrics-server, for services with autoscaling.
+- Pod Security: when the default level of the cluster is `restricted`, the `qovery` namespace must be labelled `privileged` before you install the Operator. Builds also need user namespaces on the nodes (`user.max_user_namespaces` on Talos Linux). See [Pod Security](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok#pod-security).
 
 ## Components that must not already run on the cluster
 
@@ -33455,6 +33523,15 @@ This installation is available on every Qovery plan, including Free.
 <Check>kubectl access with cluster-admin permissions</Check>
 <Check>LoadBalancer support (cloud or MetalLB for on-premise)</Check>
 <Check>Storage class for persistent volumes</Check>
+<Check>On a cluster that enforces Pod Security, the `qovery` namespace labelled `privileged` before you run `qovery cluster install`. Talos Linux, for example, enforces `baseline` by default.</Check>
+
+The log collector (Alloy) and the application builds in the `qovery` namespace need the `privileged` level, and this installation does not set it. On a cluster that enforces Pod Security, have a cluster admin run this command once, before `qovery cluster install`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](https://www.qovery.com/docs/configuration/connect-to-cluster)).
+
+```bash
+kubectl create namespace qovery --dry-run=client -o yaml | kubectl label --local -f - pod-security.kubernetes.io/enforce=privileged -o yaml | kubectl apply --server-side --field-manager=qovery -f -
+```
+
+The command is for a namespace with no level: check the level first with `kubectl get namespace qovery -L pod-security.kubernetes.io/enforce`. It creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing. To set `privileged` anyway, run `kubectl label namespace qovery pod-security.kubernetes.io/enforce=privileged --overwrite`, or exempt the `qovery` namespace in the Pod Security admission configuration of the cluster.
 
 ## Quick Start
 
@@ -80812,10 +80889,11 @@ Source: https://www.qovery.com/docs/api-reference/git-repositories/detect-build-
 POST /organization/{organizationId}/detectBuildSettingsFromGitRepository
 
 Read the repository's `package.json` and Dockerfile with the organization's Git connection
-and return the settings derived from them: the frontend framework, and the folder of the
-final image that holds the static files. A setting that isn't detected has a `status` that
-says why.
-`package.json` is read next to the Dockerfile, else in `root_path`.
+and return the settings derived from them: the build preset that builds the application,
+the UI framework it is written with, and the folder of the final image that holds the
+static files. A setting that isn't detected has a `status` that says why.
+`package.json` is read next to the Dockerfile, else in `root_path`. The build preset and
+the framework both come from that one `package.json`.
 The response holds only derived settings, never file contents. Nothing is saved.
 
 A 400 means that the input is invalid, or that the host of `url` isn't the Git connection's.

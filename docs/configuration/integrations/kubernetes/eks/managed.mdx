@@ -340,6 +340,7 @@ Each of the two credentials uses the STS Assume Role method and targets its own 
 - Creating the cluster
 - Deleting the cluster
 - Any change to the IAM roles and policies of the cluster, for example when enabling [Secret Manager Access with AWS Automatic Authentication](/configuration/integrations/secret-managers/aws-secrets-manager), [Qovery Observe](/configuration/integrations/observability/qovery-observe), or [KEDA](/configuration/application#event-driven-autoscaling-with-keda)
+- Turning on [`aws.eks.vpc_cni.enable_pod_security_groups`](/configuration/cluster-advanced-settings#aws-eks-vpc-cni-enable-pod-security-groups), which attaches the `AmazonEKSVPCResourceController` AWS managed policy to the cluster's IAM role. Turning it off doesn't need them: the policy stays attached.
 - Any other operation for which Qovery explicitly requests them
 
 **Restricted credentials**: used for day-to-day operations:

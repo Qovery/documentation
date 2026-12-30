@@ -422,6 +422,7 @@
 - [Use the ECR Pull Through Cache on Your Existing VPC](https://www.qovery.com/docs/configuration/integrations/aws/ecr-pull-through-cache-existing-vpc.md): Create the VPC endpoints that keep the image pulls of the ECR pull through cache inside a VPC you manage
 - [API Gateway with NGINX](https://www.qovery.com/docs/configuration/integrations/api-gateway-nginx.md): Put an NGINX API gateway in front of several Qovery applications, route requests to each one by path, and expose the gateway on a custom domain.
 - [Environment network isolation](https://www.qovery.com/docs/configuration/environment-network-isolation.md): Block new connections from other environments of the same cluster to an environment's pods.
+- [Security groups for pods on EKS](https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups.md): Give the pods of an environment their own AWS security group, so an Amazon RDS instance accepts that environment of a shared cluster and no other.
 
 ##### Advanced Configuration
 

@@ -203,7 +203,7 @@ A [cloned environment](#clone-environment) keeps the routing mode of its source.
 You need the permission to deploy the environment. The migration is not offered while one of these applies:
 
 - The organization is not enabled for the preview.
-- The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](/configuration/cluster-advanced-settings#k8s.deploy_api_gateway) and [`k8s.use_api_gateway`](/configuration/cluster-advanced-settings#k8s.use_api_gateway) cluster settings), or the cluster is not ready for a deployment.
+- The cluster does not deploy and use the Gateway API (see the [`k8s.deploy_api_gateway`](/configuration/cluster-advanced-settings#k8s-deploy-api-gateway) and [`k8s.use_api_gateway`](/configuration/cluster-advanced-settings#k8s-use-api-gateway) cluster settings), or the cluster is not ready for a deployment.
 - The environment is stopped, uninstalled or deleted. Start a stopped or uninstalled environment first.
 - A deployment of the environment is queued or running.
 - A public HTTP port uses a regex path. The environment router matches path prefixes only.

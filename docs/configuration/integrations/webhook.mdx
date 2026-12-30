@@ -125,9 +125,9 @@ If the URL leaked, replacing it in Qovery isn't enough: the old URL keeps workin
 
 ### Delete the channel
 
-In the Console, delete the channel from the **Webhooks** section of the **Notification channel** page.
+In the Console, delete the channel from the **Webhooks** section of the **Notification channel** page. With the API, `DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `200`.
 
-With the API, `DELETE /alert-receivers/{alertReceiverId}` deletes the channel and answers `200`. While an alert rule still uses the channel, the API refuses with `409` and lists those rules: in each rule listed, replace the channel's `id` in `alert_receiver_ids` with another channel, or delete the rule.
+A channel that an alert rule still uses can't be deleted, from the Console or the API: the API refuses with `409` and lists those rules. First remove the channel from each of those rules (in the API, replace its `id` in `alert_receiver_ids` with another channel), or delete the rule.
 
 With `ALERT_RECEIVER_ID` set as above:
 

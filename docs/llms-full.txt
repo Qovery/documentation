@@ -28282,9 +28282,9 @@ While event logs are on, changing the level changes the VPC CNI add-on configura
 
 **Default Value:** `"false"`
 
-The API answers 400, naming the setting, for any other value, and for `"true"` on a cluster that isn't EKS, doesn't use Karpenter or runs Kubernetes older than 1.34. These checks run only when the value changes. Catalog-managed clusters don't keep this setting.
+The API answers 400, naming the setting, for any other value, and for `"true"` on a cluster that isn't EKS, doesn't use Karpenter or runs Kubernetes older than 1.34. These checks run only when the value changes. A value sent as a JSON boolean or number (`true`, not `"true"`) is always refused with a 400. Catalog-managed clusters don't keep this setting.
 
-Turning it on attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role: on a cluster with [Restricted Credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#restricted-credentials), it uses the extended credentials. Turning it off leaves the policy attached. If Qovery has pinned the cluster's VPC CNI add-on to a version that doesn't support it, the cluster deployment stops with an error: contact [Qovery Support](https://www.qovery.com/docs/getting-started/useful-resources/help-and-support).
+Turning it on attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role: on a cluster with [Restricted Credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#restricted-credentials), it uses the extended credentials. Turning it off leaves the policy attached. If Qovery pinned the version of the cluster's VPC CNI add-on, the cluster deployment stops with an error before any change: contact [Qovery Support](https://www.qovery.com/docs/getting-started/useful-resources/help-and-support).
 
 <Warning>
 Block pod access to the instance metadata service in every environment of the cluster first: see [Step 1](https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups#step-1-block-the-instance-metadata-service). The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Turning it off is breaking: see [Turn it off](https://www.qovery.com/docs/configuration/integrations/aws/pod-security-groups#turn-it-off).
@@ -57755,7 +57755,7 @@ In the [cluster advanced settings](https://www.qovery.com/docs/configuration/clu
 - The API answers 400 if the cluster isn't an EKS cluster with Karpenter on Kubernetes 1.34 or later.
 - Qovery attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role. On a cluster with [Restricted Credentials](https://www.qovery.com/docs/configuration/integrations/kubernetes/eks/managed#restricted-credentials), this uses the extended credentials.
 - The cluster deployment restarts the `aws-node` pods on every node.
-- If Qovery has pinned the cluster's VPC CNI add-on to a version that doesn't support it, the cluster deployment stops with an error: contact [Qovery Support](https://www.qovery.com/docs/getting-started/useful-resources/help-and-support).
+- If Qovery pinned the version of the cluster's VPC CNI add-on, the cluster deployment stops with an error before any change: contact [Qovery Support](https://www.qovery.com/docs/getting-started/useful-resources/help-and-support).
 
 Pods keep the node's groups until a `SecurityGroupPolicy` selects them ([Step 4](#step-4-give-the-pods-their-group)), and a selected pod gets its group only when it starts.
 
@@ -57826,7 +57826,7 @@ List exactly these two groups:
 - **The EKS cluster security group**, so the pods keep working with the rest of the cluster.
 - **The environment's own group**, the one the database accepts.
 
-Never add the cluster's workers security group (`qovery-eks-workers-<cluster id>`): pods that carry it lose DNS. Never add another environment's group.
+Never add the cluster's workers security group (`qovery-eks-workers-<cluster id>`). Used in place of the EKS cluster security group, it breaks DNS for the pods. And a database that accepts the workers group would accept these pods. Never add another environment's group.
 
 `podSelector: {}` selects every pod of the environment. Each selected pod takes one pod interface of its node: see [Limits](#limits).
 
@@ -57890,8 +57890,8 @@ A clone or a preview environment copies every service of its source environment,
 
 Before you deploy a clone:
 
-1. Create a new environment group and a new database group for it: run the commands of [Step 3](#step-3-create-a-security-group-for-the-environment) and [Step 5](#step-5-set-up-the-rds-instance) again, with a new `ENVIRONMENT` name.
-2. In the clone's `pod-security-group` service, replace the environment group ID with the new one. Keep the EKS cluster security group.
+1. Create a new environment group and a new database group for it: run the commands of [Step 3](#step-3-create-a-security-group-for-the-environment) and [Step 5](#step-5-set-up-the-rds-instance) again, with a new `ENVIRONMENT` name. For a clone on another cluster, set `EKS_CLUSTER_NAME` to that cluster: the groups are then created in its VPC, and `CLUSTER_SG_ID` is its EKS cluster security group.
+2. In the clone's `pod-security-group` service, replace the environment group ID with the new one. On the same cluster, keep the EKS cluster security group. On another cluster, replace it with that cluster's (`CLUSTER_SG_ID`).
 3. In the clone's RDS blueprint, set `security_group_ids` to the new database group.
 
 Then deploy the clone and check its pods as in Step 4. If the source environment skips these two services (see below), the clone skips them too: deploy each of them from the service once its ID is set.
@@ -57933,7 +57933,7 @@ The cluster deployment log names the Karpenter nodes, the nodes of a node pool, 
 kubectl get nodes -o custom-columns='NODE:.metadata.name,NODEPOOL:.metadata.labels.karpenter\.sh/nodepool,POD_ENI:.status.allocatable.vpc\.amazonaws\.com/pod-eni'
 ```
 
-A node with `<none>` or `0` in `POD_ENI` can't host them. Nodes without a free network interface show it, and so do instance types that don't support it, such as `t` instances (see [Limits](#limits)).
+A node with `<none>` or `0` in `POD_ENI` can't host them. Nodes without a free network interface show it, and so do instance types that don't support it, such as `t` instances (see [Limits](#limits)). Replacing a node of such a type can bring the same type back: change the node pool's instance types first.
 
 Right after the setting is turned on, a node that can host these pods may have no value yet: it appears a few minutes after the node's `aws-node` pod restarts. A node named in that deployment's log, or showing `<none>`, may only need those minutes: check again before you delete any NodeClaim.
 
@@ -57956,7 +57956,7 @@ Turning the setting off is breaking: pods lose their own group, and a database t
 
 Follow this order:
 
-1. **Move each database off the environment's group**, or accept that its environment loses access to it. Setting the blueprint's `security_group_ids` back to empty attaches the workers security group again: the database then accepts every environment of the cluster.
+1. **Move each database off the environment's group**, or accept that its environment loses access to it. For a database the blueprint created, setting `security_group_ids` back to empty attaches the workers security group again: the database then accepts every environment of the cluster. A database adopted into the blueprint (`import_identifier` set) keeps its current groups.
 2. **Delete the policies.** Delete the `pod-security-group` Helm service of every environment, then redeploy the environment's services, so their pods restart with the node's groups.
 3. **Turn the setting off.** Set `aws.eks.vpc_cni.enable_pod_security_groups` to `"false"` and deploy the cluster. The `aws-node` pods restart on every node, and the deployment log names the `SecurityGroupPolicy` objects left in the cluster.
 
@@ -57966,7 +57966,7 @@ The `AmazonEKSVPCResourceController` policy stays attached to the cluster's IAM 
 End a database's isolation only on purpose, as in the first step. Never add the EKS cluster security group, the workers security group or the VPC range to the rules of a database's own group to get access back: every pod of the cluster could then connect, while the policies still look in place, and nothing shows that the isolation is gone.
 </Warning>
 
-When you delete the cluster, Qovery removes the trunk and branch network interfaces left in a VPC it manages. On your own VPC, the deletion log lists them, and you delete them. The security groups you created in Steps 3 and 5 are yours to delete once nothing uses them.
+When you delete the cluster, Qovery tries to remove the trunk and branch network interfaces left in a VPC it manages, and the deletion log names each one it couldn't delete. On your own VPC, the deletion log lists them and Qovery leaves them to you. Delete them as soon as the log names them: the security groups they hold can block the cluster deletion. The security groups you created in Steps 3 and 5 are yours to delete once nothing uses them.
 
 ## Related
 

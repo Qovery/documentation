@@ -2549,9 +2549,9 @@ While event logs are on, changing the level changes the VPC CNI add-on configura
 
 **Default Value:** `"false"`
 
-The API answers 400, naming the setting, for any other value, and for `"true"` on a cluster that isn't EKS, doesn't use Karpenter or runs Kubernetes older than 1.34. These checks run only when the value changes. Catalog-managed clusters don't keep this setting.
+The API answers 400, naming the setting, for any other value, and for `"true"` on a cluster that isn't EKS, doesn't use Karpenter or runs Kubernetes older than 1.34. These checks run only when the value changes. A value sent as a JSON boolean or number (`true`, not `"true"`) is always refused with a 400. Catalog-managed clusters don't keep this setting.
 
-Turning it on attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role: on a cluster with [Restricted Credentials](/configuration/integrations/kubernetes/eks/managed#restricted-credentials), it uses the extended credentials. Turning it off leaves the policy attached. If Qovery has pinned the cluster's VPC CNI add-on to a version that doesn't support it, the cluster deployment stops with an error: contact [Qovery Support](/getting-started/useful-resources/help-and-support).
+Turning it on attaches the AWS managed policy `AmazonEKSVPCResourceController` to the cluster's IAM role: on a cluster with [Restricted Credentials](/configuration/integrations/kubernetes/eks/managed#restricted-credentials), it uses the extended credentials. Turning it off leaves the policy attached. If Qovery pinned the version of the cluster's VPC CNI add-on, the cluster deployment stops with an error before any change: contact [Qovery Support](/getting-started/useful-resources/help-and-support).
 
 <Warning>
 Block pod access to the instance metadata service in every environment of the cluster first: see [Step 1](/configuration/integrations/aws/pod-security-groups#step-1-block-the-instance-metadata-service). The setting is applied on the next cluster update, which restarts the `aws-node` pods on every node. Turning it off is breaking: see [Turn it off](/configuration/integrations/aws/pod-security-groups#turn-it-off).

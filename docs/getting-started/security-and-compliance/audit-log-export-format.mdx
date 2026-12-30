@@ -220,7 +220,7 @@ curl --silent --show-error --fail-with-body \
 
 - Exit code `0` and `200`: `events.jsonl` is the complete file.
 - Exit code `0` and `204`: no event matches.
-- Any other exit code: the export failed. On a refusal (exit code `22`), `events.jsonl` holds the problem detail. On a download cut midway, `curl` still prints `200`, and `events.jsonl` holds the part that arrived. Delete it in both cases. Check the exit code, not only the status.
+- Any other exit code: the export failed. On a refusal (exit code `22`), `events.jsonl` holds the response body: the problem detail for `400`, `422`, `429` and `503`, and the API's usual response, if any, for `401`, `403` and `404`. On a download cut midway, `curl` still prints `200`, and `events.jsonl` holds the part that arrived. Delete it in both cases. Check the exit code, not only the status.
 
 ### API Policy Tokens
 

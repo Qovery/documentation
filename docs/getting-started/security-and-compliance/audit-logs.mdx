@@ -1,6 +1,6 @@
 ---
 title: "Audit Logs"
-description: "Track who did what, where, and when in your Qovery organization with audit logs: open them in the Console, filter events, and check event retention."
+description: "Track who did what, where, and when in your Qovery organization with audit logs: open them in the Console, filter and export events, and check retention."
 ---
 
 Qovery allows you to monitor any action happened within your organization thanks to the audit logs section.
@@ -87,6 +87,47 @@ Throughout the Qovery Console, you'll find quick access to audit logs via the **
     alt="View event details in JSON format"
   />
 </Frame>
+
+---
+
+## Export
+
+Owners and Admins can download the audit log as a file, to keep it, open it in a spreadsheet or load it into a log tool.
+
+<Steps>
+  <Step title="Set the view">
+    Open **Audit logs** and set the filters and the time range you want to export.
+  </Step>
+  <Step title="Open the export dialog">
+    Click **Export** at the top right of the page. The button is shown to Owners and Admins only.
+  </Step>
+  <Step title="Pick a format">
+    **CSV** for spreadsheets, or **JSON lines**, one event per line, for scripts and log tools.
+  </Step>
+  <Step title="Pick a range">
+    **This view** exports the filters and time range of the table. **Everything kept** exports every event your plan's [retention](#event-retention) keeps, with the same filters, and is offered only when your plan keeps more than the view shows.
+  </Step>
+  <Step title="Download">
+    Click **Download**. The file holds every event of the range that matches the filters and that you can see, across all pages, oldest first. Times are in UTC.
+  </Step>
+</Steps>
+
+The fields of the file, their order and the values removed from it are described in [Audit Log Export Format](/getting-started/security-and-compliance/audit-log-export-format).
+
+### Range and limits
+
+- **Range**: an export can reach back to the start of your plan's retention, even when the table shows a shorter range. It leaves out the last 30 seconds before you click **Download**, so that events still being written are not in the file.
+- **Events per file**: one file holds a maximum number of events. When more events match, the export is refused before the download starts, and the dialog says how many events one file holds and suggests a later start that fits. Start there, narrow the range or add a filter.
+- **Time**: a download that takes more than 4 minutes stops with an error, and nothing is saved. Narrow the range or add a filter.
+- **Busy**: while an export of your organization is running, or when too many exports are running, a new one can be refused. Try again a moment later.
+
+A download that stops before the end never leaves a file that looks complete: see [How to tell a download failed](/getting-started/security-and-compliance/audit-log-export-format#how-to-tell-a-download-failed).
+
+Every export is itself recorded in the audit log, as an `EXPORT` event on the organization with the sub-target type `AUDIT_LOG`.
+
+### From the API
+
+`GET /organization/{organizationId}/events/export?format=csv` (or `format=jsonl`) downloads the same file, with the filters of the events list. It requires the Owner or Admin role, for a member or an API token. Its parameters, refusal codes and an example are in [Export API](/getting-started/security-and-compliance/audit-log-export-format#export-api).
 
 ---
 

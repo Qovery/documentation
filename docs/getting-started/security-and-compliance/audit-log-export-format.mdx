@@ -1,0 +1,228 @@
+---
+title: "Audit Log Export Format"
+description: "Version 1 of the audit log export format: the fields of the CSV and JSON lines files, their order, CSV rules, removed values, refusals and failed downloads."
+---
+
+An [audit log export](/getting-started/security-and-compliance/audit-logs#export) is a CSV or JSON lines file of your organization's events. This page describes version 1 of its format, the one every export uses, so that you can parse it, load it into a log tool, and check that a download is complete.
+
+## Files
+
+|  | CSV | JSON lines |
+|---|---|---|
+| `format` value | `csv` | `jsonl` |
+| Content type | `text/csv; charset=utf-8` | `application/x-ndjson` |
+| Encoding | UTF-8 with a byte order mark | UTF-8 |
+| Content | One header row, then one row per event | One JSON object per line, one line per event |
+| Line ends | `\r\n` | `\n` |
+| Made for | Spreadsheets | Scripts and log tools |
+
+The file is named `qovery-audit-<organization id>-<from YYYYMMDD>-<to YYYYMMDD>.csv`, or `.jsonl`.
+
+It holds the events that match the export's filters and range and that you can see, in ascending order of `timestamp`, then of `event_id` for events with the same timestamp. Times are in UTC.
+
+## Event record
+
+Each event is one record: an envelope, and a `payload` object with the details of the action. A JSON lines file holds the record as one JSON object per line. A CSV file holds the same fields as columns (see [CSV rules](#csv-rules)).
+
+An absent field means that the event has no value for it: it was not recorded, or it is not visible to you. A field is never written as `null`. In a CSV file, its cell is empty.
+
+Example of one JSON line, shown on several lines here:
+
+```json
+{
+  "event_id": "6a659347-b989-4ed8-ae13-d01ea72ed5ff",
+  "schema_version": 1,
+  "data_type": "audit_log",
+  "timestamp": "2026-12-01T09:30:12.123456Z",
+  "event_type": "UPDATE",
+  "organization_id": "341516b0-cfe0-4b97-a593-981caed7eac3",
+  "project_id": "de5a67ef-5d3a-47f5-aee4-214bd9ffcaf8",
+  "project_name": "backend",
+  "environment_id": "6371638a-a8fa-4d19-8fe3-5cddfa9a289e",
+  "environment_name": "production",
+  "payload": {
+    "target_type": "APPLICATION",
+    "target_id": "3383ee78-5202-4823-b310-968592eac735",
+    "target_name": "api",
+    "origin": "CONSOLE",
+    "triggered_by": "Jane Doe",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+    "change": { "name": "api", "cpu": 500, "memory": 512 },
+    "original_change": { "name": "api", "cpu": 250, "memory": 512 }
+  }
+}
+```
+
+### Envelope
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `event_id` | string (UUID) | Always | The event's id, the same as its `id` in the events list of the API. An event keeps the same `event_id` in every export, so overlapping exports can be merged on it. An action recorded twice is two events with two ids: `event_id` does not merge them. |
+| `schema_version` | integer | Always | `1`, the version of this format. |
+| `data_type` | string | Always | `audit_log`. |
+| `timestamp` | string | Always | When the event happened, in RFC 3339 format, in UTC, to the microsecond: `2026-12-01T09:30:12.123456Z`. |
+| `event_type` | string | Always | What happened: `CREATE`, `UPDATE`, `DELETE`, `TRIGGER_DEPLOY`, `EXPORT` and more. |
+| `organization_id` | string (UUID) | Always | The organization the event belongs to. |
+| `project_id` | string (UUID) | When the event has one | The project of the target. |
+| `project_name` | string | When the event has one | The project's name. |
+| `environment_id` | string (UUID) | When the event has one | The environment of the target. |
+| `environment_name` | string | When the event has one | The environment's name. |
+| `payload` | object | Always | The fields below. JSON lines only: the CSV has no `payload` column. |
+
+### Payload
+
+| Field | Type | Present | Meaning |
+|---|---|---|---|
+| `target_type` | string | Always | The kind of object the action targets: `APPLICATION`, `ENVIRONMENT`, `CLUSTER`, `ORGANIZATION` and more. |
+| `sub_target_type` | string | When recorded | The part of the target the action changed: `ADVANCED_SETTINGS`, `API_TOKEN`, `INVITATION` and more. |
+| `target_id` | string (UUID) | When recorded | The target's id. |
+| `target_name` | string | Always | The target's name. |
+| `origin` | string | Always | Where the action came from: `API`, `CLI`, `CONSOLE`, `GIT`, `QOVERY_INTERNAL`, `SKILL`, `TERRAFORM_PROVIDER`. |
+| `triggered_by` | string | Always | Who made the change: a user name, an API token name, `policy:<token-id>:<token-name>` for an [API Policy Token](/configuration/organization/api-policy-token), or an automatic action. |
+| `user_agent` | string | When recorded | The user agent of the client that made the request. |
+| `change` | any JSON value | When recorded | The target's state after the action, as the Console shows it in the event details, cleaned of the [values removed from the file](#values-removed-from-the-file). |
+| `original_change` | any JSON value | When recorded | The target's state before the action, for example before an update, cleaned the same way. |
+
+When a recorded `change` or `original_change` is not valid JSON, it is exported as a JSON string that holds the recorded text.
+
+`event_type`, `target_type`, `sub_target_type` and `origin` are open lists: new values can appear without a new schema version. Accept a value you don't know.
+
+### Reserved fields
+
+Version 1 reserves these names for fields that a later release may fill:
+
+- In the envelope: `status`, `severity`, `organization_name`, `service_id`, `service_name`, `cluster_id`, `cluster_name`.
+- In `payload`: `ip`, `country`, `asn`, `first_seen_from_network`, `credential` (an object with `id` and `type`), `staff_access`, `read_keys`, `change_hash`.
+
+They are absent from every JSON lines record until they are recorded, and their CSV columns are empty. When a release fills one, the file stays version 1: write your parser so that it accepts them.
+
+## Values removed from the file
+
+Both formats apply the same rules to `target_id`, `target_name`, `change` and `original_change`:
+
+- Invitation ids and links are not exported. On events whose `sub_target_type` is `INVITATION`, `target_id` is absent, and `change` and `original_change` hold no invitation id or link.
+- A value under a key whose name ends in `url`, in any case and at any depth, loses the user name and password before its host, its query string and its fragment: `https://git.example.com/team/repo.git?ref=main#readme` becomes `https://git.example.com/team/repo.git`.
+- When that URL is a Slack webhook URL, it keeps only its scheme and host: `https://hooks.slack.com`.
+- On events whose `target_type` is `WEBHOOK`, `target_name`, the webhook's URL, keeps only its scheme and host.
+
+Everything else is exported as recorded.
+
+## CSV rules
+
+The header row is fixed. It names every field of version 1, reserved ones included, in this order:
+
+```text
+"event_id","schema_version","data_type","timestamp","event_type","organization_id","project_id","project_name","environment_id","environment_name","target_type","sub_target_type","target_id","target_name","origin","triggered_by","user_agent","change","original_change","status","severity","organization_name","service_id","service_name","cluster_id","cluster_name","ip","country","asn","first_seen_from_network","credential_id","credential_type","staff_access","read_keys","change_hash"
+```
+
+- The `payload` fields are columns of their own. `credential` is two columns, `credential_id` and `credential_type`.
+- Reserved columns are present and empty. A later release only appends new columns at the end: read columns by their name in the header.
+- Every cell is quoted with `"`, and a `"` inside a cell is doubled, as RFC 4180 describes. A quoted cell can hold line breaks.
+- `schema_version` is the text `1`. `change` and `original_change` are JSON text.
+- A cell whose value starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front of it, so that a spreadsheet shows it as text rather than running it as a formula.
+- The file starts with a UTF-8 byte order mark, so that spreadsheets show accented characters correctly. A script that reads the CSV opens it with the `utf-8-sig` encoding in Python, or removes the mark first.
+
+For a script, the JSON lines file is simpler: it has no byte order mark, no `'` in front of any value, and `change` and `original_change` are JSON values rather than text.
+
+## JSON lines rules
+
+- Each line is one complete JSON object, ended by `\n`. Read fields by their name: their order in the object carries no meaning.
+- The characters U+2028, U+2029 and U+0085 are written escaped (`\u2028`, `\u2029` and `\u0085`), so that every line splitter sees exactly one event per line.
+- Absent fields are left out, never written as `null`.
+
+```python
+import json
+
+with open("events.jsonl", encoding="utf-8") as file:
+    for line in file:
+        event = json.loads(line)
+        print(event["timestamp"], event["event_type"], event["payload"]["triggered_by"])
+```
+
+## Versioning
+
+Every record carries `schema_version`. Adding a field, filling a reserved field, appending a CSV column or adding a value to an open list keeps version 1. A breaking change, such as removing or renaming a field or changing its type or meaning, comes with `schema_version: 2`.
+
+## How to tell a download failed
+
+Qovery refuses an export before it sends the first byte of the file, with an error status and a body that says why (see [Refusals](#refusals)). Once the file has started, the download stops early only on a failure: the 4-minute limit, a server error or a restart. Qovery then cuts the connection without ending the transfer cleanly:
+
+- A browser marks the download as failed. In the Console, the export dialog says that the download stopped before the end, and no file is saved.
+- `curl` exits with a non-zero code. The output file holds the part that arrived: delete it.
+- An HTTP library raises an error while it reads the body.
+
+The file never ends with a summary or marker line, so don't look for one. A file that downloaded without an error is complete.
+
+## Export API
+
+```text
+GET https://api.qovery.com/organization/{organizationId}/events/export
+```
+
+The operation is `exportOrganizationEvents`, under **Organization Event** in the API reference. It takes an [API token](/api-reference/authentication) in the `Authorization` header, and requires the Owner or Admin role.
+
+### Parameters
+
+| Parameter | Required | Value |
+|---|---|---|
+| `format` | Yes | `csv` or `jsonl`. |
+| `fromTimestamp` | No | The start of the range, as a Unix timestamp in seconds (`1764547200`) or with nanosecond precision (`1764547200000000000`), as for the events list. Without it, the export starts at the start of your plan's retention. |
+| `toTimestamp` | No | The end of the range, in the same format. Without it, the export ends 30 seconds before the request (see [Range](#range)). |
+| `eventType`, `targetType`, `targetId`, `subTargetType`, `triggeredBy`, `origin`, `serviceProjectId`, `serviceEnvironmentId` | No | The filters of the events list (`GET /organization/{organizationId}/events`), with the same names and values. |
+
+Any other query parameter is refused with `400` and the code `UNKNOWN_PARAMETER`, including the paging parameters of the events list: `pageSize`, `continueToken` and `stepBackToken`.
+
+### Range
+
+- The range is bounded by your plan's retention only: there is no 30-day window.
+- A `fromTimestamp` up to 1 hour before the start of retention is accepted, and the export starts at the start of retention. This covers clock differences. A `fromTimestamp` further back is refused with `RANGE_OUTSIDE_RETENTION`.
+- The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier, so that events still being written are left out.
+- A `fromTimestamp` that is not before `toTimestamp` is refused with `INVALID_RANGE`.
+
+### Response
+
+- `200`: the file, with the content type of its format and these headers:
+  - `Content-Disposition: attachment; filename="qovery-audit-<organization id>-<from YYYYMMDD>-<to YYYYMMDD>.<csv|jsonl>"`
+  - `Cache-Control: no-store`
+  - `X-Content-Type-Options: nosniff`
+- `204`: no event matches the filters in the range. There is no body.
+
+Every export is itself recorded in the audit log: an `EXPORT` event on the target type `ORGANIZATION`, with the sub-target type `AUDIT_LOG`, holding the format, the range and the filters in `change`. When Qovery cannot record it, nothing is exported.
+
+### Refusals
+
+A refusal comes before the first byte of the file. Its body is a problem detail (`application/problem+json`) with `title`, `status`, `detail` (a message to show, which says what was refused and what to do) and, for the refusals the export makes itself, a `code`:
+
+| Status | `code` | When | Also in the body |
+|---|---|---|---|
+| `400` | `UNKNOWN_PARAMETER` | The export does not take a query parameter you sent. | `parameter`: the refused parameter |
+| `400` | `INVALID_RANGE` | `fromTimestamp` is not before `toTimestamp`. | |
+| `400` | none | A value cannot be read: an unknown `format`, a filter value that is not one of its values, an id that is not a UUID. | |
+| `401` | none | The request is not authenticated. | |
+| `403` | none | You are not an Owner or Admin of the organization, or not a member of it. | |
+| `404` | none | The organization does not exist, or the export is not available for it. | |
+| `422` | `RANGE_OUTSIDE_RETENTION` | `fromTimestamp` is more than 1 hour before the start of retention. | `retention_days`: the days of events your organization keeps. `earliest_from`: the start of retention, the oldest point an export can start from |
+| `422` | `EXPORT_TOO_LARGE` | More events match than one file can hold. Narrow the range or the filters, or start the export at `suggested_from`. | `limit`: the most events one file holds. `suggested_from`: the timestamp of the oldest of the `limit` newest matching events |
+| `429` | `EXPORT_IN_PROGRESS` | An export of this organization is already running. | `retry_after_seconds`, and the `Retry-After` header: the seconds to wait before trying again |
+| `503` | `EXPORT_CAPACITY` | Too many exports are running. | `retry_after_seconds`, and the `Retry-After` header |
+| `503` | `AUDIT_UNAVAILABLE` | The export could not be recorded in the audit log, so nothing was exported. Try again later. | |
+
+`earliest_from` and `suggested_from` are RFC 3339 timestamps. Converted to the `fromTimestamp` format and sent with the same filters, `suggested_from` starts an export of about `limit` events. New codes can appear: handle a `code` you don't know as a refusal.
+
+### Example
+
+```bash
+curl --silent --show-error --fail-with-body \
+  --header "Authorization: Token ${QOVERY_API_TOKEN}" \
+  --output events.jsonl \
+  --write-out '%{http_code}\n' \
+  "https://api.qovery.com/organization/${ORGANIZATION_ID}/events/export?format=jsonl&fromTimestamp=1764547200"
+```
+
+- Exit code `0` and `200`: `events.jsonl` is the complete file.
+- Exit code `0` and `204`: no event matches.
+- Any other exit code: the export failed. On a refusal (exit code `22`), `events.jsonl` holds the problem detail. On a download cut midway, `curl` still prints `200`, and `events.jsonl` holds the part that arrived. Delete it in both cases. Check the exit code, not only the status.
+
+### API Policy Tokens
+
+The export's path starts with the path of the events list. A policy that allows requests by path prefix, for example every path that starts with `["api", "organization", "<id>", "events"]`, also allows the export, whose path is `["api", "organization", "<id>", "events", "export"]`. To allow the events list but not the export, match the full path. See [API Policy Token](/configuration/organization/api-policy-token).

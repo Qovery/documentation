@@ -248,7 +248,7 @@ Navigate to the **Alerts** section from the main organization navigation (top-le
 
 - **Alert rules**: Browse and manage all configured alert rules across all services in the organization
 - **Issues**: View all currently fired alerts with their severity, target service, and duration. Each issue shows which alert rule triggered it and how long it has been active.
-- **Notification channel**: Configure and manage notification channels (Slack, Email, and more integrations coming soon)
+- **Notification channel**: Configure and manage notification channels (Slack and Email). [Webhook](/configuration/integrations/webhook) channels are created through the API and aren't listed on this page yet
 
 <img src="/images/observability/issues-overview.png" alt="Alerting Section - Issues Overview" />
 
@@ -266,7 +266,7 @@ The **Alerts** sub-tab is only visible when alerting is enabled on the cluster (
 Navigate to a service > click the **Monitoring** tab > select the **Alerts** sub-tab to create or review alerts for that service.
 
 <Tip>
-To receive alerts, you first need to configure a notification channel. See the [Slack Integration guide](/configuration/integrations/slack) or [Email Integration guide](/configuration/integrations/email) to set up notification channels.
+To receive alerts, you first need to configure a notification channel. See the [Slack Integration guide](/configuration/integrations/slack), the [Email Integration guide](/configuration/integrations/email) or the [Webhook Integration guide](/configuration/integrations/webhook) to set up notification channels.
 </Tip>
 
 ### Alert Categories
@@ -334,7 +334,7 @@ Create alerts based on these monitoring categories:
 
     Alert rules and notification channels are also available through the API:
 
-    - `GET /organization/{organizationId}/alert-receivers` lists the notification channels. `POST /alert-receivers` creates a Slack or email channel.
+    - `GET /organization/{organizationId}/alert-receivers` lists the notification channels. `POST /alert-receivers` creates a Slack, email or [webhook](/configuration/integrations/webhook) channel.
     - `POST /alert-rules` creates an alert rule. Its body sets the target service (`target`), a PromQL expression with an optional function, operator and threshold (`condition`), the duration (`for_duration`, in ISO-8601 format, for example `PT5M`), the `severity` (`LOW`, `MEDIUM`, `HIGH` or `CRITICAL`), and the `alert_receiver_ids` to notify. See the [API reference](/api-reference/introduction) for the full schema.
 
     The Console builds the PromQL query for you. With the API, you write it yourself.

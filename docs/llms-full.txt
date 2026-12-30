@@ -57397,10 +57397,11 @@ An isolated environment accepts new connections to its pods only from these sour
 | Pods of the same environment (the same namespace) | Your services keep talking to each other |
 | Qovery's own components, selected by namespace and pod labels, not as whole namespaces: the cluster gateway (namespace `qovery`), the NGINX ingress controller (`nginx-ingress`), Prometheus (`prometheus`) and the KEDA operator (`kube-system` or `qovery`) | Public HTTP and gRPC traffic through the gateway, metrics and autoscaling keep working |
 | The namespaces and IP ranges listed in the cluster settings [`network.isolation.allowed_namespaces`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-isolation-allowed-namespaces) and [`network.isolation.allowed_cidrs`](https://www.qovery.com/docs/configuration/cluster-advanced-settings#network-isolation-allowed-cidrs) | Agents such as a monitoring agent, and known networks |
+| Pods of the environments and projects in the environment's [allowed traffic sources](#allow-traffic-from-other-environments), on the same cluster | Services that must call this environment from another environment keep working |
 | Any source, on each service's public TCP and UDP ports | L4 load balancer traffic comes from no namespace, so these ports are opened by port number |
 | Any source, on the container ports listed in the environment's open ports (`isolation_open_ports`), on that service's pods only | Ports that must take connections from outside the environment without being public |
 
-Everything else is blocked, including pods of other environments and agents in other namespaces that are not listed. Egress is untouched.
+Everything else is blocked, including pods of other environments that are not in the allowed traffic sources and agents in other namespaces that are not listed. Egress is untouched.
 
 Public HTTP and gRPC ports arrive through the gateway and need nothing: only L4 (TCP and UDP) ports are opened by port.
 
@@ -57412,19 +57413,21 @@ Qovery creates one base NetworkPolicy, `qovery-environment-isolation`, that sele
 
 - **Ingress only.** Egress is unchanged.
 - **Supported clusters.** Managed AWS EKS, Azure AKS, GCP GKE and Scaleway Kapsule. Self-managed and EKS Anywhere clusters are not supported: the status reads `CLUSTER_NOT_SUPPORTED`. Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies) there.
-- **Catalog-managed clusters.** Only the environment's own rules and open ports are applied. The cluster's allowed namespaces and ranges are not (status reason `BASE_POLICY_ONLY`).
+- **Catalog-managed clusters.** Only the environment's own rules, open ports and allowed traffic sources are applied. The cluster's allowed namespaces and ranges are not (status reason `BASE_POLICY_ONLY`).
 - **ArgoCD.** An environment with apps discovered by ArgoCD is not isolated: turning it on is refused, and the status reads `ARGOCD_DISCOVERED`.
-- **Limits.** At most 10 open ports per environment and at most 50 entries in each allowed list. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
+- **Limits.** At most 10 open ports per environment, at most 50 entries in each allowed list and at most 50 allowed traffic sources per environment. A service whose public and listed ports reach more than 24 port and protocol pairs fails its isolated deploy.
 - **Changes apply at the next deploy or restart**, never by themselves.
 - **The cluster's engine must apply isolation.** Until it does, turning isolation on is refused with a message that starts with "Network isolation is not available yet:". Retry once the engine is updated: for an engine Qovery manages, once Qovery has updated it, as the message says. How to update depends on where the engine runs; the deployment log says which.
 - **Existing connections.** On AWS (VPC CNI), connections already open when the rules change stay open until they close. On Azure AKS and Scaleway Kapsule (Cilium) and on GCP GKE Dataplane V2, they are cut. New rules can take a minute or two to reach new connections on EKS (about 45 to 90 seconds).
 - **Where to set it.** The environment setting is available in four places:
-  - **Console:** the environment's **Settings > Network** page, for `isolated` and the open ports.
-  - **CLI:** `qovery environment update --isolated=true|false`, and `qovery environment isolation` to read the status. The CLI doesn't set open ports: use the Console, Terraform or the API for them.
-  - **Terraform**, provider 1.18.0 or later: `isolated` on `qovery_environment`, the `qovery_environment_isolation_open_ports` resource and the `qovery_environment_network_isolation_status` data source. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation).
-  - **API:** the environment's `isolated` and `isolation_open_ports` fields, and the status route.
+  - **Console:** the environment's **Settings > Network** page, for `isolated`, the open ports and the allowed traffic sources.
+  - **CLI:** `qovery environment update --isolated=true|false`, and `qovery environment isolation` to read the status. With version 1.192.0 or later, `qovery environment isolation source` lists, adds and removes allowed traffic sources. The CLI doesn't set open ports: use the Console, Terraform or the API for them.
+  - **Terraform**, provider 1.18.0 or later: `isolated` on `qovery_environment`, the `qovery_environment_isolation_open_ports` resource and the `qovery_environment_network_isolation_status` data source. The `qovery_environment_isolation_allowed_traffic_sources` resource needs provider 1.19.0 or later. See the provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation).
+  - **API:** the environment's `isolated` and `isolation_open_ports` fields, the status route and the allowed traffic sources routes.
 
   The cluster settings are in the cluster advanced settings (Console, API and Terraform).
+
+  To allow chosen environments and projects, see [Allow traffic from other environments](#allow-traffic-from-other-environments).
 
 ## Turn it on
 
@@ -57574,6 +57577,168 @@ Cross-environment traffic comes back. The open ports are kept, unused, and apply
 
 The cluster setting `network.isolation.new_environments_isolated` (default `false`) decides whether new environments start isolated. It is read once, when the environment is created. Clones and preview environments copy their source, and environments discovered by ArgoCD start with `false`. Creating an environment through the API or Terraform also accepts `isolated` explicitly.
 
+## Allow traffic from other environments
+
+By default, an isolated environment blocks every other environment, except on public TCP and UDP ports, open ports, and the cluster's allowed namespaces and ranges. The allowed traffic sources let an isolated environment accept new connections from the pods of chosen environments and projects on the same cluster, without opening its ports to everyone. You can edit them in the Console, the CLI, Terraform or the API.
+
+### What it does
+
+The list adds sources. It never closes what isolation leaves open:
+
+- Public TCP and UDP ports stay reachable from every pod of the cluster.
+- The open ports (`isolation_open_ports`) stay reachable from every pod of the cluster.
+- HTTP and gRPC traffic through the gateway follows the isolation rules, not this list.
+
+The list is used only while the environment is isolated.
+
+### Rules
+
+- **Changes apply at the next deploy or restart.** Saving the list deploys nothing.
+- **An `ENVIRONMENT` source that you add must be on the same cluster** as this environment. A kept entry that is no longer on the cluster (after a clone, for example) stays and reads `NOT_APPLIED` with `NOT_ON_CLUSTER`.
+- **A `PROJECT` source means the project's environments on this cluster**, preview environments excluded. The environment's own project is accepted: it means every other environment of that project on the cluster. An environment created, cloned or moved into the project later gets in after this environment's next deploy or restart.
+- **At most 50 entries.** Duplicates are removed.
+- **Every edit replaces the whole list.** The API's `PUT`, the Console and the CLI send the full list, and the Terraform resource holds it. The last edit wins, so don't edit the same environment's list twice at once.
+- **A clone copies the list as it is.**
+- **Permissions.** Reading the list or its candidates needs VIEWER on the environment and on its cluster. Editing also needs MANAGER on the environment's type, plus VIEWER on each source the request adds. A kept entry whose `visible` is false, one you can't view, can be sent back as is.
+- **Audit log.** Every change is recorded in the audit log.
+- **ArgoCD.** A source with apps discovered by ArgoCD covers only the services Qovery deploys in its namespace. Add ArgoCD's namespaces to `network.isolation.allowed_namespaces`, which catalog-managed clusters don't apply.
+- **Unsupported cluster kinds.** The list is stored and has no effect: the status reads `CLUSTER_NOT_SUPPORTED`.
+- **Existing connections.** On some clusters (EKS), connections already open when an entry is removed stay up until they close. See [Existing connections](#before-you-start).
+
+### Allow a source
+
+<Steps>
+  <Step title="Edit the list">
+    <Tabs>
+      <Tab title="Console">
+        In the environment, open **Settings**, then **Network**. Under **Allowed traffic sources**, choose an entry in **Add an environment or a project**. To remove a source, click the bin icon on its row. Then click **Save**.
+
+        The section shows while **Isolate this environment** is on.
+      </Tab>
+      <Tab title="CLI">
+        With version 1.192.0 or later:
+
+        ```bash
+        qovery environment isolation source add -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT" \
+          --source-environment "checkout/staging" \
+          --source-project "data-platform"
+        ```
+
+        `--source-environment` takes a name, `project/environment` or an id. `--source-project` takes a name or an id. You can repeat both. The command keeps the sources already on the list. `qovery environment isolation source remove` takes the same flags.
+      </Tab>
+      <Tab title="Terraform">
+        With provider 1.19.0 or later:
+
+        ```hcl
+        resource "qovery_environment_isolation_allowed_traffic_sources" "production" {
+          environment_id = qovery_environment.production.id
+
+          sources = [
+            {
+              kind = "ENVIRONMENT"
+              id   = qovery_environment.backoffice.id
+            },
+            {
+              kind = "PROJECT"
+              id   = qovery_project.data.id
+            },
+          ]
+        }
+        ```
+
+        The resource holds the environment's whole list: declare one per environment. If the environment already has a different list, creating the resource fails and writes nothing: import the list first. List the resource in the `depends_on` of the environment's `qovery_deployment`. The provider's [network isolation guide](https://registry.terraform.io/providers/Qovery/qovery/latest/docs/guides/network-isolation) shows how, and how to redeploy when the list changes.
+      </Tab>
+      <Tab title="API">
+        Call [`GET /environment/{environmentId}/allowedTrafficSourceCandidates`](https://www.qovery.com/docs/api-reference/environment-network/list-the-environments-allowed-traffic-source-candidates). It returns the environments on the same cluster, this environment excluded, and the projects of the organization that you can view. It doesn't say which are already on the list.
+
+        ```bash
+        curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSourceCandidates" \
+          -H "Authorization: Token $QOVERY_API_TOKEN"
+        ```
+
+        Call [`GET /environment/{environmentId}/allowedTrafficSources`](https://www.qovery.com/docs/api-reference/environment-network/get-the-environments-allowed-traffic-sources):
+
+        ```bash
+        curl "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+          -H "Authorization: Token $QOVERY_API_TOKEN"
+        ```
+
+        Call [`PUT /environment/{environmentId}/allowedTrafficSources`](https://www.qovery.com/docs/api-reference/environment-network/edit-the-environments-allowed-traffic-sources). The list you send replaces the current one, so this example reads it, keeps the existing entries and adds one:
+
+        ```bash
+        BODY=$(curl -fsS "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          | jq -c --arg id "$SOURCE_ID" \
+            '{sources: ((.sources | map({kind, id})) + [{kind: "ENVIRONMENT", id: $id}] | unique)}')
+
+        [ -n "$BODY" ] && curl -sS --fail-with-body -X PUT "https://api.qovery.com/environment/$ENVIRONMENT_ID/allowedTrafficSources" \
+          -H "Authorization: Token $QOVERY_API_TOKEN" \
+          -H "Content-Type: application/json" \
+          -d "$BODY"
+        ```
+
+        Use `"kind": "PROJECT"` to allow a project, and send `{"sources": []}` to clear the list. A refused request answers 400 and saves nothing: see [Refusals](#refusals). A 500 can mean the list was saved but couldn't be read back: read the list before you retry.
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Deploy or restart the environment">
+    The rules are applied by the deployment. Until then a new entry usually reads `PENDING_REDEPLOY` with `CHANGED_SINCE_LAST_DEPLOY`; see [Entry states](#entry-states) for the other cases.
+  </Step>
+
+  <Step title="Read the result">
+    <Tabs>
+      <Tab title="Console">
+        The **Allowed traffic sources** section shows a badge on each source: **Applied**, **Redeploy needed**, **Not applied** or **Unknown**. It also names the removed sources that can still connect.
+      </Tab>
+      <Tab title="CLI">
+        ```bash
+        qovery environment isolation source list -o "$ORGANIZATION" -p "$PROJECT" -e "$ENVIRONMENT"
+        ```
+
+        Add `--json` for the full response.
+      </Tab>
+      <Tab title="API">
+        Read the list again. Each entry has a `state` and a `reason`, and `removed_since_last_deploy` lists the removed sources that can still connect.
+      </Tab>
+    </Tabs>
+
+    See [Entry states](#entry-states).
+  </Step>
+</Steps>
+
+### Entry states
+
+Each entry of `sources` has a `state` and a `reason`. The `isolation` field of the response is the environment's status, as the status route returns it.
+
+| State | Reason | Meaning | What to do |
+|-------|--------|---------|------------|
+| `APPLIED` | `null` | The last successful deploy or restart applied rules that hold this entry as it resolves now. | Nothing. |
+| `NOT_APPLIED` | `NOT_ON_CLUSTER` | An environment source on another cluster, or a project source with no environment on this cluster once previews and this environment are left out. It allows nothing. | Choose a source on this cluster, or wait for an environment of the project to exist on it. |
+| `NOT_APPLIED` | `ENVIRONMENT_STATUS` | The environment's own status is `NOT_APPLIED`: isolation off, the kill switch, a cluster kind that doesn't support isolation, or apps discovered by ArgoCD. | Read `isolation.reason` and fix that first. |
+| `PENDING_REDEPLOY` | `CHANGED_SINCE_LAST_DEPLOY` | The entry was added, or what it resolves to changed, since the last deploy or restart. | Deploy or restart the environment. |
+| `PENDING_REDEPLOY` or `UNKNOWN` | `ENVIRONMENT_STATUS` | The entry follows the environment's own status. | Read `isolation.reason`, for example `ENGINE_OUTDATED`, and follow the [Status](#status) table. |
+
+The states under-report and never over-report: an entry reads `APPLIED` only when the applied rules hold it.
+
+`removed_since_last_deploy` lists the sources that the list no longer holds and that a deploy or restart still sent. A removed source can still connect until a later deploy or restart succeeds without it.
+
+### Refusals
+
+A refused request answers 400 and saves nothing. The body lists the errors in `errors`, each with a `code`, an `index` (the position of the entry in `sources`, from 0), the entry's `kind` and `id` as sent, and a `message`. `kind` and `id` are null when `index` is null. `errors` is absent when the body can't be read, for example an unknown `kind` or an id that is not a UUID.
+
+| Code | When | What to do |
+|------|------|------------|
+| `SOURCE_NOT_FOUND` | An entry the request adds names no environment or project, one in another organization, or one you can't view. The answer is the same in the three cases. | Check the id against the candidates, and that you have VIEWER on it. |
+| `DIFFERENT_CLUSTER` | An environment source the request adds is on another cluster. | Choose an environment on this cluster. |
+| `SELF_REFERENCE` | An `ENVIRONMENT` entry names this environment, which can already reach itself. | Remove the entry. |
+| `TOO_MANY_SOURCES` | More than 50 entries, counted before duplicates are removed. `index` is null. | Send at most 50 entries. |
+| `NOT_AVAILABLE_YET` | The request adds an entry while the cluster's engine doesn't apply allowed traffic sources yet. `index` is null. Keeping or removing entries is always accepted. | Retry once the engine is updated. |
+
+`SELF_REFERENCE` is still reported next to `TOO_MANY_SOURCES` or `NOT_AVAILABLE_YET`, but the other checks are not run: fixing them can reveal more refused entries.
+
+A 403 means only that you are not MANAGER of the environment's type, that you lack VIEWER on the environment's cluster, or, with `IP_NOT_ALLOWED`, that the request came from outside the token's `allowed_cidrs`.
+
 ## Settings reference
 
 ### Environment
@@ -57584,6 +57749,28 @@ The Console's **Settings > Network** page, the CLI's `--isolated` flag and Terra
 |-------|------|-------------|
 | `isolated` | boolean | Asks for isolation. Absent on edit: the current value is kept. Absent on create: the value comes from `network.isolation.new_environments_isolated`. Turning it on answers 400 while the cluster's engine doesn't apply isolation yet, and on an environment with apps discovered by ArgoCD. |
 | `isolation_open_ports` | array, at most 10 | Container ports opened to every source that can reach the service's pods, as `{service_id, port, protocol}`. `port` is 1-65535, `protocol` is `TCP` or `UDP`, and `service_id` must be a service of this environment, otherwise the call answers 400. A repeated entry is kept once. A service's public TCP and UDP ports are already open: list only the others. Used only while the environment is isolated. |
+
+### Allowed traffic sources
+
+Set with [`PUT /environment/{environmentId}/allowedTrafficSources`](https://www.qovery.com/docs/api-reference/environment-network/edit-the-environments-allowed-traffic-sources).
+
+Request: `sources`, an array of at most 50 entries that replaces the list. Each entry is `{kind, id}`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `kind` | `ENVIRONMENT` or `PROJECT` | What the entry names. |
+| `id` | UUID | The environment's or the project's id. |
+
+Response of the `GET` and the `PUT`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `cluster_id`, `cluster_name` | string | The environment's cluster. |
+| `isolation` | object | The environment's network isolation status, as the status route returns it. |
+| `sources` | array | The environment's own entries: `kind`, `id`, `name`, `visible`, `project_id`, `project_name`, `cluster_id`, `cluster_name`, `environment_count_on_cluster`, `state` and `reason`. Order is not significant. |
+| `sources[].visible` | boolean | Whether you can view the source. When false, `name`, `project_id`, `project_name`, `cluster_id`, `cluster_name` and `environment_count_on_cluster` are `null`. |
+| `sources[].environment_count_on_cluster` | integer or null | For a project source you can view, the number of its environments on this environment's cluster now, previews and this environment excluded. |
+| `removed_since_last_deploy` | array | Sources the list no longer holds and that a deploy or restart sent: `kind`, `id`, `name` and `visible`. |
 
 ### Cluster advanced settings
 
@@ -57609,17 +57796,17 @@ The status under-reports. `APPLIED` means the last successful deploy or restart 
 | State | Reason | Meaning | What to do |
 |-------|--------|---------|------------|
 | `APPLIED` | `null` | Every rule is applied. | Nothing. |
-| `APPLIED` | `BASE_POLICY_ONLY` | Catalog-managed cluster: the environment's rules and open ports are applied, the cluster's allowed namespaces and ranges are not. | Nothing. List ports that must stay reachable in the environment's open ports. |
+| `APPLIED` | `BASE_POLICY_ONLY` | Catalog-managed cluster: the environment's rules, open ports and allowed traffic sources are applied, the cluster's allowed namespaces and ranges are not. | Nothing. List ports that must stay reachable in the environment's open ports. |
 | `NOT_APPLIED` | `ISOLATION_OFF` | `isolated` is false and nothing is left to remove. | Turn `isolated` on if you want isolation. |
 | `NOT_APPLIED` | `KILL_SWITCH_ON` | `network.isolation.disable_all_policies` is on. | Turn the kill switch off, then redeploy. |
 | `PENDING_REDEPLOY` | `KILL_SWITCH_ON` | The kill switch is on and the policies are not removed yet. | Redeploy the cluster, or the environment. |
 | `NOT_APPLIED` | `CLUSTER_NOT_SUPPORTED` | The cluster kind doesn't support isolation. | Use the [Helm guide](https://www.qovery.com/docs/getting-started/guides/advanced-tutorials/isolate-environments-network-policies). |
 | `NOT_APPLIED` | `ARGOCD_DISCOVERED` | The environment has apps discovered by ArgoCD. Their workloads can run outside the environment's namespace, where isolation doesn't reach. This reason wins over every other one when `isolated` is true on a supported cluster. | None in Qovery: isolation doesn't apply to environments with ArgoCD-discovered apps. |
 | `PENDING_REDEPLOY` | `NEVER_DEPLOYED` | No deploy or restart since the environment was created. | Deploy the environment. |
-| `PENDING_REDEPLOY` | `SETTINGS_CHANGED` | `isolated`, the open ports or the cluster's isolation settings changed since the last deploy or restart. Also shown while old rules are being removed after a turn-off. | Deploy or restart the environment. |
+| `PENDING_REDEPLOY` | `SETTINGS_CHANGED` | `isolated`, the open ports, the cluster's isolation settings or what the allowed traffic sources resolve to changed since the last deploy or restart. Also shown while old rules are being removed after a turn-off. | Deploy or restart the environment. |
 | `PENDING_REDEPLOY` | `LAST_DEPLOYMENT_FAILED` | The last deploy or restart failed. | Fix the failed deployment, then redeploy. |
-| `PENDING_REDEPLOY` | `ENGINE_OUTDATED` | The last deploy or restart ran on an engine that doesn't apply isolation. | Update the engine, then redeploy. The deployment log says how. |
-| `UNKNOWN` | `ENGINE_VERSION_UNKNOWN` | The engine version of the last deploy can't be compared. | Contact Qovery support. |
+| `PENDING_REDEPLOY` | `ENGINE_OUTDATED` | The last deploy or restart ran on an engine that doesn't apply isolation. It also comes when the allowed traffic sources resolve to at least one namespace and the cluster's engine is older than the first version that applies them. | Update the engine, then redeploy. The deployment log says how. |
+| `UNKNOWN` | `ENGINE_VERSION_UNKNOWN` | The engine version of the last deploy can't be compared. It also comes when the allowed traffic sources resolve to at least one namespace and that version, or the first version that applies them, can't be compared. | Contact Qovery support. |
 
 ## Troubleshooting
 
@@ -57648,7 +57835,29 @@ kubectl describe networkpolicy qovery-environment-isolation -n "$NAMESPACE"
   <Accordion title="A service in another environment must call this one">
     **Cause:** other environments are blocked by design.
 
-    **Fix:** add the target service's container port to the environment's open ports. It opens to every source that can reach the service's pods. Or put both services in the same environment.
+    **Fix:** add the calling environment, or its project, to the [allowed traffic sources](#allow-traffic-from-other-environments), then redeploy. Or add the target service's container port to the environment's open ports: it opens to every source that can reach the service's pods. Or put both services in the same environment.
+  </Accordion>
+
+  <Accordion title="I allowed an environment and it still can't connect">
+    **Cause:** one of these, read from the entry's `state` and `reason`:
+
+    - Not deployed since the change (`CHANGED_SINCE_LAST_DEPLOY`).
+    - The source is on another cluster (`NOT_ON_CLUSTER`).
+    - A project source with no eligible environment on the cluster, or only preview environments (`NOT_ON_CLUSTER`).
+    - The environment's own status (`ENVIRONMENT_STATUS`), for example isolation off, the kill switch on or `ENGINE_OUTDATED`. Read `isolation.reason` and see the [Status](#status) table.
+
+    **Fix:** deploy or restart the environment, or fix the cause above. Once the status reads `NOT_APPLIED` with `ISOLATION_OFF`, Qovery blocks nothing: look elsewhere, such as your own NetworkPolicies and the container port the caller uses.
+  </Accordion>
+
+  <Accordion title="I removed one and it still connects">
+    **Cause:** one of these:
+
+    - The environment was not redeployed, or the redeploy failed or hasn't finished: the source stays in `removed_since_last_deploy`.
+    - On EKS, the connection was already open when the entry was removed.
+    - Another entry still covers the source: its project, or an allowed namespace or CIDR.
+    - The connection uses a public TCP or UDP port, an open port or the gateway, which this list doesn't close.
+
+    **Fix:** deploy or restart the environment and read `removed_since_last_deploy` again. For the other causes, see [Existing connections](#before-you-start) and [What it does](#what-it-does).
   </Accordion>
 
   <Accordion title="A public TCP or UDP port stopped answering">
@@ -57691,6 +57900,9 @@ Send the environment ID, the status (the output of `qovery environment isolation
   </Card>
   <Card title="Environment" icon="layer-group" href="https://www.qovery.com/docs/configuration/environment">
     Create and configure environments.
+  </Card>
+  <Card title="Get the environment's allowed traffic sources" icon="brackets-curly" href="https://www.qovery.com/docs/api-reference/environment-network/get-the-environments-allowed-traffic-sources">
+    API reference of the allowed traffic sources routes.
   </Card>
   <Card title="Get environment network isolation status" icon="brackets-curly" href="https://www.qovery.com/docs/api-reference/environment-main-calls/get-environment-network-isolation-status">
     API reference of the status route.
@@ -77146,6 +77358,26 @@ agenticWorkflowId is matched against source_workflow_id, the workflow a run was 
 
 Only runs that were launched appear here. A trigger that failed before launching, such as one turned away by the rate limiter, leaves no run. Runs that predate this endpoint are not backfilled.
 
+# List the definitions of the cluster advanced settings
+Source: https://www.qovery.com/docs/api-reference/advanced-settings/list-the-definitions-of-the-cluster-advanced-settings
+
+GET /v1/advancedSettings/cluster/definitions
+
+Describe every cluster advanced setting, to show and explain it: its label and texts, its category and topic, the field to draw (`kind`) and the value's shape (`stored_as`), the limits and rules the API checks, its choices, its default and where it applies. It holds no value of any cluster: read those with `getClusterAdvancedSettings`. Any authenticated caller can call it, and every caller gets the same answer.
+
+The answer changes only with a new version of the API. It carries an `ETag` and lets the caller keep it for 5 minutes (`Cache-Control`). After that, send the ETag back in `If-None-Match` to get a 304 with no body while the copy is still current. A 500 means this version of the API can't serve the definitions; the other advanced settings routes keep working.
+
+# List the definitions of the service advanced settings
+Source: https://www.qovery.com/docs/api-reference/advanced-settings/list-the-definitions-of-the-service-advanced-settings
+
+GET /v1/advancedSettings/service/definitions
+
+Describe every advanced setting of applications, containers, Helm charts, jobs and Terraform services, to show and explain it: its label and texts, its category and topic, the field to draw (`kind`) and the value's shape (`stored_as`), the limits and rules the API checks, its choices, the service types that have it and their defaults, and the cluster setting it inherits from. It holds no value of any service: read those with each service's advanced settings route (`getAdvancedSettings` for an application, `getContainerAdvancedSettings`, `getHelmAdvancedSettings`, `getJobAdvancedSettings`, `getTerraformAdvancedSettings`). Any authenticated caller can call it, and every caller gets the same answer.
+
+Read a service's default in `default_by_type`, under its type, never in `default` alone: `default` is null when the types' defaults differ.
+
+The answer changes only with a new version of the API. It carries an `ETag` and lets the caller keep it for 5 minutes (`Cache-Control`). After that, send the ETag back in `If-None-Match` to get a 304 with no body while the copy is still current. A 500 means this version of the API can't serve the definitions; the other advanced settings routes keep working.
+
 # Deploy application
 Source: https://www.qovery.com/docs/api-reference/application-actions/deploy-application
 
@@ -77214,6 +77446,13 @@ PUT /application/{applicationId}/network
 
 Edit the Network settings of the application.
 
+# Get advanced settings context
+Source: https://www.qovery.com/docs/api-reference/application-configuration/get-advanced-settings-context
+
+GET /v1/organization/{organizationId}/application/{applicationId}/advancedSettings/context
+
+What the application's advanced settings page needs beside the values `getAdvancedSettings` returns: which keys the caller may change, when each key last changed, and for the gateway timeouts and retries the application leaves to its cluster, the cluster's value, applied at the next deploy. Only the keys with something to say are listed. Requires VIEWER role on the application's project and on its cluster. `organizationId` must be the application's organization: another one answers 403. The answer depends on the caller's roles and is never cached.
+
 # Get advanced settings
 Source: https://www.qovery.com/docs/api-reference/application-configuration/get-advanced-settings
 
@@ -77228,6 +77467,53 @@ Source: https://www.qovery.com/docs/api-reference/application-configuration/edit
 PUT /application/{applicationId}/advancedSettings
 
 Edit advanced settings by returning table of advanced settings.
+
+A key of the body that names no application setting is ignored, and the 200 lists it in
+`warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+`errors` existed. The codes in its `errors`:
+* `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+* `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+the value. When saving the build settings fails after the checks, `key` is `""`.
+
+A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+without `errors`.
+
+# Change some advanced settings
+Source: https://www.qovery.com/docs/api-reference/application-configuration/change-some-advanced-settings
+
+PATCH /application/{applicationId}/advancedSettings
+
+Saves only the keys of `changes` and `reset`: every other setting keeps its stored value. A
+key of `reset` goes back to the value a new application on the same cluster gets. A body
+with no key in either saves nothing and returns the settings.
+
+Put in `expected` the value you read for each key you change: when another save changed one
+since, nothing is saved and the API answers 409.
+
+The settings are checked as they would be saved, with the rules of the PUT. The caller needs
+the manager permission on the project and the viewer permission on the cluster, as for the
+PUT. Changing or resetting `network.ingress.nginx_controller_server_snippet` or
+`network.ingress.nginx_controller_configuration_snippet` also needs the admin permission on
+the project and on the cluster.
+
+The codes in the `errors` of a 400:
+* `INVALID_BODY`: the body isn't a JSON object of at most 1 MiB, without duplicate keys or
+more than 10 levels of nesting, holding only `changes` (an object), `reset` (a list of
+keys) and `expected` (an object); or a key is twice in `reset`.
+* `UNKNOWN_KEY`: `key`, as sent, is not an application setting.
+* `ALIAS_KEY`: the key sent is an old name of the setting `key`.
+* `CHANGED_AND_RESET`: the key is both in `changes` and in `reset`.
+* `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
+* `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
+be null.
+* `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+the value.
+
+A 500 means the stored settings can't be read: nothing was saved.
 
 # Get application deployment restrictions
 Source: https://www.qovery.com/docs/api-reference/application-deployment-restriction/get-application-deployment-restrictions
@@ -77510,6 +77796,13 @@ Source: https://www.qovery.com/docs/api-reference/container-actions/reboot-conta
 
 POST /container/{containerId}/restart-service
 
+# Get advanced settings context
+Source: https://www.qovery.com/docs/api-reference/container-configuration/get-advanced-settings-context
+
+GET /v1/organization/{organizationId}/container/{containerId}/advancedSettings/context
+
+What the container's advanced settings page needs beside the values `getContainerAdvancedSettings` returns: which keys the caller may change, when each key last changed, and for the gateway timeouts and retries the container leaves to its cluster, the cluster's value, applied at the next deploy. Only the keys with something to say are listed. Requires VIEWER role on the container's project and on its cluster. `organizationId` must be the container's organization: another one answers 403. The answer depends on the caller's roles and is never cached.
+
 # Get advanced settings
 Source: https://www.qovery.com/docs/api-reference/container-configuration/get-advanced-settings
 
@@ -77524,6 +77817,51 @@ Source: https://www.qovery.com/docs/api-reference/container-configuration/edit-a
 PUT /container/{containerId}/advancedSettings
 
 Edit advanced settings by returning table of advanced settings.
+
+A key of the body that names no container setting is ignored, and the 200 lists it in
+`warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+`errors` existed. The codes in its `errors`:
+* `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+* `INVALID_VALUE`: a check of the settings refused the value.
+
+A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+without `errors`.
+
+# Change some advanced settings
+Source: https://www.qovery.com/docs/api-reference/container-configuration/change-some-advanced-settings
+
+PATCH /container/{containerId}/advancedSettings
+
+Saves only the keys of `changes` and `reset`: every other setting keeps its stored value. A
+key of `reset` goes back to the value a new container on the same cluster gets. A body with
+no key in either saves nothing and returns the settings.
+
+Put in `expected` the value you read for each key you change: when another save changed one
+since, nothing is saved and the API answers 409.
+
+The settings are checked as they would be saved, with the rules of the PUT. The caller needs
+the manager permission on the project and the viewer permission on the cluster, as for the
+PUT. Changing or resetting `network.ingress.nginx_controller_server_snippet` or
+`network.ingress.nginx_controller_configuration_snippet` also needs the admin permission on
+the project and on the cluster.
+
+The codes in the `errors` of a 400:
+* `INVALID_BODY`: the body isn't a JSON object of at most 1 MiB, without duplicate keys or
+more than 10 levels of nesting, holding only `changes` (an object), `reset` (a list of
+keys) and `expected` (an object); or a key is twice in `reset`.
+* `UNKNOWN_KEY`: `key`, as sent, is not a container setting.
+* `ALIAS_KEY`: the key sent is an old name of the setting `key`.
+* `CHANGED_AND_RESET`: the key is both in `changes` and in `reset`.
+* `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
+* `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
+be null.
+* `INVALID_VALUE`: a check of the settings refused the value.
+
+A 500 means the stored settings can't be read: nothing was saved.
 
 # Get Container Network information
 Source: https://www.qovery.com/docs/api-reference/container-configuration/get-container-network-information
@@ -77902,6 +78240,13 @@ Starts an AI analysis of the latest build of the service. It runs in the backgro
 The result gives a confidence, the estimated time saved, what was reviewed, a summary, the improvements to make, a prompt for the customer's own AI agent, and a reworked Dockerfile when an improvement is a Dockerfile change.
 Starting an analysis replaces the previous one. It never changes the build or the image.
 
+# Get advanced settings context
+Source: https://www.qovery.com/docs/api-reference/job-configuration/get-advanced-settings-context
+
+GET /v1/organization/{organizationId}/job/{jobId}/advancedSettings/context
+
+What the job's advanced settings page needs beside the values `getJobAdvancedSettings` returns: which keys the caller may change and when each key last changed. A job takes no traffic through the gateway, so it inherits no setting from its cluster. Only the keys with something to say are listed. Requires VIEWER role on the job's project and on its cluster. `organizationId` must be the job's organization: another one answers 403. The answer depends on the caller's roles and is never cached.
+
 # Get advanced settings
 Source: https://www.qovery.com/docs/api-reference/job-configuration/get-advanced-settings
 
@@ -77916,6 +78261,51 @@ Source: https://www.qovery.com/docs/api-reference/job-configuration/edit-advance
 PUT /job/{jobId}/advancedSettings
 
 Edit advanced settings by returning table of advanced settings.
+
+A key of the body that names no job setting is ignored, and the 200 lists it in
+`warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+`errors` existed. The codes in its `errors`:
+* `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+* `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+the value. When saving the build settings fails after the checks, `key` is `""`.
+
+A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+without `errors`.
+
+# Change some advanced settings
+Source: https://www.qovery.com/docs/api-reference/job-configuration/change-some-advanced-settings
+
+PATCH /job/{jobId}/advancedSettings
+
+Saves only the keys of `changes` and `reset`: every other setting keeps its stored value. A
+key of `reset` goes back to the value a new job on the same cluster gets. A body with no key
+in either saves nothing and returns the settings.
+
+Put in `expected` the value you read for each key you change: when another save changed one
+since, nothing is saved and the API answers 409.
+
+The settings are checked as they would be saved, with the rules of the PUT. The caller needs
+the manager permission on the project and the viewer permission on the cluster, as for the
+PUT.
+
+The codes in the `errors` of a 400:
+* `INVALID_BODY`: the body isn't a JSON object of at most 1 MiB, without duplicate keys or
+more than 10 levels of nesting, holding only `changes` (an object), `reset` (a list of
+keys) and `expected` (an object); or a key is twice in `reset`.
+* `UNKNOWN_KEY`: `key`, as sent, is not a job setting.
+* `ALIAS_KEY`: the key sent is an old name of the setting `key`.
+* `CHANGED_AND_RESET`: the key is both in `changes` and in `reset`.
+* `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
+* `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
+be null.
+* `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+the value.
+
+A 500 means the stored settings can't be read: nothing was saved.
 
 # Get job deployment restrictions
 Source: https://www.qovery.com/docs/api-reference/job-deployment-restriction/get-job-deployment-restrictions
@@ -78185,6 +78575,13 @@ Source: https://www.qovery.com/docs/api-reference/helm-actions/stop-helm
 
 POST /helm/{helmId}/stop
 
+# Get advanced settings context
+Source: https://www.qovery.com/docs/api-reference/helm-configuration/get-advanced-settings-context
+
+GET /v1/organization/{organizationId}/helm/{helmId}/advancedSettings/context
+
+What the Helm service's advanced settings page needs beside the values `getHelmAdvancedSettings` returns: which keys the caller may change, when each key last changed, and for the gateway timeouts and retries the Helm service leaves to its cluster, the cluster's value, applied at the next deploy. Only the keys with something to say are listed. Requires VIEWER role on the Helm service's project and on its cluster. `organizationId` must be the Helm service's organization: another one answers 403. The answer depends on the caller's roles and is never cached.
+
 # Get advanced settings
 Source: https://www.qovery.com/docs/api-reference/helm-configuration/get-advanced-settings
 
@@ -78198,6 +78595,51 @@ Source: https://www.qovery.com/docs/api-reference/helm-configuration/edit-advanc
 PUT /helm/{helmId}/advancedSettings
 
 Edit advanced settings by returning table of advanced settings.
+
+A key of the body that names no Helm service setting is ignored, and the 200 lists it in
+`warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+`errors` existed. The codes in its `errors`:
+* `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+* `INVALID_VALUE`: a check of the settings refused the value.
+
+A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+without `errors`.
+
+# Change some advanced settings
+Source: https://www.qovery.com/docs/api-reference/helm-configuration/change-some-advanced-settings
+
+PATCH /helm/{helmId}/advancedSettings
+
+Saves only the keys of `changes` and `reset`: every other setting keeps its stored value. A
+key of `reset` goes back to the value a new Helm service on the same cluster gets. A body
+with no key in either saves nothing and returns the settings.
+
+Put in `expected` the value you read for each key you change: when another save changed one
+since, nothing is saved and the API answers 409.
+
+The settings are checked as they would be saved, with the rules of the PUT. The caller needs
+the manager permission on the project and the viewer permission on the cluster, as for the
+PUT. Changing or resetting `network.ingress.nginx_controller_server_snippet` or
+`network.ingress.nginx_controller_configuration_snippet` also needs the admin permission on
+the project and on the cluster.
+
+The codes in the `errors` of a 400:
+* `INVALID_BODY`: the body isn't a JSON object of at most 1 MiB, without duplicate keys or
+more than 10 levels of nesting, holding only `changes` (an object), `reset` (a list of
+keys) and `expected` (an object); or a key is twice in `reset`.
+* `UNKNOWN_KEY`: `key`, as sent, is not a Helm service setting.
+* `ALIAS_KEY`: the key sent is an old name of the setting `key`.
+* `CHANGED_AND_RESET`: the key is both in `changes` and in `reset`.
+* `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
+* `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
+be null.
+* `INVALID_VALUE`: a check of the settings refused the value.
+
+A 500 means the stored settings can't be read: nothing was saved.
 
 # Get helm deployment restrictions
 Source: https://www.qovery.com/docs/api-reference/helm-deployment-restriction/get-helm-deployment-restrictions
@@ -78693,6 +79135,13 @@ Source: https://www.qovery.com/docs/api-reference/clusters/edit-cluster-kubeconf
 
 PUT /organization/{organizationId}/cluster/{clusterId}/kubeconfig
 
+# Get advanced settings context
+Source: https://www.qovery.com/docs/api-reference/clusters/get-advanced-settings-context
+
+GET /v1/organization/{organizationId}/cluster/{clusterId}/advancedSettings/context
+
+What the cluster's advanced settings page needs beside the values `getClusterAdvancedSettings` returns: each key's default on this cluster, which keys are locked and why, what the cluster refuses on a key, when each key last changed, and a summary of the custom certificate. Only the keys with something to say are listed. Requires ADMIN role on the cluster. `organizationId` must be the cluster's organization: another one answers 403. Answers 500 when the settings definitions can't be read. The answer depends on the caller's roles and is never cached.
+
 # Get advanced settings
 Source: https://www.qovery.com/docs/api-reference/clusters/get-advanced-settings
 
@@ -78708,6 +79157,99 @@ PUT /organization/{organizationId}/cluster/{clusterId}/advancedSettings
 
 Edit advanced settings by returning table of advanced settings.
 
+A key of the body that names no cluster setting is ignored, and the 200 lists it in
+`warnings`. An old name of a setting is read into that setting, with no warning. The
+`warnings` of an answer sent back as a body is ignored.
+
+A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+`errors` existed. The codes in its `errors`:
+* `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+`key` is the setting's name, also when the body used an old one.
+* `INVALID_VALUE`: a check of the settings refused the value.
+
+On a cluster the platform catalog manages (`is_catalog_managed`), only the few keys left to
+edit are saved: the others keep their stored value, with no warning. An error about a
+setting outside the few left to edit has `key` set to `""` and a message that doesn't name
+it, and `related_keys` lists only settings left to edit.
+
+A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+without `errors`.
+
+# Change some advanced settings
+Source: https://www.qovery.com/docs/api-reference/clusters/change-some-advanced-settings
+
+PATCH /organization/{organizationId}/cluster/{clusterId}/advancedSettings
+
+Saves only the keys of `changes` and `reset`: every other setting keeps its stored value. A
+key of `reset` goes back to its default for a new cluster of the same cloud provider,
+`kubernetes` type and `production` value. A body with no key in either saves nothing and
+returns the settings.
+
+Put in `expected` the value you read for each key you change: when another save changed one
+since, nothing is saved and the API answers 409.
+
+The settings are checked as they would be saved, with the rules of the PUT. Cluster
+administrator permission is required, as for the PUT.
+
+The codes in the `errors` of a 400:
+* `INVALID_BODY`: the body isn't a JSON object of at most 1 MiB, without duplicate keys or
+more than 10 levels of nesting, holding only `changes` (an object), `reset` (a list of
+keys) and `expected` (an object); or a key is twice in `reset`.
+* `UNKNOWN_KEY`: `key`, as sent, is not a cluster setting.
+* `ALIAS_KEY`: the key sent is an old name of the setting `key`.
+* `CHANGED_AND_RESET`: the key is both in `changes` and in `reset`.
+* `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
+* `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
+be null.
+* `RESET_NOT_ALLOWED`: `k8s.deploy_api_gateway`, `k8s.remove_nginx` and
+`k8s.use_api_gateway` can't be reset, only set in `changes`.
+* `NOT_EDITABLE`: the platform catalog manages the cluster (`is_catalog_managed`), and the
+key is not one of the few left to edit there.
+* `INVALID_VALUE`: a check of the settings refused the value, or the `tls_key` of
+`envoy.custom_certificate` is a `sha256:` fingerprint instead of the private key. On a
+cluster the catalog manages, a check's error about a setting outside the few left to edit
+has `key` set to `""` and a message that doesn't name it, and `related_keys` lists only
+settings left to edit.
+
+A 500 means the stored settings can't be read: nothing was saved.
+
+# List custom node pools
+Source: https://www.qovery.com/docs/api-reference/clusters/list-custom-node-pools
+
+GET /organization/{organizationId}/cluster/{clusterId}/nodePool
+
+Lists the custom node pools of the cluster, in addition to its built-in Karpenter node pools (stable, default, gpu, cronjob), which this route doesn't return. Available only on AWS EKS clusters with Karpenter. The cluster GET and PUT don't carry custom node pools: use these routes. Early access: creating and editing custom node pools is enabled per organization; listing always works.
+
+# Create a custom node pool
+Source: https://www.qovery.com/docs/api-reference/clusters/create-a-custom-node-pool
+
+POST /organization/{organizationId}/cluster/{clusterId}/nodePool
+
+Creates a custom node pool on the cluster. Early access: creating and editing custom node pools is enabled per organization. Available only on AWS EKS clusters with Karpenter, at most 10 custom node pools per cluster. A custom pool is applied at the next cluster deployment: the cluster shows as out of date until then, and no deployment starts on its own. The cluster GET and PUT don't carry custom node pools.
+
+# Get a custom node pool
+Source: https://www.qovery.com/docs/api-reference/clusters/get-a-custom-node-pool
+
+GET /organization/{organizationId}/cluster/{clusterId}/nodePool/{nodePoolName}
+
+Returns one custom node pool of the cluster, as stored. Available only on AWS EKS clusters with Karpenter. Early access: creating and editing custom node pools is enabled per organization; reading always works.
+
+# Edit a custom node pool
+Source: https://www.qovery.com/docs/api-reference/clusters/edit-a-custom-node-pool
+
+PUT /organization/{organizationId}/cluster/{clusterId}/nodePool/{nodePoolName}
+
+Replaces every setting of the custom node pool with the request; the name can't change. Early access: creating and editing custom node pools is enabled per organization. A custom pool is applied at the next cluster deployment: the cluster shows as out of date until then, and no deployment starts on its own. The cluster GET and PUT don't carry custom node pools.
+
+# Delete a custom node pool
+Source: https://www.qovery.com/docs/api-reference/clusters/delete-a-custom-node-pool
+
+DELETE /organization/{organizationId}/cluster/{clusterId}/nodePool/{nodePoolName}
+
+Deletes the custom node pool. Its nodes go away at the next cluster deployment. Deleting works whether or not the organization is in the early access, but is refused while saved services still select the pool.
+
 # Get routing table
 Source: https://www.qovery.com/docs/api-reference/clusters/get-routing-table
 
@@ -78721,6 +79263,14 @@ Source: https://www.qovery.com/docs/api-reference/clusters/edit-routing-table
 PUT /organization/{organizationId}/cluster/{clusterId}/routingTable
 
 Edit routing table by returning updated table.
+
+# List the node pools of a cluster
+Source: https://www.qovery.com/docs/api-reference/clusters/list-the-node-pools-of-a-cluster
+
+GET /organization/{organizationId}/cluster/{clusterId}/nodePools
+
+List the node pools a service on this cluster can use, as the value of its `node_pool`: `stable` and `default`, plus `gpu` while the Karpenter feature's `qovery_node_pools.gpu_override` is set and `cronjob` while `qovery_node_pools.cronjob_override` is set. Qovery's internal pools are not listed.
+Only EKS clusters with Karpenter have pools: on any other cluster, `results` is empty.
 
 # List Cluster Logs
 Source: https://www.qovery.com/docs/api-reference/clusters/list-cluster-logs
@@ -78816,6 +79366,42 @@ Source: https://www.qovery.com/docs/api-reference/clusters/upgrade-a-cluster
 POST /cluster/{clusterId}/upgrade
 
 allows to upgrade a cluster to next available kubernetes version
+
+On an on-premise cluster attached to the Qovery Operator (`is_catalog_managed` true), in an
+organization where Kubernetes upgrades from Qovery are enabled, this call upgrades RKE2
+clusters only, when `GET /cluster/{clusterId}/kubernetesUpgradeStatus` says `available`, to
+its `next_version`. Otherwise it answers 400 with that endpoint's `reason_message`. Every other
+cluster, an on-premise one with `is_catalog_managed` false included, keeps the behaviour
+above. On a cluster the new behaviour covers:
+* Before each run that upgrades a node, Qovery takes an etcd snapshot to the customer's own S3
+bucket, the one set with etcd-s3 in the cluster's RKE2 configuration, and refuses to start
+when it can't prove the snapshot is there. Qovery never holds the bucket's credentials.
+* It upgrades one node at a time, control plane nodes first, then workers, and stops when a
+node doesn't come back, leaving that node cordoned.
+* A paused upgrade, whose run ran out of time, continues by itself, unless it is closed (see
+`can_resume` in `GET /cluster/{clusterId}/kubernetesUpgradeStatus`).
+* The same call resumes a stopped or paused upgrade, or one whose run Qovery lost contact with,
+to that upgrade's own target version, unless it is closed (see `can_resume`): the call then
+starts a new upgrade, to `next_version`.
+* Qovery never restores a snapshot or downgrades a node: a restore from the snapshot is done by
+hand.
+* The cluster needs at least 3 etcd members, and every control plane node must also run etcd:
+a node that runs only etcd, or only the control plane, makes the upgrade unavailable.
+
+Progress shows node by node in `GET /cluster/{clusterId}/kubernetesUpgradeStatus`. Requires
+ADMIN role.
+
+# Get the Kubernetes upgrade status of a cluster
+Source: https://www.qovery.com/docs/api-reference/clusters/get-the-kubernetes-upgrade-status-of-a-cluster
+
+GET /cluster/{clusterId}/kubernetesUpgradeStatus
+
+What Qovery observes on an on-premise cluster's nodes: the Kubernetes distribution and
+version, the latest etcd snapshots RKE2 recorded, whether `POST /cluster/{clusterId}/upgrade`
+can upgrade the cluster now (and why not), and the cluster's latest upgrade, node by node.
+Qovery refreshes what it observes about every 10 minutes, without a deployment. Every cluster
+answers: on a cluster Qovery doesn't observe, `distribution` is `NOT_REPORTED`. The response
+holds no node address, annotation, S3 bucket, endpoint or credential. Requires VIEWER role.
 
 # Update karpenter private fargate subnet ids
 Source: https://www.qovery.com/docs/api-reference/clusters/update-karpenter-private-fargate-subnet-ids
@@ -81300,6 +81886,13 @@ Source: https://www.qovery.com/docs/api-reference/service_status/get-ingress-dep
 
 GET /{serviceType}/{serviceId}/ingressDeploymentStatus
 
+# Get advanced settings context
+Source: https://www.qovery.com/docs/api-reference/terraform-configuration/get-advanced-settings-context
+
+GET /v1/organization/{organizationId}/terraform/{terraformId}/advancedSettings/context
+
+What the Terraform service's advanced settings page needs beside the values `getTerraformAdvancedSettings` returns: which keys the caller may change and when each key last changed. A Terraform service takes no traffic through the gateway, so it inherits no setting from its cluster. Only the keys with something to say are listed. Requires VIEWER role on the Terraform service's project and on its cluster. `organizationId` must be the Terraform service's organization: another one answers 403. The answer depends on the caller's roles and is never cached.
+
 # Get Advanced settings
 Source: https://www.qovery.com/docs/api-reference/terraform-configuration/get-advanced-settings
 
@@ -81309,6 +81902,51 @@ GET /terraform/{terraformId}/advancedSettings
 Source: https://www.qovery.com/docs/api-reference/terraform-configuration/edit-advanced-settings
 
 PUT /terraform/{terraformId}/advancedSettings
+
+A key of the body that names no Terraform service setting is ignored, and the 200 lists it in
+`warnings`. The `warnings` of an answer sent back as a body is ignored.
+
+A 400 saves nothing. Its `detail` is the first problem the checks found, worded as before
+`errors` existed. The codes in its `errors`:
+* `INVALID_TYPE`: the value doesn't read as the key's type, such as a text for an object or a
+negative number for a key of 0 or more, or is `null` for a key that can't be null. A number
+or boolean key reads `null` as 0 or false, refused only when that changes the stored value.
+* `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+the value. When saving the build settings fails after the checks, `key` is `""`.
+
+A body that isn't a JSON object, or a refusal outside the settings checks, gets a 400
+without `errors`.
+
+# Change some advanced settings
+Source: https://www.qovery.com/docs/api-reference/terraform-configuration/change-some-advanced-settings
+
+PATCH /terraform/{terraformId}/advancedSettings
+
+Saves only the keys of `changes` and `reset`: every other setting keeps its stored value. A
+key of `reset` goes back to the value a new Terraform service on the same cluster gets. A
+body with no key in either saves nothing and returns the settings.
+
+Put in `expected` the value you read for each key you change: when another save changed one
+since, nothing is saved and the API answers 409.
+
+The settings are checked as they would be saved, with the rules of the PUT. The caller needs
+the manager permission on the project and the viewer permission on the cluster, as for the
+PUT.
+
+The codes in the `errors` of a 400:
+* `INVALID_BODY`: the body isn't a JSON object of at most 1 MiB, without duplicate keys or
+more than 10 levels of nesting, holding only `changes` (an object), `reset` (a list of
+keys) and `expected` (an object); or a key is twice in `reset`.
+* `UNKNOWN_KEY`: `key`, as sent, is not a Terraform service setting.
+* `ALIAS_KEY`: the key sent is an old name of the setting `key`.
+* `CHANGED_AND_RESET`: the key is both in `changes` and in `reset`.
+* `EXPECTED_WITHOUT_CHANGE`: the key is in `expected` only.
+* `INVALID_TYPE`: the value doesn't have the key's type, or is `null` for a key that can't
+be null.
+* `INVALID_VALUE`: a check of the settings, those of the `build.*` keys included, refused
+the value.
+
+A 500 means the stored settings can't be read: nothing was saved.
 
 # Deploy terraform
 Source: https://www.qovery.com/docs/api-reference/terraform-actions/deploy-terraform

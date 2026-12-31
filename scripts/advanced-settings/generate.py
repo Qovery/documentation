@@ -103,6 +103,9 @@ WARNING_IMPACTS = {"DOWNTIME", "CLOUD_COST"}
 SHOWN_ELSEWHERE = {"BUILD_SETTINGS": "Set on the service's **Build settings** page"}
 BUILD_PREFIX = "build."
 INLINE_MAX = 60
+# The docs allow no emoji: each one in an API text becomes its word, or goes when a word in brackets follows it
+EMOJI_WORDS = {"✅": "Yes:", "❌": "No:"}
+EMOJI_RE = re.compile("(?P<pre> ?)(?P<emoji>[\u2600-\u27bf\u2b00-\u2bff\U0001f000-\U0001faff])\ufe0f?(?P<post> ?)(?P<paren>\\()?")
 
 
 class GeneratorError(Exception):
@@ -234,8 +237,19 @@ def anchor(key):
     return re.sub(r"[._]", "-", key)
 
 
+def without_emoji(s):
+    def word(m):
+        emoji = m.group("emoji")
+        if emoji not in EMOJI_WORDS:
+            raise GeneratorError(f"an API text holds the emoji {emoji} (U+{ord(emoji):04X}): add it to EMOJI_WORDS")
+        if m.group("paren"):
+            return m.group("pre") + "("
+        return m.group("pre") + EMOJI_WORDS[emoji] + m.group("post")
+    return EMOJI_RE.sub(word, s)
+
+
 def text(s):
-    return mdx_escape((s or "").strip())
+    return mdx_escape(without_emoji((s or "").strip()))
 
 
 def cell(s):

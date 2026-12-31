@@ -429,6 +429,21 @@ class EscapeTests(unittest.TestCase):
         self.assertIn("| Default | Shown below the table |", entry)
         self.assertIn('```text\n{"start_time":"%START_TIME%","method":"%REQ(:METHOD)%"', entry)
 
+    def test_api_emoji_become_words(self):
+        self.assertEqual(gen.without_emoji("1. a.local ❌ (fails) 2. a ✅ (succeeds)"), "1. a.local (fails) 2. a (succeeds)")
+        self.assertEqual(gen.without_emoji("✅ Works on AWS. ❌ Not on GKE."), "Yes: Works on AWS. No: Not on GKE.")
+        self.assertEqual(gen.without_emoji("ok ✅\ufe0f (v)"), "ok (v)")
+        self.assertEqual(gen.without_emoji("two  spaces stay → and arrows too"), "two  spaces stay → and arrows too")
+        with self.assertRaisesRegex(gen.GeneratorError, "emoji 🚀 .*add it to EMOJI_WORDS"):
+            gen.without_emoji("Fast 🚀")
+
+    def test_no_emoji_reaches_a_page(self):
+        emoji = re.compile("[\u2600-\u27bf\u2b00-\u2bff\ufe0f\U0001f000-\U0001faff]")
+        pages = [render_fixture(FIXTURE_PAGE.read_text())] + [gen.render_page(scope, gen.load_snapshot(scope), {}) for scope in gen.SCOPES]
+        pages += [page for _, _, page, _, _ in pages_under_test()]
+        for page in pages:
+            self.assertEqual(emoji.findall(gen.HUMAN_RE.sub("", page)), [])
+
     def test_mdx_escape_fences_and_spans(self):
         self.assertEqual(mdx_escape("```\n~~~\n{x} <y>\n```\nafter {z}"), "```\n~~~\n{x} <y>\n```\nafter \\{z\\}")
         self.assertEqual(mdx_escape("````\n```\n{x}\n````\n{z}"), "````\n```\n{x}\n````\n\\{z\\}")

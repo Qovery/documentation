@@ -202,7 +202,7 @@
 #### Clusters & Cloud
 
 - [Clusters](https://www.qovery.com/docs/configuration/clusters.md): Create, update, stop, restart and delete Kubernetes clusters in Qovery, read their statuses and logs, and set up a custom domain with wildcard TLS.
-- [Cluster Advanced Settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings.md): Fine-tune your Kubernetes cluster infrastructure with advanced configuration options
+- [Cluster Advanced Settings](https://www.qovery.com/docs/configuration/cluster-advanced-settings.md): Every cluster advanced setting, by category and topic: what it does, its default, the limits the API checks and where it applies.
 - [Connect to Your Cluster](https://www.qovery.com/docs/configuration/connect-to-cluster.md): Run kubectl against your Qovery cluster from the Console shell, the Qovery CLI or the AWS CLI to inspect pods, read logs and debug services.
 - [Cloud Credentials](https://www.qovery.com/docs/configuration/organization/cloud-credentials.md): Manage cloud provider credentials for your organization
 - [Cloud Provider Resource Tags](https://www.qovery.com/docs/configuration/cloud-provider-resource-tags.md): Default tags Qovery applies to the cloud resources it provisions on AWS, GCP, Azure, and Scaleway

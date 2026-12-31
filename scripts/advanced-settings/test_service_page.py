@@ -5,6 +5,7 @@
 import contextlib
 import importlib.util
 import io
+import re
 import unittest
 from pathlib import Path
 
@@ -35,7 +36,10 @@ class ServicePageTests(unittest.TestCase):
         for s in gen.load_snapshot("service")["settings"]:
             if s.get("inherits_from"):
                 with self.subTest(key=s["key"]):
-                    self.assertIn(f"](/configuration/cluster-advanced-settings#{gen.anchor(s['inherits_from'])})", text)
+                    entry = re.search(rf"^#### {re.escape(s['key'])}\n(.*?)(?=^#{{2,4}} |\Z)", text, re.M | re.S)
+                    self.assertIsNotNone(entry, f"no entry for {s['key']}")
+                    row = f"| Inherits from | [`{s['inherits_from']}`](/configuration/cluster-advanced-settings#{gen.anchor(s['inherits_from'])}) |"
+                    self.assertIn(row, entry.group(1).splitlines())
 
 
 if __name__ == "__main__":

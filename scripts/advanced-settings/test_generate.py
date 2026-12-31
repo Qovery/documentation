@@ -597,6 +597,17 @@ class ServiceTests(unittest.TestCase):
         build = {**self.settings["build.timeout_max_sec"], "default": None, "default_by_type": {}, "min": None}
         self.assertIn("    # timeout_max_sec = <number>  (no example in the API)", gen.render_setting(build, "service"))
 
+    def test_example_skips_a_choice_with_a_caution(self):
+        zones = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": 3}, "common_values": [], "choices": [
+            {"value": 1, "title": "1", "explanation": "", "when_to_use": "", "caution": "Refused on a production cluster."},
+            {"value": 2, "title": "2", "explanation": "", "when_to_use": "", "caution": "Only on some clusters."},
+            {"value": 3, "title": "3", "explanation": "", "when_to_use": "", "caution": ""}]}
+        self.assertIn('"fix.svc.timeout" = 3', gen.render_setting(zones, "service"))
+        no_safe_choice = {**zones, "choices": zones["choices"][:2], "default_by_type": {"APPLICATION": None}}
+        self.assertIn('# "fix.svc.timeout" = <number>  (no example in the API)', gen.render_setting(no_safe_choice, "service"))
+        cluster = {s["key"]: s for s in gen.load_snapshot("cluster")["settings"]}
+        self.assertEqual(gen.example_value(cluster["cluster.zones_count"], "cluster", gen.Report()), 3)
+
     def test_example_is_never_the_minimum(self):
         hops = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": None}, "min": 0,
                 "common_values": [{"value": None, "explanation": "No proxy"}, {"value": 1, "explanation": "One CDN"}]}

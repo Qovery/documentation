@@ -389,7 +389,7 @@ def example_value(s, scope, report):
     default, per_type = default_value(s, scope)
     candidates = [s.get("most_chosen")]
     candidates += [c.get("value") for c in s.get("common_values") or []]
-    candidates += [c.get("value") for c in s.get("choices") or []]
+    candidates += [c.get("value") for c in s.get("choices") or [] if not (c.get("caution") or "").strip()]
     candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
     usable = [plain(v) for v in candidates if v is not None and fits(s, plain(v))]
     preferred = [v for v in usable if not has_own_meaning(s, v)]

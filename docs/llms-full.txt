@@ -49142,6 +49142,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.tcp_keepalive_idle_time_seconds */}
+**Learn More:** See [Envoy Gateway TCPKeepalive API Reference](https://gateway.envoyproxy.io/v1.8/api/extension_types/#tcpkeepalive).
+{/* /human:network.gateway_api.tcp_keepalive_idle_time_seconds */}
+
 <a id="network-gateway-api-tcp-keepalive-interval-seconds"></a>
 
 #### network.gateway_api.tcp_keepalive_interval_seconds
@@ -49172,6 +49176,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.tcp_keepalive_interval_seconds */}
+**Learn More:** See [Envoy Gateway TCPKeepalive API Reference](https://gateway.envoyproxy.io/v1.8/api/extension_types/#tcpkeepalive).
+{/* /human:network.gateway_api.tcp_keepalive_interval_seconds */}
 
 <a id="network-gateway-api-http-request-timeout-seconds"></a>
 
@@ -49217,6 +49225,8 @@ resource "qovery_application" "my_application" {
 <Warning>
 This is the maximum time to wait for the complete response, not the time between two reads of the response as on NGINX: a request that takes longer ends with `504 Gateway Timeout`. A service still exposed through NGINX uses [`network.ingress.proxy_read_timeout_seconds`](#network-ingress-proxy-read-timeout-seconds) instead. See [NGINX timeout](https://www.qovery.com/docs/getting-started/troubleshoot/nginx-timeout).
 </Warning>
+
+**Learn More:** See [Envoy Gateway HTTPTimeout API Reference](https://gateway.envoyproxy.io/v1.8/api/extension_types/#httptimeout).
 {/* /human:network.gateway_api.http_request_timeout_seconds */}
 
 <a id="network-gateway-api-http-connection-idle-timeout-seconds"></a>
@@ -49258,6 +49268,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.http_connection_idle_timeout_seconds */}
+**Learn More:** See [Envoy Gateway HTTPTimeout API Reference](https://gateway.envoyproxy.io/v1.8/api/extension_types/#httptimeout).
+{/* /human:network.gateway_api.http_connection_idle_timeout_seconds */}
+
 <a id="network-gateway-api-http-max-stream-duration-seconds"></a>
 
 #### network.gateway_api.http_max_stream_duration_seconds
@@ -49289,6 +49303,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.http_max_stream_duration_seconds */}
+**Learn More:** See the [Envoy timeout documentation](https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts.html#stream-timeouts).
+{/* /human:network.gateway_api.http_max_stream_duration_seconds */}
 
 <a id="network-gateway-api-retry-num-retries"></a>
 
@@ -49333,6 +49351,8 @@ resource "qovery_application" "my_application" {
 <Info>
 Service value takes precedence over cluster value. If this setting is not set at service level, Qovery applies the cluster-level value from `envoy.gateway_api.retry.num_retries` when defined.
 </Info>
+
+**Learn More:** See [Envoy Gateway Retry Documentation](https://gateway.envoyproxy.io/latest/tasks/traffic/retry/).
 {/* /human:network.gateway_api.retry.num_retries */}
 
 <a id="network-gateway-api-retry-retry-on"></a>
@@ -49386,6 +49406,8 @@ resource "qovery_application" "my_application" {
 <Info>
 Service value takes precedence over cluster value. If this setting is not set at service level, Qovery applies the cluster-level value from `envoy.gateway_api.retry.retry_on` when defined.
 </Info>
+
+**Learn More (retry_on values):** See [Envoy Gateway TriggerEnum reference](https://gateway.envoyproxy.io/v1.6/api/extension_types/#triggerenum).
 {/* /human:network.gateway_api.retry.retry_on */}
 
 <a id="network-gateway-api-retry-http-status-codes"></a>
@@ -49424,6 +49446,8 @@ resource "qovery_application" "my_application" {
 <Info>
 Service value takes precedence over cluster value. If this setting is not set at service level, Qovery applies the cluster-level value from `envoy.gateway_api.retry.http_status_codes` when defined.
 </Info>
+
+**Learn More:** See [Envoy Gateway Retry Documentation](https://gateway.envoyproxy.io/latest/tasks/traffic/retry/).
 {/* /human:network.gateway_api.retry.http_status_codes */}
 
 <a id="network-gateway-api-retry-per-try-timeout-seconds"></a>
@@ -49461,6 +49485,8 @@ resource "qovery_application" "my_application" {
 <Info>
 Service value takes precedence over cluster value. If this setting is not set at service level, Qovery applies the cluster-level value from `envoy.gateway_api.retry.per_try_timeout_seconds` when defined.
 </Info>
+
+**Learn More:** See [Envoy Gateway Retry Documentation](https://gateway.envoyproxy.io/latest/tasks/traffic/retry/).
 {/* /human:network.gateway_api.retry.per_try_timeout_seconds */}
 
 ### Restrict access
@@ -49496,6 +49522,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.force_ssl_redirect */}
+**Learn More:** See [Envoy Gateway HTTP Redirect Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/http-redirect/).
+{/* /human:network.gateway_api.force_ssl_redirect */}
+
 <a id="network-gateway-api-whitelist-source-range"></a>
 
 #### network.gateway_api.whitelist_source_range
@@ -49526,6 +49556,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.whitelist_source_range */}
+**Learn More:** See [Envoy Gateway IP Access Restriction Documentation](https://gateway.envoyproxy.io/docs/tasks/security/restrict-ip-access/).
+{/* /human:network.gateway_api.whitelist_source_range */}
+
 <a id="network-gateway-api-denylist-source-range"></a>
 
 #### network.gateway_api.denylist_source_range
@@ -49555,6 +49589,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.denylist_source_range */}
+**Learn More:** See [Envoy Gateway IP Access Restriction Documentation](https://gateway.envoyproxy.io/docs/tasks/security/restrict-ip-access/).
+{/* /human:network.gateway_api.denylist_source_range */}
 
 <a id="network-gateway-api-basic-auth-env-var"></a>
 
@@ -49592,6 +49630,8 @@ resource "qovery_application" "my_application" {
 ```bash
 printf '%s\n' 'MyStrongPassword123!' | htpasswd -ni -s qovery-user
 ```
+
+**Learn More:** See [Envoy Gateway Basic Authentication Documentation](https://gateway.envoyproxy.io/docs/tasks/security/basic-auth/).
 {/* /human:network.gateway_api.basic_auth_env_var */}
 
 ### Rate limits
@@ -49629,6 +49669,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.route_limit_rpm */}
+**Learn More:** See [Envoy Gateway Global Rate Limit Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/global-rate-limit/).
+{/* /human:network.gateway_api.route_limit_rpm */}
+
 <a id="network-gateway-api-route-limit-rps"></a>
 
 #### network.gateway_api.route_limit_rps
@@ -49660,6 +49704,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.route_limit_rps */}
+**Learn More:** See [Envoy Gateway Global Rate Limit Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/global-rate-limit/).
+{/* /human:network.gateway_api.route_limit_rps */}
+
 <a id="network-gateway-api-route-limit-source-cidrs"></a>
 
 #### network.gateway_api.route_limit_source_cidrs
@@ -49690,6 +49738,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.route_limit_source_cidrs */}
+**Learn More:** See [Envoy Gateway Global Rate Limit Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/global-rate-limit/).
+{/* /human:network.gateway_api.route_limit_source_cidrs */}
+
 <a id="network-gateway-api-route-limit-headers"></a>
 
 #### network.gateway_api.route_limit_headers
@@ -49719,6 +49771,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.route_limit_headers */}
+**Learn More:** See [Envoy Gateway Global Rate Limit Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/global-rate-limit/).
+{/* /human:network.gateway_api.route_limit_headers */}
 
 <a id="network-gateway-api-circuit-breaker-max-connections"></a>
 
@@ -49751,6 +49807,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.circuit_breaker.max_connections */}
+**Learn More:** See [Envoy Gateway Circuit Breaker Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/circuit-breaker/).
+{/* /human:network.gateway_api.circuit_breaker.max_connections */}
+
 <a id="network-gateway-api-circuit-breaker-max-pending-requests"></a>
 
 #### network.gateway_api.circuit_breaker.max_pending_requests
@@ -49782,6 +49842,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.circuit_breaker.max_pending_requests */}
+**Learn More:** See [Envoy Gateway Circuit Breaker Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/circuit-breaker/).
+{/* /human:network.gateway_api.circuit_breaker.max_pending_requests */}
+
 <a id="network-gateway-api-circuit-breaker-max-parallel-requests"></a>
 
 #### network.gateway_api.circuit_breaker.max_parallel_requests
@@ -49812,6 +49876,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.circuit_breaker.max_parallel_requests */}
+**Learn More:** See [Envoy Gateway Circuit Breaker Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/circuit-breaker/).
+{/* /human:network.gateway_api.circuit_breaker.max_parallel_requests */}
 
 ### CORS
 
@@ -49846,6 +49914,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.enable_cors */}
+**Learn More:** See [Envoy Gateway CORS Documentation](https://gateway.envoyproxy.io/docs/tasks/security/cors/).
+{/* /human:network.gateway_api.enable_cors */}
+
 <a id="network-gateway-api-cors-allow-origin"></a>
 
 #### network.gateway_api.cors_allow_origin
@@ -49873,6 +49945,10 @@ resource "qovery_application" "my_application" {
 }
 ```
 
+{/* human:network.gateway_api.cors_allow_origin */}
+**Learn More:** See [Envoy Gateway CORS Documentation](https://gateway.envoyproxy.io/docs/tasks/security/cors/).
+{/* /human:network.gateway_api.cors_allow_origin */}
+
 <a id="network-gateway-api-cors-allow-methods"></a>
 
 #### network.gateway_api.cors_allow_methods
@@ -49899,6 +49975,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.cors_allow_methods */}
+**Learn More:** See [Envoy Gateway CORS Documentation](https://gateway.envoyproxy.io/docs/tasks/security/cors/).
+{/* /human:network.gateway_api.cors_allow_methods */}
 
 <a id="network-gateway-api-cors-allow-headers"></a>
 
@@ -49930,6 +50010,10 @@ resource "qovery_application" "my_application" {
   })
 }
 ```
+
+{/* human:network.gateway_api.cors_allow_headers */}
+**Learn More:** See [Envoy Gateway CORS Documentation](https://gateway.envoyproxy.io/docs/tasks/security/cors/).
+{/* /human:network.gateway_api.cors_allow_headers */}
 
 ### Headers, sessions and error pages
 
@@ -50061,6 +50145,8 @@ resource "qovery_application" "my_application" {
   "Strict-Transport-Security": "max-age=31536000"
 }
 ```
+
+**Learn More:** See [Envoy Gateway HTTP Response Header Modifier Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/http-response-headers/).
 {/* /human:network.gateway_api.add_headers */}
 
 <a id="network-gateway-api-proxy-set-headers"></a>
@@ -50101,6 +50187,8 @@ resource "qovery_application" "my_application" {
   "X-Real-IP": "$remote_addr"
 }
 ```
+
+**Learn More:** See [Envoy Gateway HTTP Request Header Modifier Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/http-request-headers/).
 {/* /human:network.gateway_api.proxy_set_headers */}
 
 <a id="network-gateway-api-custom-http-errors"></a>
@@ -50137,6 +50225,8 @@ resource "qovery_application" "my_application" {
 <Info>
 The hardcoded error pages cannot be customized at this time. If you need to customize error pages for your use case, please contact us and we can extend this feature.
 </Info>
+
+**Learn More:** See [Envoy Gateway Response Override Documentation](https://gateway.envoyproxy.io/docs/tasks/traffic/response-override/).
 {/* /human:network.gateway_api.custom_http_errors */}
 
 <a id="network-dns-ndots"></a>
@@ -50161,7 +50251,7 @@ Configures the DNS ndots threshold that determines when Kubernetes appends searc
 - Not set: Kubernetes default
 - `1`: Fewer queries when you mostly call outside domains
 
-**When to use it:** When your service queries an external domain like api.example.com (2 dots) with the default ndots=5, Kubernetes attempts 6 DNS queries before resolving: 1. api.example.com.default.svc.cluster.local ❌ (fails) 2. api.example.com.svc.cluster.local ❌ (fails) 3. api.example.com.cluster.local ❌ (fails) 4. api.example.com.us-east-1.compute.internal ❌ (fails) 5. api.example.com.ec2.internal ❌ (fails) 6. api.example.com ✅ (succeeds)
+**When to use it:** When your service queries an external domain like api.example.com (2 dots) with the default ndots=5, Kubernetes attempts 6 DNS queries before resolving: 1. api.example.com.default.svc.cluster.local (fails) 2. api.example.com.svc.cluster.local (fails) 3. api.example.com.cluster.local (fails) 4. api.example.com.us-east-1.compute.internal (fails) 5. api.example.com.ec2.internal (fails) 6. api.example.com (succeeds)
 
 **Terraform**
 
@@ -50407,6 +50497,8 @@ These settings work together to cover different high-availability strategies. He
     | `deployment.antiaffinity.pod` | `Preferred` |
   </Tab>
 </Tabs>
+
+**Learn More:** See the Kubernetes [`topologySpreadConstraints`](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/) documentation.
 {/* /human:deployment.topology_spread.zone */}
 
 ### Graceful shutdown
@@ -50782,6 +50874,8 @@ resource "qovery_application" "my_application" {
 <Info>
 Setting a custom CPU limit (including `-1` to disable it) requires CPU overcommit to be enabled on the cluster via the `allow_service_cpu_overcommit` cluster advanced setting. This only affects the CPU limit; the RAM limit (`resources.override.limit.ram_in_mib`) remains mandatory and cannot be disabled: a container that exceeds it is OOMKilled, which keeps a single service from exhausting the memory of the node.
 </Info>
+
+**Valid values:** `-1` (disabled) or a positive integer greater than or equal to the service's CPU request
 {/* /human:resources.override.limit.cpu_in_milli */}
 
 <a id="resources-override-limit-ram-in-mib"></a>
@@ -51038,6 +51132,10 @@ resource "qovery_job" "my_job" {
   })
 }
 ```
+
+{/* human:cronjob.concurrency_policy */}
+Any other value fails the deployment.
+{/* /human:cronjob.concurrency_policy */}
 
 <a id="build-settings"></a>
 

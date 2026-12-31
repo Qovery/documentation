@@ -164,6 +164,9 @@ class PageTests(unittest.TestCase):
         self.assertEqual(gen.heading_id("Headers, sessions and error pages"), "headers-sessions-and-error-pages")
         self.assertEqual(gen.heading_id("IAM & Security"), "iam-&-security")
         self.assertEqual(gen.heading_id("Linux/macOS"), "linux/macos")
+        self.assertEqual(gen.heading_id("fix.retry_on ##"), "fix-retry_on")
+        self.assertEqual(gen.heading_id("C#"), "c")
+        self.assertEqual(gen.ids_in("## fix.retry_on ##\n"), {"fix-retry_on"})
         page = FIXTURE_PAGE.read_text().replace('<a id="sizing-the-proxies"></a>\n\n', "")
         self.assertNotIn("sizing-the-proxies", page_ids(page))
 
@@ -188,6 +191,14 @@ class PageTests(unittest.TestCase):
         for page, want in cases.items():
             self.assertEqual(page_ids(page), want, page)
         self.assertEqual(gen.ids_in("~~~\n<a id=\"x\"></a>\n## Code\n~~~\n## Real"), {"real"})
+
+    def test_no_shared_id_on_generated_pages(self):
+        for name, scope, page, snapshot, _ in pages_under_test():
+            with self.subTest(page=name):
+                self.assert_no_shared_id(page, {gen.anchor(s["key"]) for s in snapshot["settings"]})
+        twice = FIXTURE_PAGE.read_text().replace("##### Sizing the proxies", "## Traffic")
+        with self.assertRaisesRegex(AssertionError, "two headings get the same id"):
+            self.assert_no_shared_id(twice, {gen.anchor(s["key"]) for s in fixture_snapshot("cluster")["settings"]})
 
     def test_alias_given_by_a_human_block_is_not_written_again(self):
         page = FIXTURE_PAGE.read_text().replace("Set them in the Console, the API or Terraform.",
@@ -594,7 +605,7 @@ class ServiceTests(unittest.TestCase):
         for scope in gen.SCOPES:
             for s in gen.load_snapshot(scope)["settings"]:
                 value = gen.example_value(s, scope, gen.Report())
-                if value is not None and s["stored_as"] not in ("MAP", "OBJECT", "OBJECT_LIST") and not s.get("secret_fields"):
+                if value is not None and not s.get("secret_fields"):
                     self.assertTrue(gen.fits(s, value), f"{scope} {s['key']} = {value!r}")
 
     def test_example_skips_a_value_with_its_own_meaning(self):

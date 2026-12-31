@@ -445,6 +445,7 @@ def human(block_id, blocks):
 
 def heading_id(heading):
     """The id Mintlify gives a heading of level 2 to 4: lowercase, spaces and dots as dashes, & and / kept."""
+    heading = re.sub(r"(?:^|\s+)#+\s*$", "", heading)
     heading = re.sub(r"[`*]", "", heading).strip().lower()
     return re.sub(r"[^a-z0-9_&/-]", "", re.sub(r"[\s.]+", "-", heading))
 

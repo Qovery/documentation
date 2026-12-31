@@ -25915,7 +25915,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.http_connection_idle_timeout_seconds" = 0
+    "envoy.gateway_api.http_connection_idle_timeout_seconds" = 60
   })
 }
 ```
@@ -25955,7 +25955,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.http_stream_idle_timeout_seconds" = 0
+    # "envoy.gateway_api.http_stream_idle_timeout_seconds" = <number>  (no example in the API)
   })
 }
 ```
@@ -25995,7 +25995,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.http_max_stream_duration_seconds" = 0
+    # "envoy.gateway_api.http_max_stream_duration_seconds" = <number>  (no example in the API)
   })
 }
 ```
@@ -26033,7 +26033,7 @@ Not set: the gateway default of 100 headers. A change applies at the next cluste
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.http_max_request_headers_count" = 100
+    # "envoy.gateway_api.http_max_request_headers_count" = <number>  (no example in the API)
   })
 }
 ```
@@ -26094,7 +26094,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.retry.num_retries" = 2
+    "envoy.gateway_api.retry.num_retries" = 0
   })
 }
 ```
@@ -26147,7 +26147,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.retry.retry_on" = "connect-failure,reset,refused-stream"
+    "envoy.gateway_api.retry.retry_on" = "5xx"
   })
 }
 ```
@@ -26186,7 +26186,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.retry.http_status_codes" = "100"
+    # "envoy.gateway_api.retry.http_status_codes" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -26224,7 +26224,7 @@ After changing this setting, redeploy your applications and services in this clu
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.retry.per_try_timeout_seconds" = 1
+    # "envoy.gateway_api.retry.per_try_timeout_seconds" = <number>  (no example in the API)
   })
 }
 ```
@@ -26301,7 +26301,7 @@ Controls how Envoy Gateway handles escaped slash and backslash sequences in inco
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_api.path.escaped_slashes_action" = "UnescapeAndRedirect"
+    "envoy.gateway_api.path.escaped_slashes_action" = "KeepUnchanged"
   })
 }
 ```
@@ -26346,7 +26346,7 @@ envoy.client_ip_detection.x_forwarded_for.number_trusted_hops and envoy.client_i
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.client_ip_detection.x_forwarded_for.number_trusted_hops" = 0
+    "envoy.client_ip_detection.x_forwarded_for.number_trusted_hops" = 1
   })
 }
 ```
@@ -26479,7 +26479,7 @@ Minimum number of Envoy data-plane replicas managed by Envoy Gateway for horizon
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.hpa.min_number_instances" = 1
+    "envoy.hpa.min_number_instances" = 2
   })
 }
 ```
@@ -26535,7 +26535,7 @@ HPA CPU average utilization threshold for the Envoy data plane managed by Envoy 
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.hpa.cpu_average_utilization_percentage_threshold" = 0
+    # "envoy.hpa.cpu_average_utilization_percentage_threshold" = <number>  (no example in the API)
   })
 }
 ```
@@ -26569,7 +26569,7 @@ HPA memory average utilization threshold for the Envoy data plane managed by Env
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.hpa.memory_average_utilization_percentage_threshold" = 0
+    # "envoy.hpa.memory_average_utilization_percentage_threshold" = <number>  (no example in the API)
   })
 }
 ```
@@ -26601,7 +26601,7 @@ How many copies of the gateway controller run. It carries configuration, not you
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.gateway_controller.replicas" = 1
+    # "envoy.gateway_controller.replicas" = <number>  (no example in the API)
   })
 }
 ```
@@ -26633,7 +26633,7 @@ vCPU request value in millicores assigned to Envoy Gateway pods. This defines th
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.vcpu.request_in_milli_cpu" = 0
+    # "envoy.vcpu.request_in_milli_cpu" = <number>  (no example in the API)
   })
 }
 ```
@@ -26665,7 +26665,7 @@ vCPU limit value in millicores assigned to Envoy Gateway pods. This defines the 
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.vcpu.limit_in_milli_cpu" = 0
+    # "envoy.vcpu.limit_in_milli_cpu" = <number>  (no example in the API)
   })
 }
 ```
@@ -26761,7 +26761,7 @@ CPU request, in millicores, of each Envoy proxy of the cluster's public gateway.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.proxy.vcpu.request_in_milli_cpu" = 100
+    # "envoy.proxy.vcpu.request_in_milli_cpu" = <number>  (no example in the API)
   })
 }
 ```
@@ -26795,7 +26795,7 @@ Memory request, in MiB, of each Envoy proxy of the cluster's public gateway. Mus
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.proxy.memory.request_in_mib" = 256
+    # "envoy.proxy.memory.request_in_mib" = <number>  (no example in the API)
   })
 }
 ```
@@ -26829,7 +26829,7 @@ Memory limit, in MiB, of each Envoy proxy of the cluster's public gateway. A pro
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.proxy.memory.limit_in_mib" = 512
+    # "envoy.proxy.memory.limit_in_mib" = <number>  (no example in the API)
   })
 }
 ```
@@ -26913,7 +26913,7 @@ Changing this setting after the cluster has been deployed, requires manual inter
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.custom_certificate" = { "<key>" = "<value>", "tls_key" = file("tls.key") }
+    # "envoy.custom_certificate" = { "<key>" = "<value>", "tls_key" = file("tls.key") }  (no example in the API)
   })
 }
 ```
@@ -27130,7 +27130,7 @@ List of HTTP status codes for which Envoy Gateway should serve custom error page
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.custom_http_errors" = [100]
+    # "envoy.custom_http_errors" = [<number>]  (no example in the API)
   })
 }
 ```
@@ -27192,7 +27192,7 @@ Specifies the Docker image used for the default backend.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.default_backend.image" = "<value>"
+    # "envoy.default_backend.image" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -27219,7 +27219,7 @@ Defines the image tag used by the default backend.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.default_backend.tag" = "<value>"
+    # "envoy.default_backend.tag" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -27248,7 +27248,7 @@ When customizing the log format, you must include these two Qovery-specific fiel
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "envoy.log_format" = "<value>"
+    # "envoy.log_format" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -27390,7 +27390,7 @@ Deploys Gateway API resources on the cluster if true.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "k8s.deploy_api_gateway" = true
+    # "k8s.deploy_api_gateway" = <true or false>  (no example in the API)
   })
 }
 ```
@@ -27433,7 +27433,7 @@ Makes Gateway API the default routing component.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "k8s.use_api_gateway" = true
+    # "k8s.use_api_gateway" = <true or false>  (no example in the API)
   })
 }
 ```
@@ -27811,7 +27811,7 @@ Sets AWS ALB controller number of replicas. For production clusters, it's recomm
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "aws.eks.alb_controller.replicas" = 2
+    "aws.eks.alb_controller.replicas" = 1
   })
 }
 ```
@@ -28027,7 +28027,7 @@ The Google group whose members can be given access to the cluster with Kubernete
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "gcp.gke.authenticator_security_group" = "<value>"
+    # "gcp.gke.authenticator_security_group" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -28791,7 +28791,7 @@ Maximum retention period (in weeks) for application logs collected by Loki and d
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "loki.log_retention_in_week" = 12
+    "loki.log_retention_in_week" = 4
   })
 }
 ```
@@ -28888,7 +28888,7 @@ Maximum retention days in CloudWatch for EKS logs.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "aws.cloudwatch.eks_logs_retention_days" = 90
+    "aws.cloudwatch.eks_logs_retention_days" = 0
   })
 }
 ```
@@ -28955,7 +28955,7 @@ Set the number of retention days for flow logs. Set to 0 for unlimited retention
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "aws.vpc.flow_logs_retention_days" = 365
+    "aws.vpc.flow_logs_retention_days" = 30
   })
 }
 ```
@@ -29774,7 +29774,7 @@ Defines the cluster sizing profile, which determines the default resource alloca
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "cluster.profile" = "Medium"
+    "cluster.profile" = "Small"
   })
 }
 ```
@@ -30066,7 +30066,7 @@ Allows you to specify an amount in seconds after which images in the default reg
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "registry.image_retention_time" = 31536000
+    "registry.image_retention_time" = 2592000
   })
 }
 ```
@@ -30291,7 +30291,7 @@ Specify the Kubernetes storageClass to be used for storage attached to your cont
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "storageclass.fast_ssd" = "<value>"
+    # "storageclass.fast_ssd" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -30535,7 +30535,7 @@ Lifecycle policy that automatically moves files not accessed for the specified p
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "aws.eks.efs.transition_to_ia" = "AFTER_30_DAYS"
+    "aws.eks.efs.transition_to_ia" = "AFTER_1_DAY"
   })
 }
 ```
@@ -30577,7 +30577,7 @@ Additional configuration to add to CoreDNS. This can be used to customize DNS re
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "dns.coredns.extra_config" = "<value>"
+    # "dns.coredns.extra_config" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -30639,7 +30639,7 @@ Uninstalls NGINX once all the traffic goes through Envoy Gateway.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "k8s.remove_nginx" = true
+    # "k8s.remove_nginx" = <true or false>  (no example in the API)
   })
 }
 ```
@@ -30969,7 +30969,7 @@ If you don't specify custom image repository and tag, ensure your cluster includ
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.default_backend.enabled" = true
+    # "nginx.default_backend.enabled" = <true or false>  (no example in the API)
   })
 }
 ```
@@ -30998,7 +30998,7 @@ Allows to customize NGINX log-format.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.controller.log_format_upstream" = "<value>"
+    # "nginx.controller.log_format_upstream" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -31029,7 +31029,7 @@ Allows to customize NGINX http-snippet configuration. Used for cluster-level NGI
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.controller.http_snippet" = "<value>"
+    # "nginx.controller.http_snippet" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -31062,7 +31062,7 @@ Allows to customize NGINX server-snippet configuration. Used for server-level NG
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.controller.server_snippet" = "<value>"
+    # "nginx.controller.server_snippet" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -31125,7 +31125,7 @@ Allows to customize NGINX limit-req-status-code. Commonly set to 429 (Too Many R
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.controller.limit_request_status_code" = 100
+    # "nginx.controller.limit_request_status_code" = <number>  (no example in the API)
   })
 }
 ```
@@ -31156,7 +31156,7 @@ Allows to customize NGINX custom-http-errors.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.controller.custom_http_errors" = "<value>"
+    # "nginx.controller.custom_http_errors" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -31187,7 +31187,7 @@ Specifies the Docker image repository used for the default_backend.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.default_backend.image_repository" = "<value>"
+    # "nginx.default_backend.image_repository" = "<value>"  (no example in the API)
   })
 }
 ```
@@ -31212,7 +31212,7 @@ Defines the image tag used by default_backend.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "nginx.default_backend.image_tag" = "<value>"
+    # "nginx.default_backend.image_tag" = "<value>"  (no example in the API)
   })
 }
 ```

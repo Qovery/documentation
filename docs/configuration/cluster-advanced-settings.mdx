@@ -873,7 +873,7 @@ resource "qovery_cluster" "my_cluster" {
 {/* human:envoy.gateway_controller.replicas */}
 This is a fixed count: the controller has no autoscaling setting. It does not change how many Envoy proxies carry the traffic, which `envoy.hpa.*` sets.
 
-**Default Value:** `2`. Clusters created from now on get `2` on production clusters and `1` on non-production clusters.
+**Default Value:** `2` on existing clusters. Clusters created from now on get `2` on production clusters and `1` on non-production clusters.
 {/* /human:envoy.gateway_controller.replicas */}
 
 <a id="envoy-vcpu-request-in-milli-cpu"></a>

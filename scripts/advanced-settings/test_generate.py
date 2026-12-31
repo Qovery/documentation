@@ -605,8 +605,16 @@ class ServiceTests(unittest.TestCase):
         self.assertIn('"fix.svc.timeout" = 3', gen.render_setting(zones, "service"))
         no_safe_choice = {**zones, "choices": zones["choices"][:2], "default_by_type": {"APPLICATION": None}}
         self.assertIn('# "fix.svc.timeout" = <number>  (no example in the API)', gen.render_setting(no_safe_choice, "service"))
+        for source in ({"most_chosen": 1}, {"common_values": [{"value": 1, "explanation": ""}]}, {"default_by_type": {"APPLICATION": 1}}):
+            with self.subTest(source=source):
+                rendered = gen.render_setting({**zones, "default_by_type": {"APPLICATION": None}, **source}, "service")
+                self.assertNotIn('"fix.svc.timeout" = 1', rendered)
+                self.assertIn('"fix.svc.timeout" = 3', rendered)
         cluster = {s["key"]: s for s in gen.load_snapshot("cluster")["settings"]}
         self.assertEqual(gen.example_value(cluster["cluster.zones_count"], "cluster", gen.Report()), 3)
+        service = {s["key"]: s for s in gen.load_snapshot("service")["settings"]}
+        strategy = service["deployment.update_strategy.type"]
+        self.assertEqual(gen.example_value({**strategy, "most_chosen": "Recreate"}, "service", gen.Report()), "RollingUpdate")
 
     def test_example_is_never_the_minimum(self):
         hops = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": None}, "min": 0,

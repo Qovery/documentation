@@ -98,11 +98,12 @@ They are absent from every JSON lines record until they are recorded, and their 
 
 ## Values removed from the file
 
-Both formats apply the same rules to `target_id`, `change` and `original_change`:
+Both formats apply the same rules to `target_id`, `target_name`, `change` and `original_change`:
 
 - Invitation ids and links are not exported. On events whose `sub_target_type` is `INVITATION`, `target_id` is absent, and `change` and `original_change` hold no invitation id or link.
-- A value under a key whose name ends in `url`, in any case and at any depth, loses the user name and password before its host, its query string and its fragment: `https://git.example.com/team/repo.git?ref=main#readme` becomes `https://git.example.com/team/repo.git`.
-- When that URL is a Slack webhook URL, it keeps only its scheme and host: `https://hooks.slack.com`.
+- On events whose `target_type` is `WEBHOOK`, every webhook URL (`target_url`, at any depth of `change` and `original_change`) keeps only its scheme and host, whatever the provider: `https://hooks.example.com/notify/team-alerts` becomes `https://hooks.example.com`. On these events, `target_name` keeps no path, port, query string, fragment, user name or password.
+- Any other value under a key whose name ends in `url`, in any case and at any depth, loses the user name and password before its host, its query string and its fragment: `https://git.example.com/team/repo.git?ref=main#readme` becomes `https://git.example.com/team/repo.git`.
+- On any event, a Slack webhook URL under such a key keeps only its scheme and host: `https://hooks.slack.com`.
 
 Everything else is exported as recorded.
 
@@ -165,8 +166,8 @@ The operation is `exportOrganizationEvents`, under **Organization Event** in the
 | Parameter | Required | Value |
 |---|---|---|
 | `format` | Yes | `csv` or `jsonl`. |
-| `fromTimestamp` | No | The start of the range, as a Unix timestamp in seconds (`1764547200`) or with nanosecond precision (`1764547200000000000`), as for the events list. Without it, the export starts at the start of your plan's retention. |
-| `toTimestamp` | No | The end of the range, in the same format. Without it, the export ends 30 seconds before the request (see [Range](#range)). |
+| `fromTimestamp` | No | The start of the range, included, as a Unix timestamp in seconds (`1764547200`) or with nanosecond precision (`1764547200000000000`), as for the events list. Without it, the export starts at the start of your plan's retention. |
+| `toTimestamp` | No | The end of the range, excluded, in the same format. Without it, the export ends 30 seconds before the request (see [Range](#range)). |
 | `eventType`, `targetType`, `targetId`, `subTargetType`, `triggeredBy`, `origin`, `serviceProjectId`, `serviceEnvironmentId` | No | The filters of the events list (`GET /organization/{organizationId}/events`), with the same names and values. |
 
 Any other query parameter is refused with `400` and the code `UNKNOWN_PARAMETER`, including the paging parameters of the events list: `pageSize`, `continueToken` and `stepBackToken`.
@@ -175,7 +176,7 @@ Any other query parameter is refused with `400` and the code `UNKNOWN_PARAMETER`
 
 - The range is bounded by your plan's retention only: there is no 30-day window.
 - A `fromTimestamp` up to 1 hour before the start of retention is accepted, and the export starts at the start of retention. This covers clock differences. A `fromTimestamp` further back is refused with `RANGE_OUTSIDE_RETENTION`.
-- The export ends at `toTimestamp`, or 30 seconds before the request when that is earlier, so that events still being written are left out.
+- The export holds the events from `fromTimestamp`, included, up to its end, excluded. Its end is `toTimestamp`, or 30 seconds before the request when that is earlier, so that events still being written are left out.
 - A `fromTimestamp` that is not before the end of the export is refused with `INVALID_RANGE`. The end of the export is `toTimestamp`, or 30 seconds before the request when `toTimestamp` is absent or later: without `toTimestamp`, a `fromTimestamp` in the last 30 seconds is refused.
 
 ### Response
@@ -190,7 +191,7 @@ Every export is itself recorded in the audit log: an `EXPORT` event on the targe
 
 ### Refusals
 
-A refusal comes before the first byte of the file. A refusal with the status `400`, `422`, `429` or `503` has a problem detail body (`application/problem+json`) with `title`, `status`, `detail` (a message to show, which says what was refused and what to do) and, for the refusals the export makes itself, a `code`. `401`, `403` and `404` keep the API's usual responses.
+A refusal comes before the first byte of the file. A refusal with a `code` (`UNKNOWN_PARAMETER` and `INVALID_RANGE` with `400`, and every `422`, `429` and `503`) has a problem detail body (`application/problem+json`) with `title`, `status`, `detail` (a message to show, which says what was refused and what to do) and `code`. The `400` for a value that cannot be read, `401`, `403` and `404` keep the API's usual responses.
 
 | Status | `code` | When | Also in the body |
 |---|---|---|---|
@@ -201,12 +202,12 @@ A refusal comes before the first byte of the file. A refusal with the status `40
 | `403` | none | You are not an Owner or Admin of the organization, or not a member of it. | |
 | `404` | none | The organization does not exist, or the export is not available for it. | |
 | `422` | `RANGE_OUTSIDE_RETENTION` | `fromTimestamp` is more than 1 hour before the start of retention. | `retention_days`: the days of events your organization keeps. `earliest_from`: the start of retention, the oldest point an export can start from |
-| `422` | `EXPORT_TOO_LARGE` | More events match than one file can hold. Narrow the range or the filters, or start the export at `suggested_from`. | `limit`: the most events one file holds. `suggested_from`: the timestamp of the oldest of the `limit` newest matching events |
+| `422` | `EXPORT_TOO_LARGE` | More events match than one file can hold. Narrow the range or the filters, or start the export at `suggested_from`. | `limit`: the most events one file holds. `suggested_from`: the timestamp of the first matching event past the limit, the (`limit` + 1)th newest, plus 1 microsecond |
 | `429` | `EXPORT_IN_PROGRESS` | An export of this organization is already running. | `retry_after_seconds`, and the `Retry-After` header: the seconds to wait before trying again |
 | `503` | `EXPORT_CAPACITY` | Too many exports are running. | `retry_after_seconds`, and the `Retry-After` header |
 | `503` | `AUDIT_UNAVAILABLE` | The export could not be recorded in the audit log, so nothing was exported. Try again later. | |
 
-`earliest_from` and `suggested_from` are RFC 3339 timestamps. Converted to the `fromTimestamp` format and sent with the same filters, `suggested_from` starts an export of about `limit` events. New codes can appear: handle a `code` you don't know as a refusal.
+`earliest_from` and `suggested_from` are RFC 3339 timestamps. An export from `suggested_from`, with the same filters and the same end, holds at most `limit` events. Convert it to a `fromTimestamp` with nanosecond precision, without rounding it down, and send the same `toTimestamp`: without one, a later request ends later. New codes can appear: handle a `code` you don't know as a refusal.
 
 ### Example
 
@@ -220,7 +221,7 @@ curl --silent --show-error --fail-with-body \
 
 - Exit code `0` and `200`: `events.jsonl` is the complete file.
 - Exit code `0` and `204`: no event matches.
-- Any other exit code: the export failed. On a refusal (exit code `22`), `events.jsonl` holds the response body: the problem detail for `400`, `422`, `429` and `503`, and the API's usual response, if any, for `401`, `403` and `404`. On a download cut midway, `curl` still prints `200`, and `events.jsonl` holds the part that arrived. Delete it in both cases. Check the exit code, not only the status.
+- Any other exit code: the export failed. On a refusal (exit code `22`), `events.jsonl` holds the response body: the problem detail for a refusal with a `code`, and the API's usual response, if any, for the others. On a download cut midway, `curl` still prints `200`, and `events.jsonl` holds the part that arrived. Delete it in both cases. Check the exit code, not only the status.
 
 ### API Policy Tokens
 

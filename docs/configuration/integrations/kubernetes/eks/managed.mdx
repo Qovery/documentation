@@ -270,9 +270,9 @@ The stable node pool uses the shared list of instance types until you give it it
 
 **Set the list**
 
-You set the list through the API: the Console and the Terraform provider don't manage it yet. In [Edit a cluster](/api-reference/clusters/edit-a-cluster), the field is `qovery_node_pools.stable_override.requirements`, in the value of the Karpenter feature. It has the same format as the shared list, `qovery_node_pools.requirements`. Send your other Karpenter settings with their current values.
+You set the list through the API: the Console and the Terraform provider don't manage it yet. In [Edit a cluster](/api-reference/clusters/edit-a-cluster), the field is `qovery_node_pools.stable_override.requirements`, in the value of the Karpenter feature. It has the same format as the shared list, `qovery_node_pools.requirements`.
 
-This example gives the stable node pool smaller instances than the other node pools:
+This example gives the stable node pool smaller instances than the other node pools. It shows only the `qovery_node_pools` part of the cluster's Karpenter settings: send the rest as it is, the other settings of the stable node pool included, because a request that drops them can change them.
 
 ```json
 {
@@ -308,7 +308,11 @@ Qovery refuses a stable list that breaks one of these rules, and the error says 
 
 An instance type counts for what it has left once the node has kept its own share: the kubelet reserve, the eviction threshold and the node agents. A service that requests 8 GiB of memory doesn't fit an instance type with 8 GiB.
 
-Later changes follow the same rules. A larger size for the [Envoy proxies](/configuration/cluster-advanced-settings#envoy-proxies), [NGINX](/configuration/cluster-advanced-settings#nginx-vcpu-request-in-milli-cpu) or [Loki](/configuration/cluster-advanced-settings#loki-single-binary-cpu-request-m), or a higher metrics [resource profile](/configuration/integrations/observability/qovery-observe#resource-profiles), is refused when it no longer fits the stable list.
+Later changes follow the same rules. Qovery refuses these when its components would no longer fit the stable list:
+
+- A larger size for the [Envoy proxies](/configuration/cluster-advanced-settings#envoy-proxies), [NGINX](/configuration/cluster-advanced-settings#nginx-vcpu-request-in-milli-cpu) or [Loki](/configuration/cluster-advanced-settings#loki-single-binary-cpu-request-m).
+- A higher metrics [resource profile](/configuration/integrations/observability/qovery-observe#resource-profiles).
+- Turning off the cronjob node pool, which moves the Thanos compactor to the stable node pool.
 
 While a stable list is set, a service that no longer fits the node pool it runs on is also refused at deployment, before anything reaches the cluster. The error lists the fixes, and the running version keeps serving.
 

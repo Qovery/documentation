@@ -99,7 +99,7 @@ Redeploy your services.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "fix.timeout_seconds" = 120
+    "fix.timeout_seconds" = 60
   })
 }
 ```
@@ -285,7 +285,7 @@ How many NGINX copies run.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "fix.nginx.replicas" = <number>
+    "fix.nginx.replicas" = 1
   })
 }
 ```

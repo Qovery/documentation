@@ -174,6 +174,21 @@ class PageTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("differs: cluster.mdx, first at line 6", out)
 
+    def test_empty_human_block_is_kept(self):
+        page = FIXTURE_PAGE.read_text().replace(
+            "{/* human:topic:traffic.timeouts */}\nTimeouts apply at the next deploy.\n{/* /human:topic:traffic.timeouts */}",
+            "{/* human:topic:traffic.timeouts */}\n{/* /human:topic:traffic.timeouts */}").replace(
+            "{/* human:category:nginx_legacy */}\nThese settings act only on clusters that still route traffic through NGINX.\n",
+            "{/* human:category:nginx_legacy */}\n\n")
+        blocks = gen.read_human_blocks(page)
+        self.assertEqual(blocks["topic:traffic.timeouts"], "")
+        self.assertEqual(blocks["category:nginx_legacy"], "\n")
+        once = render_fixture(page)
+        self.assertEqual(once, page)
+        self.assertIn("{/* human:topic:traffic.timeouts */}\n{/* /human:topic:traffic.timeouts */}", once)
+        self.assertIn("{/* human:category:nginx_legacy */}\n\n{/* /human:category:nginx_legacy */}", once)
+        self.assertEqual(render_fixture(once), once)
+
     def test_page_without_header_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "cluster.mdx"
@@ -416,9 +431,37 @@ class ServiceTests(unittest.TestCase):
         cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
         cert = gen.render_setting(cluster["fix.cert"], "cluster")
         self.assertIn('resource "qovery_cluster" "my_cluster" {', cert)
+
+    def test_example_value_order(self):
+        cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
+        timeout = cluster["fix.timeout_seconds"]
+        self.assertIn('"fix.timeout_seconds" = 90', gen.render_setting({**timeout, "most_chosen": 90}, "cluster"))
+        self.assertIn('"fix.timeout_seconds" = 60', gen.render_setting(timeout, "cluster"))
+        self.assertIn('"fix.timeout_seconds" = 5', gen.render_setting({**timeout, "default": None, "min": 5}, "cluster"))
+        no_min = {**timeout, "default": None, "min": None, "common_values": [{"value": None, "explanation": ""}, {"value": 120, "explanation": ""}]}
+        self.assertIn('"fix.timeout_seconds" = 120', gen.render_setting(no_min, "cluster"))
+        retry = {**cluster["fix.retry_on"], "default": None}
+        self.assertIn('"fix.retry_on" = "connect-failure"', gen.render_setting(retry, "cluster"))
         report = gen.Report()
-        gen.render_setting({**self.settings["fix.svc.helm_only"]}, "service", report)
-        self.assertIn("example placeholder: service fix.svc.helm_only", report.lines)
+        helm = gen.render_setting(self.settings["fix.svc.helm_only"], "service", report)
+        self.assertIn('  advanced_settings_json = jsonencode({\n    # "fix.svc.helm_only" = <number>  (no example in the API)\n  })', helm)
+        self.assertIn("example commented out (no value in the API): service fix.svc.helm_only", report.lines)
+        build = {**self.settings["build.timeout_max_sec"], "default": None, "default_by_type": {}, "min": None}
+        self.assertIn("    # timeout_max_sec = <number>  (no example in the API)", gen.render_setting(build, "service"))
+
+    def test_examples_hold_no_bare_placeholder(self):
+        snapshots = [(scope, fixture_snapshot(scope)) for scope in gen.SCOPES] + [(scope, gen.load_snapshot(scope)) for scope in gen.SCOPES]
+        bare = []
+        for scope, snapshot in snapshots:
+            for s in snapshot["settings"]:
+                for variant in (s, {**s, "most_chosen": None, "default": None, "default_by_type": {}, "min": None, "common_values": [], "choices": []}):
+                    example = gen.terraform_example(variant, scope, gen.Report())
+                    hcl = example.split("```hcl\n", 1)[1].rsplit("\n```", 1)[0]
+                    code_lines = [line for line in hcl.splitlines() if not line.strip().startswith("#")]
+                    unquoted = re.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(code_lines))
+                    if re.search(r"<[^>]*>", unquoted):
+                        bare.append(f"{scope} {s['key']}")
+        self.assertEqual(bare, [])
 
     def test_secret_fields_use_file(self):
         cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}

@@ -82,7 +82,7 @@ ANCHOR_ALIASES = {
         "deployment.topology_spread.zone": ["deployment-topology_spread-zone"],
     },
 }
-HUMAN_RE = re.compile(r"^\{/\* human:([a-z0-9_.:-]+) \*/\}\n(.*?)\n\{/\* /human:\1 \*/\}$", re.M | re.S)
+HUMAN_RE = re.compile(r"^\{/\* human:([a-z0-9_.:-]+) \*/\}\n((?:.*?\n)?)\{/\* /human:\1 \*/\}$", re.M | re.S)
 HUMAN_OPEN_RE = re.compile(r"^\{/\* /?human:", re.M)
 
 KIND_TEXT = {
@@ -364,19 +364,23 @@ def mask_secrets(value, secrets):
 
 
 def example_value(s, scope, report):
+    """The value of the Terraform example, or None when the API gives no value to show."""
     secrets = s.get("secret_fields") or []
     default, per_type = default_value(s, scope)
     candidates = [s.get("most_chosen")]
-    candidates += [c.get("value") for c in s.get("common_values") or []]
-    candidates += [c.get("value") for c in (s.get("choices") or [])[:1]]
     candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
+    candidates.append(s.get("min"))
+    candidates.append(next((c.get("value") for c in s.get("common_values") or [] if c.get("value") is not None), None))
+    candidates += [c.get("value") for c in (s.get("choices") or [])[:1]]
     for v in candidates:
         if v is not None:
             return mask_secrets(plain(v), secrets)
+    stored = s.get("stored_as")
+    if stored in ("NUMBER", "NUMBER_LIST"):
+        return None
     report.add(f"example placeholder: {scope} {s['key']}")
     entry = {"<key>": "<value>", **{f: secret_file(f) for f in secrets}}
-    return {"BOOLEAN": True, "NUMBER": Hcl("<number>"), "TEXT_LIST": ["<value>"], "NUMBER_LIST": [Hcl("<number>")],
-            "MAP": entry, "OBJECT": entry, "OBJECT_LIST": [entry]}.get(s.get("stored_as"), "<value>")
+    return {"BOOLEAN": True, "TEXT_LIST": ["<value>"], "MAP": entry, "OBJECT": entry, "OBJECT_LIST": [entry]}.get(stored, "<value>")
 
 
 def terraform_example(s, scope, report):
@@ -387,15 +391,24 @@ def terraform_example(s, scope, report):
         types = s.get("service_types") or ["APPLICATION"]
         name = SERVICE_TYPES.get(types[0], (None, None, "qovery_application"))[2]
         resource = f'resource "{name}" "my_{name.removeprefix("qovery_")}" {{'
-    if scope == "service" and key.startswith(BUILD_PREFIX):
-        body = ["  build_settings = {", f"    {key[len(BUILD_PREFIX):]} = {hcl_value(value)}", "  }"]
+    build = scope == "service" and key.startswith(BUILD_PREFIX)
+    attribute = key[len(BUILD_PREFIX):] if build else hcl_string(key)
+    if value is None:
+        report.add(f"example commented out (no value in the API): {scope} {key}")
+        number = "[<number>]" if s.get("stored_as") == "NUMBER_LIST" else "<number>"
+        line = f"    # {attribute} = {number}  (no example in the API)"
     else:
-        body = ["  advanced_settings_json = jsonencode({", f"    {hcl_string(key)} = {hcl_value(value)}", "  })"]
+        line = f"    {attribute} = {hcl_value(value)}"
+    if build:
+        body = ["  build_settings = {", line, "  }"]
+    else:
+        body = ["  advanced_settings_json = jsonencode({", line, "  })"]
     return "**Terraform**\n\n" + fence("\n".join([resource, "  # ..."] + body + ["}"]), "hcl")
 
 
 def human(block_id, blocks):
-    return f"{{/* human:{block_id} */}}\n{blocks[block_id]}\n{{/* /human:{block_id} */}}"
+    """The block as it was read: its text ends with a newline unless the block is empty."""
+    return f"{{/* human:{block_id} */}}\n{blocks[block_id]}{{/* /human:{block_id} */}}"
 
 
 def alias_lines(table, block_id):

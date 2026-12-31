@@ -580,12 +580,16 @@ class ServiceTests(unittest.TestCase):
         cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
         timeout = cluster["fix.timeout_seconds"]
         self.assertIn('"fix.timeout_seconds" = 90', gen.render_setting({**timeout, "most_chosen": 90}, "cluster"))
-        self.assertIn('"fix.timeout_seconds" = 60', gen.render_setting(timeout, "cluster"))
-        self.assertIn('"fix.timeout_seconds" = 5', gen.render_setting({**timeout, "default": None, "min": 5}, "cluster"))
-        no_min = {**timeout, "default": None, "min": None, "common_values": [{"value": None, "explanation": ""}, {"value": 120, "explanation": ""}]}
-        self.assertIn('"fix.timeout_seconds" = 120', gen.render_setting(no_min, "cluster"))
-        retry = {**cluster["fix.retry_on"], "default": None}
+        self.assertIn('"fix.timeout_seconds" = 120', gen.render_setting(timeout, "cluster"))
+        null_first = {**timeout, "common_values": [{"value": None, "explanation": ""}, {"value": 300, "explanation": ""}]}
+        self.assertIn('"fix.timeout_seconds" = 300', gen.render_setting(null_first, "cluster"))
+        retry = {**cluster["fix.retry_on"], "default": "5xx"}
         self.assertIn('"fix.retry_on" = "connect-failure"', gen.render_setting(retry, "cluster"))
+        self.assertIn('"fix.timeout_seconds" = 60', gen.render_setting({**timeout, "common_values": []}, "cluster"))
+        report = gen.Report()
+        lowest = gen.render_setting({**timeout, "common_values": [], "default": None, "min": 5}, "cluster", report)
+        self.assertIn('"fix.timeout_seconds" = 5', lowest)
+        self.assertIn("example uses the minimum (no other value in the API): cluster fix.timeout_seconds = 5", report.lines)
         report = gen.Report()
         helm = gen.render_setting(self.settings["fix.svc.helm_only"], "service", report)
         self.assertIn('  advanced_settings_json = jsonencode({\n    # "fix.svc.helm_only" = <number>  (no example in the API)\n  })', helm)
@@ -593,12 +597,21 @@ class ServiceTests(unittest.TestCase):
         build = {**self.settings["build.timeout_max_sec"], "default": None, "default_by_type": {}, "min": None}
         self.assertIn("    # timeout_max_sec = <number>  (no example in the API)", gen.render_setting(build, "service"))
 
+    def test_a_common_value_beats_the_minimum(self):
+        hops = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": None}, "min": 0,
+                "common_values": [{"value": None, "explanation": "No proxy"}, {"value": 1, "explanation": "One CDN"}]}
+        report = gen.Report()
+        self.assertIn('"fix.svc.timeout" = 1', gen.render_setting(hops, "service", report))
+        self.assertFalse([line for line in report.lines if "minimum" in line])
+        codes = {**hops, "stored_as": "COMMA_TEXT", "kind": "STATUS_CODES", "min": 100, "common_values": [{"value": "502,503", "explanation": ""}]}
+        self.assertIn('"fix.svc.timeout" = "502,503"', gen.render_setting(codes, "service"))
+
     def test_example_has_the_setting_shape(self):
         codes = {**self.settings["fix.svc.timeout"], "kind": "STATUS_CODES", "stored_as": "COMMA_TEXT", "min": 100, "max": 599,
                  "default_by_type": {"APPLICATION": None}, "common_values": [], "most_chosen": None}
         self.assertIn('"fix.svc.timeout" = "100"', gen.render_setting(codes, "service"))
         self.assertIn('"fix.svc.timeout" = [100]', gen.render_setting({**codes, "stored_as": "NUMBER_LIST"}, "service"))
-        wrong = {**codes, "most_chosen": 503, "common_values": [{"value": "502,503", "explanation": ""}]}
+        wrong = {**codes, "most_chosen": 503, "common_values": [{"value": 502, "explanation": ""}]}
         self.assertIn('"fix.svc.timeout" = "100"', gen.render_setting(wrong, "service"))
         toggle = {**self.settings["fix.svc.container_first"], "default": None, "default_by_type": {}, "most_chosen": "yes"}
         self.assertIn('"fix.svc.container_first" = true', gen.render_setting(toggle, "service"))
@@ -621,7 +634,7 @@ class ServiceTests(unittest.TestCase):
         empty = {**self.settings["fix.svc.terraform"], "when_empty": "Nothing is added.", "common_values": [{"value": ["a"], "explanation": ""}]}
         self.assertIn('"fix.svc.terraform" = ["a"]', gen.render_setting(empty, "service"))
         self.assertIn('"fix.svc.terraform" = ["<value>"]', gen.render_setting({**empty, "common_values": []}, "service"))
-        kept = {**ttl, "when_zero": ""}
+        kept = {**ttl, "when_zero": "", "common_values": []}
         self.assertIn('"fix.svc.timeout" = 0', gen.render_setting(kept, "service"))
 
     def test_examples_hold_no_bare_placeholder(self):

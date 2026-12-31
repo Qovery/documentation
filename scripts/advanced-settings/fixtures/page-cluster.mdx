@@ -99,7 +99,7 @@ Redeploy your services.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "fix.timeout_seconds" = 60
+    "fix.timeout_seconds" = 120
   })
 }
 ```

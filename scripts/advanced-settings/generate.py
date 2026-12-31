@@ -397,13 +397,15 @@ def example_value(s, scope, report):
     secrets = s.get("secret_fields") or []
     default, per_type = default_value(s, scope)
     candidates = [s.get("most_chosen")]
-    candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
-    candidates.append(min_as_value(s))
     candidates += [c.get("value") for c in s.get("common_values") or []]
     candidates += [c.get("value") for c in s.get("choices") or []]
-    usable = [plain(v) for v in candidates if v is not None and fits(s, plain(v))]
+    candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
+    lowest = min_as_value(s)
+    usable = [plain(v) for v in candidates + [lowest] if v is not None and fits(s, plain(v))]
     preferred = [v for v in usable if not has_own_meaning(s, v)]
     if preferred:
+        if lowest is not None and preferred[0] == plain(lowest) and all(plain(v) != preferred[0] for v in candidates if v is not None):
+            report.add(f"example uses the minimum (no other value in the API): {scope} {s['key']} = {format_value(preferred[0])}")
         return mask_secrets(preferred[0], secrets)
     if usable:
         report.add(f"example skips a value with its own meaning: {scope} {s['key']} = {format_value(usable[0])}")

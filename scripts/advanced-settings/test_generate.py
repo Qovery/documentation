@@ -30,6 +30,8 @@ FIXTURE_ALIASES = {
     },
     "service": {"category:build": ["build-settings"]},
 }
+# Inbound anchors that only a human block brings: remove one once its page holds the block.
+INBOUND_FROM_HUMAN_BLOCKS = {"cluster#k8s-api-pod-access-enabled"}
 
 spec = importlib.util.spec_from_file_location("advanced_settings_generate", HERE / "generate.py")
 gen = importlib.util.module_from_spec(spec)
@@ -67,16 +69,15 @@ def expected_headings(snapshot, blocks):
     return out
 
 
-def slug(heading):
-    heading = re.sub(r"[`*]", "", heading).strip().lower()
-    return re.sub(r"\s+", "-", re.sub(r"[^a-z0-9 _-]", "", heading))
+def headings_text(page_text):
+    """The headings Mintlify gives an id: levels 2 to 4, outside code blocks."""
+    without_fences = re.sub(r"^(`{3,})[^\n]*\n.*?^\1\s*$", "", page_text, flags=re.M | re.S)
+    return re.findall(r"^#{2,4} (.+)$", without_fences, re.M)
 
 
 def page_ids(page_text):
-    ids = re.findall(r'<a id="([^"]+)"></a>', page_text)
-    for block in gen.read_human_blocks(page_text).values():
-        ids += [slug(h) for h in re.findall(r"^#{2,6} (.+)$", block, re.M)]
-    return ids
+    """Every id a browser can land on: explicit ids, and the ids of the headings Mintlify anchors."""
+    return re.findall(r'<a id="([^"]+)"></a>', page_text) + [gen.heading_id(h) for h in headings_text(page_text)]
 
 
 def read_anchor_list(path):
@@ -130,6 +131,50 @@ class PageTests(unittest.TestCase):
                 wanted = [line.split("#", 1)[1] for line in inbound if line.startswith(f"{scope}#")]
                 self.assertTrue(wanted)
                 self.assertEqual([a for a in wanted if a not in ids], [])
+
+    def test_production_aliases_and_inbound_anchors_land_without_human_blocks(self):
+        """Runs on the real snapshots and ANCHOR_ALIASES even while the real pages are still skipped."""
+        inbound = read_anchor_list(HERE / "inbound-anchors.txt")
+        for scope in gen.SCOPES:
+            with self.subTest(scope=scope):
+                snapshot = gen.load_snapshot(scope)
+                page = gen.render_page(scope, snapshot, {})
+                ids = page_ids(page)
+                for aliases in gen.ANCHOR_ALIASES[scope].values():
+                    self.assertEqual([a for a in aliases if a not in ids], [])
+                missing = {f"{scope}#{a}" for a in (line.split("#", 1)[1] for line in inbound if line.startswith(f"{scope}#")) if a not in ids}
+                self.assertEqual(missing, {a for a in INBOUND_FROM_HUMAN_BLOCKS if a.startswith(f"{scope}#")})
+                self.assert_no_shared_id(page, {gen.anchor(s["key"]) for s in snapshot["settings"]})
+
+    def assert_no_shared_id(self, page, key_anchors):
+        """No two elements share an id; a key's own anchor may equal the id of the heading right below it."""
+        explicit = re.findall(r'<a id="([^"]+)"></a>', page)
+        self.assertEqual(sorted({i for i in explicit if explicit.count(i) > 1}), [], "an <a id> is written twice")
+        headings = [gen.heading_id(h) for h in headings_text(page)]
+        self.assertEqual(sorted({i for i in headings if headings.count(i) > 1}), [], "two headings get the same id")
+        aliases = set(explicit) - key_anchors
+        self.assertEqual(sorted(aliases & set(headings)), [], "an alias equals a heading's id")
+        for key_anchor in set(explicit) & set(headings):
+            m = re.search(f'<a id="{key_anchor}"></a>\n\n(?:<a id="[^"]+"></a>\n\n)*#### (.+)', page)
+            self.assertEqual(gen.heading_id(m.group(1)) if m else None, key_anchor)
+
+    def test_heading_below_level_4_is_no_anchor(self):
+        self.assertEqual(page_ids("#### fix.retry_on\n\n##### Sizing the proxies\n"), ["fix-retry_on"])
+        self.assertEqual(gen.heading_id("build.skip_git_submodules"), "build-skip_git_submodules")
+        self.assertEqual(gen.heading_id("NGINX (legacy)"), "nginx-legacy")
+        self.assertEqual(gen.heading_id("Headers, sessions and error pages"), "headers-sessions-and-error-pages")
+        page = FIXTURE_PAGE.read_text().replace('<a id="sizing-the-proxies"></a>\n\n', "")
+        self.assertNotIn("sizing-the-proxies", page_ids(page))
+
+    def test_alias_equal_to_the_heading_id_is_not_written(self):
+        aliases = {**FIXTURE_ALIASES["cluster"], "fix.retry_on": ["fix-retry_on"], "category:security": ["security", "access-control"]}
+        page = gen.render_page("cluster", fixture_snapshot("cluster"), gen.read_human_blocks(FIXTURE_PAGE.read_text()), None, aliases)
+        self.assertNotIn('<a id="fix-retry_on"></a>', page)
+        self.assertNotIn('<a id="security"></a>', page)
+        self.assertIn('<a id="access-control"></a>\n\n## Security', page)
+        ids = page_ids(page)
+        self.assertEqual(ids.count("fix-retry_on"), 1)
+        self.assertEqual(ids.count("security"), 1)
 
     def test_idempotent(self):
         for name, scope, page, snapshot, _ in pages_under_test():
@@ -240,6 +285,27 @@ class RefreshTests(unittest.TestCase):
                 self.assertEqual((Path(target) / "definitions-cluster.json").read_text(), "old cluster\n")
                 self.assertEqual((Path(target) / "definitions-source.json").read_text(), "old source\n")
 
+    def test_refresh_that_fails_to_write_changes_no_file(self):
+        with tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as target:
+            for scope in gen.SCOPES:
+                shutil.copy(FIXTURES / f"definitions-{scope}.json", Path(source) / f"{scope}.json")
+                (Path(source) / f"{scope}.etag").write_text(f'"etag-{scope}"')
+                (Path(target) / f"definitions-{scope}.json").write_text(f"old {scope}\n")
+            (Path(target) / "definitions-source.json").write_text("{}\n")
+            real_write = Path.write_text
+
+            def disk_full(path, *args, **kwargs):
+                if path.name == "definitions-source.json.tmp":
+                    raise OSError(28, "No space left on device")
+                return real_write(path, *args, **kwargs)
+            with mock.patch.object(Path, "write_text", disk_full):
+                with self.assertRaisesRegex(gen.GeneratorError, "No space left on device"):
+                    gen.refresh(source, "test", target)
+            self.assertEqual(sorted(os.listdir(target)), ["definitions-cluster.json", "definitions-service.json", "definitions-source.json"])
+            for scope in gen.SCOPES:
+                self.assertEqual((Path(target) / f"definitions-{scope}.json").read_text(), f"old {scope}\n")
+            self.assertEqual((Path(target) / "definitions-source.json").read_text(), "{}\n")
+
     def test_refresh_reports_a_timeout_while_reading(self):
         class Answer:
             headers = {"ETag": '"e"'}
@@ -306,6 +372,13 @@ class EscapeTests(unittest.TestCase):
         self.assertIn("| Default | Shown below the table |", entry)
         self.assertIn('```text\n{"start_time":"%START_TIME%","method":"%REQ(:METHOD)%"', entry)
 
+    def test_mdx_escape_fences_and_spans(self):
+        self.assertEqual(mdx_escape("```\n~~~\n{x} <y>\n```\nafter {z}"), "```\n~~~\n{x} <y>\n```\nafter \\{z\\}")
+        self.assertEqual(mdx_escape("````\n```\n{x}\n````\n{z}"), "````\n```\n{x}\n````\n\\{z\\}")
+        self.assertEqual(mdx_escape("```\n```yaml\n{x}\n```\n{z}"), "```\n```yaml\n{x}\n```\n\\{z\\}")
+        self.assertEqual(mdx_escape("use `` a`{x}`<b> `` then {y}"), "use `` a`{x}`<b> `` then \\{y\\}")
+        self.assertEqual(mdx_escape("a lone ` then {y}"), "a lone ` then \\{y\\}")
+
     def test_mdx_escape_unchanged(self):
         known = {
             "a {b} <c>": r"a \{b\} &lt;c&gt;",
@@ -347,6 +420,13 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(gen.type_text({"kind": "TEXT_LIST", "stored_as": "COMMA_TEXT"}), "List of texts, written as comma-separated text")
         self.assertEqual(gen.type_text({"kind": "KEY_VALUE", "stored_as": "MAP"}), "Key-value pairs (object)")
 
+    def test_details_equal_to_the_summary_are_written_once(self):
+        nginx = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}["fix.nginx.replicas"]
+        rendered = gen.render_setting({**nginx, "details": "  How many NGINX copies run.\n"}, "cluster")
+        self.assertEqual(rendered.count("How many NGINX copies run."), 1)
+        rendered = gen.render_setting({**nginx, "details": "How many NGINX copies run. At least one."}, "cluster")
+        self.assertIn("How many NGINX copies run.\n\nHow many NGINX copies run. At least one.", rendered)
+
     def test_cluster_default_rows(self):
         settings = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
         nginx = gen.render_setting(settings["fix.nginx.replicas"], "cluster")
@@ -356,7 +436,7 @@ class ValueTests(unittest.TestCase):
         retry = gen.render_setting(settings["fix.retry_on"], "cluster")
         self.assertIn("| Default | `connect-failure` |", retry)
         self.assertIn("| Not set | Envoy's default applies. |", retry)
-        self.assertIn("| Limits | Pattern `^[a-z-]+$` |", retry)
+        self.assertIn("| Limits | Pattern `^[a-z0-9-]+$` |", retry)
         self.assertIn('<span class="badge-aws">AWS</span> <span class="badge-gcp">GCP</span>', retry)
         self.assertIn("| Cluster kinds | `EKS`, `GKE` |", retry)
         self.assertIn("| Requires | [`fix.flag`](#fix-flag) set to `true` |", retry)

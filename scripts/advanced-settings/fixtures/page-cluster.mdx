@@ -35,7 +35,7 @@ When the gateway tries again.
 | --- | --- |
 | Type | One of the choices (text) |
 | Default | `connect-failure` |
-| Limits | Pattern `^[a-z-]+$` |
+| Limits | Pattern `^[a-z0-9-]+$` |
 | Not set | Envoy's default applies. |
 | Cloud providers | <span class="badge-aws">AWS</span> <span class="badge-gcp">GCP</span> |
 | Cluster kinds | `EKS`, `GKE` |
@@ -108,6 +108,8 @@ resource "qovery_cluster" "my_cluster" {
 <Warning>
 Above 99999 the deploy fails.
 </Warning>
+
+<a id="sizing-the-proxies"></a>
 
 ##### Sizing the proxies
 
@@ -205,7 +207,7 @@ Routes traffic through the gateway.
 | --- | --- |
 | Type | On or off, written `"true"` or `"false"` |
 | Default | On for new clusters, off for older ones. |
-| Cloud providers | <span class="badge-scw">Scaleway</span> <span class="badge-azure">Azure</span> |
+| Cloud providers | <span class="badge-aws">AWS</span> <span class="badge-gcp">GCP</span> <span class="badge-scw">Scaleway</span> |
 
 **Terraform**
 

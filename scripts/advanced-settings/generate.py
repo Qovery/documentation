@@ -411,8 +411,15 @@ def human(block_id, blocks):
     return f"{{/* human:{block_id} */}}\n{blocks[block_id]}{{/* /human:{block_id} */}}"
 
 
-def alias_lines(table, block_id):
-    return [f'<a id="{a}"></a>' for a in table.get(block_id, [])]
+def heading_id(heading):
+    """The id Mintlify gives a heading of level 2 to 4: lowercase, with spaces and dots as dashes."""
+    heading = re.sub(r"[`*]", "", heading).strip().lower()
+    return re.sub(r"[^a-z0-9_-]", "", re.sub(r"[\s.]+", "-", heading))
+
+
+def alias_lines(table, block_id, heading=None):
+    own = heading_id(heading) if heading else None
+    return [f'<a id="{a}"></a>' for a in table.get(block_id, []) if a != own]
 
 
 def has_text(s):
@@ -422,7 +429,7 @@ def has_text(s):
 def render_setting(s, scope, report=None):
     report = report or Report()
     out = [f"**{text(s.get('label')) or code(s['key'])}**", text(s.get("summary"))]
-    if s.get("details"):
+    if (s.get("details") or "").strip() not in ("", (s.get("summary") or "").strip()):
         out.append(text(s["details"]))
     table, block = table_rows(s, scope)
     out.append(table)
@@ -497,14 +504,15 @@ def render_page(scope, snapshot, blocks, report=None, aliases=None):
     settings = snapshot.get("settings", [])
     for category in snapshot.get("categories", []):
         cid = category["id"]
-        out += alias_lines(alias_table, f"category:{cid}") + [f"## {text(category['title'])}"]
+        out += alias_lines(alias_table, f"category:{cid}", category["title"]) + [f"## {text(category['title'])}"]
         if f"category:{cid}" in blocks:
             out.append(human(f"category:{cid}", blocks))
         for topic in category.get("topics", []):
             tid = f"{cid}.{topic['id']}"
-            out += alias_lines(alias_table, f"topic:{tid}")
             if topic["title"] != category["title"]:
-                out.append(f"### {text(topic['title'])}")
+                out += alias_lines(alias_table, f"topic:{tid}", topic["title"]) + [f"### {text(topic['title'])}"]
+            else:
+                out += alias_lines(alias_table, f"topic:{tid}")
             if topic.get("description"):
                 out.append(text(topic["description"]))
             if f"topic:{tid}" in blocks:
@@ -515,7 +523,7 @@ def render_page(scope, snapshot, blocks, report=None, aliases=None):
                 if not has_text(s) and f"entry:{key}" not in blocks:
                     report.add(f"left out (no API text): {scope} {key}")
                     continue
-                out += [f'<a id="{anchor(key)}"></a>'] + alias_lines(alias_table, key) + [f"#### {key}"]
+                out += [f'<a id="{anchor(key)}"></a>'] + alias_lines(alias_table, key, key) + [f"#### {key}"]
                 if has_text(s):
                     out.append(render_setting(s, scope, report))
                 else:
@@ -582,12 +590,25 @@ def parse_answer(scope, raw, etag, origin):
     return data
 
 
-def write_snapshot(scope, data, etag, source, snapshot_dir=HERE):
-    snapshot_path(scope, snapshot_dir).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+def write_snapshots(answers, source, snapshot_dir=HERE):
+    """Write every file next to its target first, then swap them in: a failed write leaves the old set whole."""
     sources_path = Path(snapshot_dir) / "definitions-source.json"
     sources = json.loads(sources_path.read_text(encoding="utf-8")) if sources_path.exists() else {}
-    sources[scope] = {"etag": etag.strip(), "source": source}
-    sources_path.write_text(json.dumps(dict(sorted(sources.items())), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    files = {}
+    for scope, (data, etag) in answers.items():
+        files[snapshot_path(scope, snapshot_dir)] = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        sources[scope] = {"etag": etag.strip(), "source": source}
+    files[sources_path] = json.dumps(dict(sorted(sources.items())), indent=2, ensure_ascii=False) + "\n"
+    staged = {path: path.with_name(path.name + ".tmp") for path in files}
+    try:
+        for path, content in files.items():
+            staged[path].write_text(content, encoding="utf-8")
+    except OSError as e:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
+        raise GeneratorError(f"writing the snapshots in {snapshot_dir}: {e.strerror}") from None
+    for path, tmp in staged.items():
+        os.replace(tmp, path)
 
 
 def refresh(source_dir, source, snapshot_dir=HERE):
@@ -616,8 +637,8 @@ def refresh(source_dir, source, snapshot_dir=HERE):
             except OSError as e:
                 raise GeneratorError(f"{origin}: {e.strerror or e}") from None
         answers[scope] = parse_answer(scope, raw, etag, origin), etag
-    for scope, (data, etag) in answers.items():
-        write_snapshot(scope, data, etag, source, snapshot_dir)
+    write_snapshots(answers, source, snapshot_dir)
+    for scope in answers:
         print(f"refreshed definitions-{scope}.json from {source}")
 
 

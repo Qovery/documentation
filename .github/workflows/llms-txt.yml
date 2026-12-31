@@ -10,6 +10,8 @@ on:
       - "docs/sitemap.xml"
       - "scripts/llms/**"
       - "scripts/sitemap/**"
+      - "scripts/advanced-settings/**"
+      - "scripts/lib/**"
       - "docs/api-reference/openapi.yaml"
 
 permissions:
@@ -29,3 +31,5 @@ jobs:
           python-version: "3.12"
       - run: python3 scripts/llms/generate.py --check
       - run: python3 scripts/sitemap/generate.py --check
+      - run: python3 -m unittest discover -s scripts/advanced-settings -p 'test_*.py'
+      - run: python3 scripts/advanced-settings/generate.py --check

@@ -9,9 +9,10 @@ and the human blocks of the page on disk, then writes the whole page:
     QOVERY_API_TOKEN=... python3 scripts/advanced-settings/generate.py --refresh
     python3 scripts/advanced-settings/generate.py --refresh --from <dir> --source "<where it came from>"
 
-A page is generated once it holds the generator's header, which must be its first line after the
-frontmatter; a page without it is skipped. Everything outside human blocks is overwritten. A human block is
-`{/* human:<id> */}` on its own line, its content, then `{/* /human:<id> */}`. Ids:
+A page is generated once it holds the start of the generator's header anywhere; --check then fails
+unless the whole header is its first line after the frontmatter. A page without it is skipped.
+Everything outside human blocks is overwritten. A human block is `{/* human:<id> */}` on its own
+line, its content, then `{/* /human:<id> */}`. Ids:
   intro, outro                    after the header, at the end of the page
   category:<category>             under the category heading
   topic:<category>.<topic>        under the topic heading and its description
@@ -547,8 +548,20 @@ def generate(check, snapshot_dir=HERE, pages=None, aliases=None):
     return 1 if failed else 0
 
 
-def write_snapshot(scope, raw, etag, source, snapshot_dir=HERE):
-    data = json.loads(raw)
+def parse_answer(scope, raw, etag, origin):
+    """The answer as JSON, refused unless it is a definitions answer with an ETag."""
+    try:
+        data = json.loads(raw)
+    except ValueError as e:
+        raise GeneratorError(f"{origin}: the {scope} answer is not JSON ({e})") from None
+    if not (isinstance(data, dict) and isinstance(data.get("categories"), list) and isinstance(data.get("settings"), list)):
+        raise GeneratorError(f"{origin}: the {scope} answer has no categories and settings lists")
+    if not (etag or "").strip():
+        raise GeneratorError(f"{origin}: the {scope} answer has no ETag")
+    return data
+
+
+def write_snapshot(scope, data, etag, source, snapshot_dir=HERE):
     snapshot_path(scope, snapshot_dir).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     sources_path = Path(snapshot_dir) / "definitions-source.json"
     sources = json.loads(sources_path.read_text(encoding="utf-8")) if sources_path.exists() else {}
@@ -560,26 +573,30 @@ def refresh(source_dir, source, snapshot_dir=HERE):
     answers = {}
     for scope in SCOPES:
         if source_dir:
+            origin = f"--from {source_dir}"
             try:
                 raw = (Path(source_dir) / f"{scope}.json").read_bytes()
                 etag = (Path(source_dir) / f"{scope}.etag").read_text(encoding="utf-8")
             except OSError as e:
-                raise GeneratorError(f"--from {source_dir}: {e.strerror}: {e.filename}") from None
+                raise GeneratorError(f"{origin}: {e.strerror}: {e.filename}") from None
         else:
             token = os.environ.get("QOVERY_API_TOKEN")
             if not token:
                 raise GeneratorError("set QOVERY_API_TOKEN, or use --from <dir>")
             req = urllib.request.Request(API.format(scope=scope), headers={"Authorization": f"Token {token}", "Accept": "application/json"})
+            origin = f"GET {req.full_url}"
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
                     raw, etag = r.read(), r.headers.get("ETag", "")
             except urllib.error.HTTPError as e:
-                raise GeneratorError(f"GET {req.full_url}: HTTP {e.code} {e.reason}; check QOVERY_API_TOKEN") from None
+                raise GeneratorError(f"{origin}: HTTP {e.code} {e.reason}; check QOVERY_API_TOKEN") from None
             except urllib.error.URLError as e:
-                raise GeneratorError(f"GET {req.full_url}: {e.reason}") from None
-        answers[scope] = raw, etag
-    for scope, (raw, etag) in answers.items():
-        write_snapshot(scope, raw, etag, source, snapshot_dir)
+                raise GeneratorError(f"{origin}: {e.reason}") from None
+            except OSError as e:
+                raise GeneratorError(f"{origin}: {e.strerror or e}") from None
+        answers[scope] = parse_answer(scope, raw, etag, origin), etag
+    for scope, (data, etag) in answers.items():
+        write_snapshot(scope, data, etag, source, snapshot_dir)
         print(f"refreshed definitions-{scope}.json from {source}")
 
 
@@ -596,7 +613,7 @@ def main(argv=None):
         parser.error("--from needs --refresh and --source")
     try:
         if args.refresh:
-            refresh(args.source_dir, args.source or "api.qovery.com")
+            refresh(args.source_dir, args.source or "api.qovery.com", HERE)
     except GeneratorError as e:
         print(e)
         return 1

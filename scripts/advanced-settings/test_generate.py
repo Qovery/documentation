@@ -206,6 +206,45 @@ class RefreshTests(unittest.TestCase):
             with self.assertRaisesRegex(gen.GeneratorError, "--from .*: No such file or directory"):
                 gen.refresh(target, "q-core test", target)
 
+    def test_refresh_with_a_bad_answer_changes_no_file(self):
+        for name, json_text, etag in [("invalid service.json", "{not json", '"e"'),
+                                      ("service.json of another shape", "[1, 2]", '"e"'),
+                                      ("empty service.etag", (FIXTURES / "definitions-service.json").read_text(), "\n")]:
+            with self.subTest(name), tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as target:
+                shutil.copy(FIXTURES / "definitions-cluster.json", Path(source) / "cluster.json")
+                (Path(source) / "cluster.etag").write_text('"etag-cluster"')
+                (Path(source) / "service.json").write_text(json_text)
+                (Path(source) / "service.etag").write_text(etag)
+                (Path(target) / "definitions-cluster.json").write_text("old cluster\n")
+                (Path(target) / "definitions-source.json").write_text("old source\n")
+                with mock.patch.object(gen, "HERE", Path(target)):
+                    code, out = run_quietly(gen.main, ["--refresh", "--from", source, "--source", "test"])
+                self.assertEqual(code, 1)
+                self.assertIn("the service answer", out)
+                self.assertEqual(sorted(os.listdir(target)), ["definitions-cluster.json", "definitions-source.json"])
+                self.assertEqual((Path(target) / "definitions-cluster.json").read_text(), "old cluster\n")
+                self.assertEqual((Path(target) / "definitions-source.json").read_text(), "old source\n")
+
+    def test_refresh_reports_a_timeout_while_reading(self):
+        class Answer:
+            headers = {"ETag": '"e"'}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                raise TimeoutError("timed out")
+        with tempfile.TemporaryDirectory() as target, \
+                mock.patch.dict(os.environ, {"QOVERY_API_TOKEN": "secret-token-value"}), \
+                mock.patch.object(gen.urllib.request, "urlopen", lambda req, timeout: Answer()):
+            with self.assertRaises(gen.GeneratorError) as raised:
+                gen.refresh(None, "api.qovery.com", target)
+            self.assertEqual(str(raised.exception), f"GET {gen.API.format(scope='cluster')}: timed out")
+            self.assertEqual(os.listdir(target), [])
+
     def test_refresh_reports_an_http_error_without_the_token(self):
         def refuse(req, timeout):
             raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)

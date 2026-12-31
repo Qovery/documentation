@@ -21,6 +21,7 @@ line, its content, then `{/* /human:<id> */}`. Ids:
 Run scripts/llms/generate.py after a page changed.
 """
 import argparse
+import http.client
 import json
 import os
 import re
@@ -54,6 +55,7 @@ PAGES = {
     },
 }
 # Anchors that links outside the generated entries still use, by the human-block id of the place they land on.
+# One that a heading or a human block already gives is not written again.
 ANCHOR_ALIASES = {
     "cluster": {
         "intro": ["configuring-cluster-advanced-settings", "via-terraform"],
@@ -66,20 +68,12 @@ ANCHOR_ALIASES = {
         "topic:compute_and_cost.nodes": ["cluster-sizing"],
         "topic:compute_and_cost.container_images": ["image-registry"],
         "topic:compute_and_cost.cluster_dns": ["dns"],
-        "aws.ecr.enable_pull_through_cache": ["aws-ecr-enable_pull_through_cache"],
-        "aws.eks.enable_efs_addon": ["aws-eks-enable_efs_addon"],
-        "envoy.enable_post_quantum_key_exchange": ["envoy-enable_post_quantum_key_exchange"],
-        "envoy.gateway_api.http_stream_idle_timeout_seconds": ["envoy-gateway_api-http_stream_idle_timeout_seconds"],
-        "k8s.deploy_api_gateway": ["k8s-deploy_api_gateway"],
-        "k8s.use_api_gateway": ["k8s-use_api_gateway"],
     },
     "service": {
         "intro": ["accessing-advanced-settings"],
         "category:traffic": ["network-settings", "network-gateway-api"],
         "category:reliability": ["deployment-settings"],
         "category:build": ["build-settings"],
-        "build.skip_git_submodules": ["build-skip_git_submodules"],
-        "deployment.topology_spread.zone": ["deployment-topology_spread-zone"],
     },
 }
 HUMAN_RE = re.compile(r"^\{/\* human:([a-z0-9_.:-]+) \*/\}\n((?:.*?\n)?)\{/\* /human:\1 \*/\}$", re.M | re.S)
@@ -363,18 +357,56 @@ def mask_secrets(value, secrets):
     return value
 
 
+def is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def fits(s, v):
+    """Whether v has the shape the setting stores, so the example never shows a number for a text."""
+    shapes = {
+        "BOOLEAN": lambda: isinstance(v, bool),
+        "NUMBER": lambda: is_number(v),
+        "TEXT": lambda: isinstance(v, str), "COMMA_TEXT": lambda: isinstance(v, str), "BOOLEAN_TEXT": lambda: isinstance(v, str),
+        "TEXT_LIST": lambda: isinstance(v, list) and all(isinstance(x, str) for x in v),
+        "NUMBER_LIST": lambda: isinstance(v, list) and all(is_number(x) for x in v),
+        "MAP": lambda: isinstance(v, dict), "OBJECT": lambda: isinstance(v, dict),
+        "OBJECT_LIST": lambda: isinstance(v, list) and all(isinstance(x, dict) for x in v),
+    }
+    return shapes.get(s.get("stored_as"), lambda: True)()
+
+
+def has_own_meaning(s, v):
+    """Whether v is a value the API explains apart (0, empty, a special value), a poor example."""
+    if is_number(v) and v == 0 and (s.get("when_zero") or "").strip():
+        return True
+    if v in ("", [], {}) and (s.get("when_empty") or "").strip():
+        return True
+    return any(plain(v) == plain(sv.get("value")) for sv in s.get("special_values") or [])
+
+
+def min_as_value(s):
+    """min holds for each entry of a list: the example shows it in the setting's own shape."""
+    low = s.get("min")
+    if low is None:
+        return None
+    return {"NUMBER": low, "NUMBER_LIST": [low], "COMMA_TEXT": format_value(low), "TEXT_LIST": [format_value(low)]}.get(s.get("stored_as"))
+
+
 def example_value(s, scope, report):
     """The value of the Terraform example, or None when the API gives no value to show."""
     secrets = s.get("secret_fields") or []
     default, per_type = default_value(s, scope)
     candidates = [s.get("most_chosen")]
     candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
-    candidates.append(s.get("min"))
-    candidates.append(next((c.get("value") for c in s.get("common_values") or [] if c.get("value") is not None), None))
-    candidates += [c.get("value") for c in (s.get("choices") or [])[:1]]
-    for v in candidates:
-        if v is not None:
-            return mask_secrets(plain(v), secrets)
+    candidates.append(min_as_value(s))
+    candidates += [c.get("value") for c in s.get("common_values") or []]
+    candidates += [c.get("value") for c in s.get("choices") or []]
+    usable = [plain(v) for v in candidates if v is not None and fits(s, plain(v))]
+    preferred = [v for v in usable if not has_own_meaning(s, v)]
+    if preferred:
+        return mask_secrets(preferred[0], secrets)
+    if usable:
+        report.add(f"example skips a value with its own meaning: {scope} {s['key']} = {format_value(usable[0])}")
     stored = s.get("stored_as")
     if stored in ("NUMBER", "NUMBER_LIST"):
         return None
@@ -412,14 +444,35 @@ def human(block_id, blocks):
 
 
 def heading_id(heading):
-    """The id Mintlify gives a heading of level 2 to 4: lowercase, with spaces and dots as dashes."""
+    """The id Mintlify gives a heading of level 2 to 4: lowercase, spaces and dots as dashes, & and / kept."""
     heading = re.sub(r"[`*]", "", heading).strip().lower()
-    return re.sub(r"[^a-z0-9_-]", "", re.sub(r"[\s.]+", "-", heading))
+    return re.sub(r"[^a-z0-9_&/-]", "", re.sub(r"[\s.]+", "-", heading))
 
 
-def alias_lines(table, block_id, heading=None):
+def outside_code(page_text):
+    """The lines outside fenced code blocks. A fence closes on its own character, at least as long, with no info string."""
+    out, fence = [], None
+    for line in page_text.splitlines():
+        m = re.match(r"\s*(`{3,}|~{3,})(.*)$", line)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+                fence = None
+        elif m:
+            fence = m.group(1)
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def ids_in(block):
+    """The ids a human block gives: its <a id> and its headings of level 2 to 4, outside code blocks."""
+    block = outside_code(block)
+    return set(re.findall(r'<a id="([^"]+)"></a>', block)) | {heading_id(h) for h in re.findall(r"^#{2,4} (.+)$", block, re.M)}
+
+
+def alias_lines(table, block_id, heading=None, taken=frozenset()):
     own = heading_id(heading) if heading else None
-    return [f'<a id="{a}"></a>' for a in table.get(block_id, []) if a != own]
+    return [f'<a id="{a}"></a>' for a in table.get(block_id, []) if a != own and a not in taken]
 
 
 def has_text(s):
@@ -498,21 +551,22 @@ def render_page(scope, snapshot, blocks, report=None, aliases=None):
     check_human_blocks(scope, snapshot, blocks, alias_table)
     page = PAGES[scope]
     out = [f'---\ntitle: "{page["title"]}"\ndescription: "{page["description"]}"\n---', HEADER.format(scope=scope)]
-    out += alias_lines(alias_table, "intro")
+    taken = set().union(*map(ids_in, blocks.values()))
+    out += alias_lines(alias_table, "intro", taken=taken)
     if "intro" in blocks:
         out.append(human("intro", blocks))
     settings = snapshot.get("settings", [])
     for category in snapshot.get("categories", []):
         cid = category["id"]
-        out += alias_lines(alias_table, f"category:{cid}", category["title"]) + [f"## {text(category['title'])}"]
+        out += alias_lines(alias_table, f"category:{cid}", category["title"], taken) + [f"## {text(category['title'])}"]
         if f"category:{cid}" in blocks:
             out.append(human(f"category:{cid}", blocks))
         for topic in category.get("topics", []):
             tid = f"{cid}.{topic['id']}"
             if topic["title"] != category["title"]:
-                out += alias_lines(alias_table, f"topic:{tid}", topic["title"]) + [f"### {text(topic['title'])}"]
+                out += alias_lines(alias_table, f"topic:{tid}", topic["title"], taken) + [f"### {text(topic['title'])}"]
             else:
-                out += alias_lines(alias_table, f"topic:{tid}")
+                out += alias_lines(alias_table, f"topic:{tid}", taken=taken)
             if topic.get("description"):
                 out.append(text(topic["description"]))
             if f"topic:{tid}" in blocks:
@@ -523,7 +577,7 @@ def render_page(scope, snapshot, blocks, report=None, aliases=None):
                 if not has_text(s) and f"entry:{key}" not in blocks:
                     report.add(f"left out (no API text): {scope} {key}")
                     continue
-                out += [f'<a id="{anchor(key)}"></a>'] + alias_lines(alias_table, key, key) + [f"#### {key}"]
+                out += [f'<a id="{anchor(key)}"></a>'] + alias_lines(alias_table, key, key, taken) + [f"#### {key}"]
                 if has_text(s):
                     out.append(render_setting(s, scope, report))
                 else:
@@ -634,8 +688,8 @@ def refresh(source_dir, source, snapshot_dir=HERE):
                 raise GeneratorError(f"{origin}: HTTP {e.code} {e.reason}; check QOVERY_API_TOKEN") from None
             except urllib.error.URLError as e:
                 raise GeneratorError(f"{origin}: {e.reason}") from None
-            except OSError as e:
-                raise GeneratorError(f"{origin}: {e.strerror or e}") from None
+            except (OSError, http.client.HTTPException) as e:
+                raise GeneratorError(f"{origin}: {getattr(e, 'strerror', None) or str(e) or type(e).__name__}") from None
         answers[scope] = parse_answer(scope, raw, etag, origin), etag
     write_snapshots(answers, source, snapshot_dir)
     for scope in answers:

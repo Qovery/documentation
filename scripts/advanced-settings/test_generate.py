@@ -7,6 +7,7 @@ Tests on pages run on the fixture page and on each real page that carries the ge
 """
 import contextlib
 import importlib.util
+import http.client
 import io
 import json
 import os
@@ -49,8 +50,7 @@ def render_fixture(page_text, scope="cluster", report=None):
 
 
 def without_human_blocks_and_fences(page_text):
-    page_text = gen.HUMAN_RE.sub("", page_text)
-    return re.sub(r"^(`{3,})[^\n]*\n.*?^\1\s*$", "", page_text, flags=re.M | re.S)
+    return gen.outside_code(gen.HUMAN_RE.sub("", page_text))
 
 
 def headings(page_text):
@@ -71,8 +71,7 @@ def expected_headings(snapshot, blocks):
 
 def headings_text(page_text):
     """The headings Mintlify gives an id: levels 2 to 4, outside code blocks."""
-    without_fences = re.sub(r"^(`{3,})[^\n]*\n.*?^\1\s*$", "", page_text, flags=re.M | re.S)
-    return re.findall(r"^#{2,4} (.+)$", without_fences, re.M)
+    return re.findall(r"^#{2,4} (.+)$", gen.outside_code(page_text), re.M)
 
 
 def page_ids(page_text):
@@ -163,6 +162,8 @@ class PageTests(unittest.TestCase):
         self.assertEqual(gen.heading_id("build.skip_git_submodules"), "build-skip_git_submodules")
         self.assertEqual(gen.heading_id("NGINX (legacy)"), "nginx-legacy")
         self.assertEqual(gen.heading_id("Headers, sessions and error pages"), "headers-sessions-and-error-pages")
+        self.assertEqual(gen.heading_id("IAM & Security"), "iam-&-security")
+        self.assertEqual(gen.heading_id("Linux/macOS"), "linux/macos")
         page = FIXTURE_PAGE.read_text().replace('<a id="sizing-the-proxies"></a>\n\n', "")
         self.assertNotIn("sizing-the-proxies", page_ids(page))
 
@@ -175,6 +176,30 @@ class PageTests(unittest.TestCase):
         ids = page_ids(page)
         self.assertEqual(ids.count("fix-retry_on"), 1)
         self.assertEqual(ids.count("security"), 1)
+
+    def test_headings_in_code_blocks_are_no_anchors(self):
+        cases = {
+            "~~~\n## In tilde code\n~~~\n## After": ["after"],
+            "```\n## In code\n````\n## After": ["after"],
+            "````\n## In code\n```\n## Still code\n````\n## After": ["after"],
+            "```\n## In code\n```yaml\n## Still code\n```\n## After": ["after"],
+            "```\n~~~\n## Still code\n```\n## After": ["after"],
+        }
+        for page, want in cases.items():
+            self.assertEqual(page_ids(page), want, page)
+        self.assertEqual(gen.ids_in("~~~\n<a id=\"x\"></a>\n## Code\n~~~\n## Real"), {"real"})
+
+    def test_alias_given_by_a_human_block_is_not_written_again(self):
+        page = FIXTURE_PAGE.read_text().replace("Set them in the Console, the API or Terraform.",
+                                                'Set them in the Console or the API.\n\n<a id="via-terraform"></a>\n\nWith Terraform, too.')
+        aliases = {**FIXTURE_ALIASES["cluster"], "intro": ["configuring-cluster-advanced-settings", "via-terraform", "other-intro"]}
+        out = gen.render_page("cluster", fixture_snapshot("cluster"), gen.read_human_blocks(page), None, aliases)
+        header_end = out.index("{/* human:intro */}")
+        self.assertNotIn("via-terraform", out[:header_end])
+        self.assertNotIn("configuring-cluster-advanced-settings", out[:header_end])
+        self.assertIn('<a id="other-intro"></a>\n\n{/* human:intro */}', out)
+        ids = page_ids(out)
+        self.assertEqual((ids.count("via-terraform"), ids.count("configuring-cluster-advanced-settings")), (1, 1))
 
     def test_idempotent(self):
         for name, scope, page, snapshot, _ in pages_under_test():
@@ -306,6 +331,27 @@ class RefreshTests(unittest.TestCase):
                 self.assertEqual((Path(target) / f"definitions-{scope}.json").read_text(), f"old {scope}\n")
             self.assertEqual((Path(target) / "definitions-source.json").read_text(), "{}\n")
 
+    def test_refresh_reports_an_incomplete_read(self):
+        class Answer:
+            headers = {"ETag": '"e"'}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                raise http.client.IncompleteRead(b"{", 100)
+        with tempfile.TemporaryDirectory() as target, \
+                mock.patch.dict(os.environ, {"QOVERY_API_TOKEN": "secret-token-value"}), \
+                mock.patch.object(gen.urllib.request, "urlopen", lambda req, timeout: Answer()):
+            with self.assertRaises(gen.GeneratorError) as raised:
+                gen.refresh(None, "api.qovery.com", target)
+            self.assertEqual(str(raised.exception), f"GET {gen.API.format(scope='cluster')}: IncompleteRead(1 bytes read, 100 more expected)")
+            self.assertNotIn("secret-token-value", str(raised.exception))
+            self.assertEqual(os.listdir(target), [])
+
     def test_refresh_reports_a_timeout_while_reading(self):
         class Answer:
             headers = {"ETag": '"e"'}
@@ -420,6 +466,13 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(gen.type_text({"kind": "TEXT_LIST", "stored_as": "COMMA_TEXT"}), "List of texts, written as comma-separated text")
         self.assertEqual(gen.type_text({"kind": "KEY_VALUE", "stored_as": "MAP"}), "Key-value pairs (object)")
 
+    def test_a_list_in_an_api_text_stays_a_list(self):
+        nginx = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}["fix.nginx.replicas"]
+        rendered = gen.render_setting({**nginx, "impact": [{"type": "DOWNTIME", "text": "- First <a>.\n- Second {b}."}],
+                                       "details": "Before.\n\n- one\n- two"}, "cluster")
+        self.assertIn("<Warning>\n- First &lt;a&gt;.\n- Second \\{b\\}.\n</Warning>", rendered)
+        self.assertIn("Before.\n\n- one\n- two", rendered)
+
     def test_details_equal_to_the_summary_are_written_once(self):
         nginx = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}["fix.nginx.replicas"]
         rendered = gen.render_setting({**nginx, "details": "  How many NGINX copies run.\n"}, "cluster")
@@ -529,6 +582,37 @@ class ServiceTests(unittest.TestCase):
         build = {**self.settings["build.timeout_max_sec"], "default": None, "default_by_type": {}, "min": None}
         self.assertIn("    # timeout_max_sec = <number>  (no example in the API)", gen.render_setting(build, "service"))
 
+    def test_example_has_the_setting_shape(self):
+        codes = {**self.settings["fix.svc.timeout"], "kind": "STATUS_CODES", "stored_as": "COMMA_TEXT", "min": 100, "max": 599,
+                 "default_by_type": {"APPLICATION": None}, "common_values": [], "most_chosen": None}
+        self.assertIn('"fix.svc.timeout" = "100"', gen.render_setting(codes, "service"))
+        self.assertIn('"fix.svc.timeout" = [100]', gen.render_setting({**codes, "stored_as": "NUMBER_LIST"}, "service"))
+        wrong = {**codes, "most_chosen": 503, "common_values": [{"value": "502,503", "explanation": ""}]}
+        self.assertIn('"fix.svc.timeout" = "100"', gen.render_setting(wrong, "service"))
+        toggle = {**self.settings["fix.svc.container_first"], "default": None, "default_by_type": {}, "most_chosen": "yes"}
+        self.assertIn('"fix.svc.container_first" = true', gen.render_setting(toggle, "service"))
+        for scope in gen.SCOPES:
+            for s in gen.load_snapshot(scope)["settings"]:
+                value = gen.example_value(s, scope, gen.Report())
+                if value is not None and s["stored_as"] not in ("MAP", "OBJECT", "OBJECT_LIST") and not s.get("secret_fields"):
+                    self.assertTrue(gen.fits(s, value), f"{scope} {s['key']} = {value!r}")
+
+    def test_example_skips_a_value_with_its_own_meaning(self):
+        ttl = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": None}, "min": 0, "when_zero": "Deleted at once",
+               "common_values": [{"value": None, "explanation": "Keep it"}, {"value": 3600, "explanation": "An hour"}]}
+        self.assertIn('"fix.svc.timeout" = 3600', gen.render_setting(ttl, "service"))
+        report = gen.Report()
+        only_zero = {**ttl, "common_values": []}
+        self.assertIn('# "fix.svc.timeout" = <number>  (no example in the API)', gen.render_setting(only_zero, "service", report))
+        self.assertIn("example skips a value with its own meaning: service fix.svc.timeout = 0", report.lines)
+        special = {**ttl, "when_zero": "", "min": -1, "special_values": [{"value": -1, "meaning": "No limit"}]}
+        self.assertIn('"fix.svc.timeout" = 3600', gen.render_setting(special, "service"))
+        empty = {**self.settings["fix.svc.terraform"], "when_empty": "Nothing is added.", "common_values": [{"value": ["a"], "explanation": ""}]}
+        self.assertIn('"fix.svc.terraform" = ["a"]', gen.render_setting(empty, "service"))
+        self.assertIn('"fix.svc.terraform" = ["<value>"]', gen.render_setting({**empty, "common_values": []}, "service"))
+        kept = {**ttl, "when_zero": ""}
+        self.assertIn('"fix.svc.timeout" = 0', gen.render_setting(kept, "service"))
+
     def test_examples_hold_no_bare_placeholder(self):
         snapshots = [(scope, fixture_snapshot(scope)) for scope in gen.SCOPES] + [(scope, gen.load_snapshot(scope)) for scope in gen.SCOPES]
         bare = []
@@ -550,7 +634,7 @@ class ServiceTests(unittest.TestCase):
         self.assertNotIn("tls_crt", cert)
         marked = {**cluster["fix.cert"], "secret_fields": ["tls_crt", "tls_key"]}
         self.assertIn('{ "<key>" = "<value>", "tls_crt" = file("tls.crt"), "tls_key" = file("tls.key") }', gen.render_setting(marked, "cluster"))
-        secret = {**self.settings["fix.svc.container_first"], "kind": "KEY_VALUE", "most_chosen": {"user": "me", "password": "x"}, "secret_fields": ["password"]}
+        secret = {**self.settings["fix.svc.container_first"], "kind": "KEY_VALUE", "stored_as": "MAP", "most_chosen": {"user": "me", "password": "x"}, "secret_fields": ["password"]}
         self.assertIn('{ "user" = "me", "password" = file("password") }', gen.render_setting(secret, "service"))
         listed = {**cluster["fix.cert"], "kind": "CERTIFICATE_LIST", "stored_as": "OBJECT_LIST", "secret_fields": ["ca_crt"],
                   "most_chosen": [{"name": "a", "ca_crt": "-----BEGIN-----"}, {"name": "b", "ca_crt": "-----BEGIN-----"}]}

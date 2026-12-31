@@ -26608,6 +26608,8 @@ resource "qovery_cluster" "my_cluster" {
 
 {/* human:envoy.gateway_controller.replicas */}
 This is a fixed count: the controller has no autoscaling setting. It does not change how many Envoy proxies carry the traffic, which `envoy.hpa.*` sets.
+
+**Default Value:** `2`. Clusters created from now on get `2` on production clusters and `1` on non-production clusters.
 {/* /human:envoy.gateway_controller.replicas */}
 
 <a id="envoy-vcpu-request-in-milli-cpu"></a>
@@ -27404,6 +27406,8 @@ resource "qovery_cluster" "my_cluster" {
   - It will allow you to access your service using a dedicated service URL
     pointing to the Gateway API controller instead of Ingress NGINX controller.
 </Warning>
+
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
 {/* /human:k8s.deploy_api_gateway */}
 
 <a id="k8s-use-api-gateway"></a>
@@ -27442,6 +27446,8 @@ resource "qovery_cluster" "my_cluster" {
 <Warning>
 On clusters where [`k8s.remove_nginx`](#k8s-remove-nginx) is `true`, which includes every new cluster, NGINX is scaled to 0, unlike what the warning above says. Turning this setting off on such a cluster exposes services through an NGINX controller that runs no replica: services exposed through Ingress NGINX lose their route.
 </Warning>
+
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`.
 {/* /human:k8s.use_api_gateway */}
 
 <a id="k8s-gateway-load-balancer-ip-allocation-ids"></a>
@@ -30656,6 +30662,8 @@ Qovery does not refuse the setting while the Gateway API is off.
 <Warning>
 Services still exposed through Ingress NGINX lose their route as soon as the setting is `true`. Move every service to the Gateway API first.
 </Warning>
+
+**Default Value:** `false` on existing clusters. Clusters created from now on get `true`, together with `true` for `k8s.deploy_api_gateway` and `k8s.use_api_gateway`.
 {/* /human:k8s.remove_nginx */}
 
 <a id="nginx-vcpu-request-in-milli-cpu"></a>

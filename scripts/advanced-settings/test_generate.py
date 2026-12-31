@@ -415,13 +415,46 @@ class ServiceTests(unittest.TestCase):
         self.assertNotIn("advanced_settings_json", build)
         cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
         cert = gen.render_setting(cluster["fix.cert"], "cluster")
-        self.assertIn('"fix.cert" = { "tls_crt" = file("tls.crt"), "tls_key" = file("tls.key") }', cert)
-        secret = {**self.settings["fix.svc.container_first"], "kind": "KEY_VALUE", "most_chosen": {"user": "me", "password": "x"}, "secret_fields": ["password"]}
-        self.assertIn('{ "user" = "me", "password" = file("password") }', gen.render_setting(secret, "service"))
         self.assertIn('resource "qovery_cluster" "my_cluster" {', cert)
         report = gen.Report()
         gen.render_setting({**self.settings["fix.svc.helm_only"]}, "service", report)
         self.assertIn("example placeholder: service fix.svc.helm_only", report.lines)
+
+    def test_secret_fields_use_file(self):
+        cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
+        cert = gen.render_setting(cluster["fix.cert"], "cluster")
+        self.assertIn('"fix.cert" = { "<key>" = "<value>", "tls_key" = file("tls.key") }', cert)
+        self.assertNotIn("tls_crt", cert)
+        marked = {**cluster["fix.cert"], "secret_fields": ["tls_crt", "tls_key"]}
+        self.assertIn('{ "<key>" = "<value>", "tls_crt" = file("tls.crt"), "tls_key" = file("tls.key") }', gen.render_setting(marked, "cluster"))
+        secret = {**self.settings["fix.svc.container_first"], "kind": "KEY_VALUE", "most_chosen": {"user": "me", "password": "x"}, "secret_fields": ["password"]}
+        self.assertIn('{ "user" = "me", "password" = file("password") }', gen.render_setting(secret, "service"))
+        listed = {**cluster["fix.cert"], "kind": "CERTIFICATE_LIST", "stored_as": "OBJECT_LIST", "secret_fields": ["ca_crt"],
+                  "most_chosen": [{"name": "a", "ca_crt": "-----BEGIN-----"}, {"name": "b", "ca_crt": "-----BEGIN-----"}]}
+        rendered = gen.render_setting(listed, "cluster")
+        self.assertIn('[{ "name" = "a", "ca_crt" = file("ca.crt") }, { "name" = "b", "ca_crt" = file("ca.crt") }]', rendered)
+        self.assertNotIn("BEGIN", rendered.split("**Terraform**")[1])
+        placeholder = {**listed, "most_chosen": None}
+        self.assertIn('[{ "<key>" = "<value>", "ca_crt" = file("ca.crt") }]', gen.render_setting(placeholder, "cluster"))
+        unmarked = {**placeholder, "secret_fields": []}
+        self.assertIn('"fix.cert" = [{ "<key>" = "<value>" }]', gen.render_setting(unmarked, "cluster"))
+
+    def test_null_value_reads_not_set(self):
+        s = {**self.settings["fix.svc.timeout"],
+             "default_by_type": {"APPLICATION": None, "CONTAINER": 60, "CRON_JOB": 30, "LIFECYCLE_JOB": 30},
+             "common_values": [{"value": None, "explanation": "Scale on CPU only"}, {"value": 60, "explanation": "One minute"}],
+             "choices": [{"value": None, "title": "Off", "explanation": "", "when_to_use": "", "caution": ""}],
+             "special_values": [{"value": None, "meaning": "Uses the cluster value"}],
+             "requires": [{"key": "fix.flag", "value": None, "scope": "CLUSTER"}]}
+        rendered = gen.render_setting(s, "service")
+        self.assertNotIn("`null`", rendered)
+        self.assertIn("- Not set: Scale on CPU only", rendered)
+        self.assertIn("- `60`: One minute", rendered)
+        self.assertIn("- **Off** (Not set)", rendered)
+        self.assertIn("| Special values | Not set: Uses the cluster value |", rendered)
+        self.assertIn("set to Not set |", rendered)
+        self.assertIn("| Default | Application: Not set · Container: `60` · Cronjob: `30` · Job: `30` |", rendered)
+        self.assertIn('"fix.svc.timeout" = 60', rendered)
 
 
 def update_fixture():

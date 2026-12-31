@@ -174,6 +174,10 @@ def format_value(v):
     return json.dumps(v, ensure_ascii=False)
 
 
+def value_text(v):
+    return "Not set" if v is None else code(format_value(v))
+
+
 def code(text):
     run = max((len(r) for r in re.findall(r"`+", text)), default=0)
     ticks = "`" * (run + 1)
@@ -289,7 +293,7 @@ def default_text(s, scope):
         parts = []
         for t, v in value.items():
             name = SERVICE_TYPES.get(t, (None, t.replace("_", " ").capitalize()))[1]
-            parts.append(f"{name}: {code(format_value(v)) if v is not None else 'not set'}")
+            parts.append(f"{name}: {value_text(v)}")
         return " · ".join(parts), None
     if value is None:
         return (text(s.get("when_unset")) or "Not set"), None
@@ -325,7 +329,7 @@ def table_rows(s, scope):
         rows.append(("Not set", text(s.get("when_unset"))))
     rows.append(("Empty", text(s.get("when_empty"))))
     rows.append(("0", text(s.get("when_zero"))))
-    rows.append(("Special values", " · ".join(f"{code(format_value(v['value']))}: {text(v.get('meaning'))}" for v in s.get("special_values") or [])))
+    rows.append(("Special values", " · ".join(f"{value_text(v.get('value'))}: {text(v.get('meaning'))}" for v in s.get("special_values") or [])))
     if scope == "cluster":
         providers = s.get("cloud_providers") or list(PROVIDER_BADGES)
         rows.append(("Cloud providers", " ".join(badge(*PROVIDER_BADGES.get(p, (p.lower(), p))) for p in providers)))
@@ -336,7 +340,7 @@ def table_rows(s, scope):
         if s.get("inherits_from"):
             rows.append(("Inherits from", page_link("cluster", scope, s["inherits_from"])))
     rows.append(("Requires", " · ".join(
-        f"{page_link((r.get('scope') or scope.upper()).lower(), scope, r['key'])} set to {code(format_value(r.get('value')))}"
+        f"{page_link((r.get('scope') or scope.upper()).lower(), scope, r['key'])} set to {value_text(r.get('value'))}"
         for r in s.get("requires") or [])))
     rows.append(("Conflicts with", ", ".join(page_link(scope, scope, k) for k in s.get("conflicts_with") or [])))
     rows.append(("Locked", text((s.get("locked") or {}).get("reason"))))
@@ -346,11 +350,21 @@ def table_rows(s, scope):
     return "\n".join(lines), block
 
 
+def secret_file(field):
+    """file("tls.key") for the field tls_key: a secret is never written in the example."""
+    return Hcl(f'file("{field.replace("_", ".")}")')
+
+
+def mask_secrets(value, secrets):
+    if isinstance(value, dict):
+        return {k: (secret_file(k) if k in secrets else mask_secrets(x, secrets)) for k, x in value.items()}
+    if isinstance(value, list):
+        return [mask_secrets(x, secrets) for x in value]
+    return value
+
+
 def example_value(s, scope, report):
-    if s.get("kind") == "CERTIFICATE":
-        return {"tls_crt": Hcl('file("tls.crt")'), "tls_key": Hcl('file("tls.key")')}
-    if s.get("kind") == "CERTIFICATE_LIST":
-        return [{"name": "my-ca", "ca_crt": Hcl('file("ca.crt")')}]
+    secrets = s.get("secret_fields") or []
     default, per_type = default_value(s, scope)
     candidates = [s.get("most_chosen")]
     candidates += [c.get("value") for c in s.get("common_values") or []]
@@ -358,17 +372,11 @@ def example_value(s, scope, report):
     candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
     for v in candidates:
         if v is not None:
-            value = plain(v)
-            break
-    else:
-        report.add(f"example placeholder: {scope} {s['key']}")
-        value = {"BOOLEAN": True, "NUMBER": Hcl("<number>"),
-                 "TEXT_LIST": ["<value>"], "NUMBER_LIST": [Hcl("<number>")], "MAP": {"<key>": "<value>"},
-                 "OBJECT": {"<key>": "<value>"}, "OBJECT_LIST": [{"<key>": "<value>"}]}.get(s.get("stored_as"), "<value>")
-    secrets = s.get("secret_fields") or []
-    if secrets and isinstance(value, dict):
-        value = {k: (Hcl(f'file("{k}")') if k in secrets else x) for k, x in value.items()}
-    return value
+            return mask_secrets(plain(v), secrets)
+    report.add(f"example placeholder: {scope} {s['key']}")
+    entry = {"<key>": "<value>", **{f: secret_file(f) for f in secrets}}
+    return {"BOOLEAN": True, "NUMBER": Hcl("<number>"), "TEXT_LIST": ["<value>"], "NUMBER_LIST": [Hcl("<number>")],
+            "MAP": entry, "OBJECT": entry, "OBJECT_LIST": [entry]}.get(s.get("stored_as"), "<value>")
 
 
 def terraform_example(s, scope, report):
@@ -414,7 +422,7 @@ def render_setting(s, scope, report=None):
         lines = ["**Choices**", ""]
         for c in s["choices"]:
             explanation = sentence(c.get("explanation"))
-            line = f"- **{text(c.get('title'))}** ({code(format_value(c.get('value')))})" + (f": {explanation}" if explanation else "")
+            line = f"- **{text(c.get('title'))}** ({value_text(c.get('value'))})" + (f": {explanation}" if explanation else "")
             if c.get("when_to_use"):
                 line += f" When to use: {sentence(c['when_to_use'])}"
             if c.get("caution"):
@@ -425,7 +433,7 @@ def render_setting(s, scope, report=None):
         out.append("\n".join(lines))
     if s.get("common_values"):
         out.append("\n".join(["**Common values**", ""] + [
-            f"- {code(format_value(c.get('value')))}: {text(c.get('explanation'))}".rstrip() for c in s["common_values"]]))
+            f"- {value_text(c.get('value'))}: {text(c.get('explanation'))}".rstrip() for c in s["common_values"]]))
     if s.get("use_case"):
         out.append(f"**When to use it:** {text(s['use_case'])}")
     out.append(terraform_example(s, scope, report))

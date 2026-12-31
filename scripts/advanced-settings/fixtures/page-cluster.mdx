@@ -238,7 +238,7 @@ Use your own certificate.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "fix.cert" = { "tls_crt" = file("tls.crt"), "tls_key" = file("tls.key") }
+    "fix.cert" = { "<key>" = "<value>", "tls_key" = file("tls.key") }
   })
 }
 ```

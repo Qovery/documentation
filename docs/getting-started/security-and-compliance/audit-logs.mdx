@@ -127,7 +127,7 @@ Every export is itself recorded in the audit log, as an `EXPORT` event on the or
 
 ### From the API
 
-`GET /organization/{organizationId}/events/export?format=csv` (or `format=jsonl`) downloads the same file, with the filters of the events list. It requires the Owner or Admin role, for a member or an API token. Its parameters, refusal codes and an example are in [Export API](/getting-started/security-and-compliance/audit-log-export-format#export-api).
+`GET /organization/{organizationId}/events/export?format=csv` (or `format=jsonl`) downloads the same file. It accepts the same filters as the events list, as query parameters: `fromTimestamp`, `toTimestamp`, `eventType` and the others. Without them, it exports from the start of your plan's retention. It requires the Owner or Admin role, for a member or an API token. Its parameters, refusal codes and an example are in [Export API](/getting-started/security-and-compliance/audit-log-export-format#export-api).
 
 ---
 

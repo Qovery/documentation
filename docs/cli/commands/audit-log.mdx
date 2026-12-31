@@ -10,14 +10,20 @@ Use `qovery audit-log export` to download the audit logs of an organization to a
 `--from-date` is required. Dates must use the ISO-8601 format with a `T` between the date and the time, and a time zone, for example `2026-10-01T00:00:00Z` or `2026-10-01T02:00:00+02:00`. Without `--to-date`, the export runs until now.
 
 <Note>
-  `qovery audit-log export` usually reads at most the 30 days before
-  `--to-date`, within your plan's retention, and moves an earlier
-  `--from-date` forward without a warning. It writes its own older CSV layout,
-  not the versioned
+  `qovery audit-log export` reads the events list of the API, which moves
+  `--from-date` forward without a warning: to the start of your plan's
+  retention when `--from-date` is before it, otherwise to 30 days before
+  `--to-date` when `--from-date` is further back. The command prints how many
+  days your plan keeps when it starts.
+
+  It writes its own older CSV layout, not the versioned
   [audit log export format](/getting-started/security-and-compliance/audit-log-export-format).
-  For a file in that format, over your plan's whole retention, use
+  For a file in that format, use
   [Export](/getting-started/security-and-compliance/audit-logs#export) in the
-  Console or the export API.
+  Console or the export API, which reach back to the start of your plan's
+  retention. One file holds a maximum number of events: a larger range is
+  refused with `EXPORT_TOO_LARGE` and a `suggested_from` start that fits, so
+  split the range into several exports.
 </Note>
 
 ## Examples

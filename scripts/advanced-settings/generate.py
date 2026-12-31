@@ -384,37 +384,28 @@ def has_own_meaning(s, v):
     return any(plain(v) == plain(sv.get("value")) for sv in s.get("special_values") or [])
 
 
-def min_as_value(s):
-    """min holds for each entry of a list: the example shows it in the setting's own shape."""
-    low = s.get("min")
-    if low is None:
-        return None
-    return {"NUMBER": low, "NUMBER_LIST": [low], "COMMA_TEXT": format_value(low), "TEXT_LIST": [format_value(low)]}.get(s.get("stored_as"))
-
-
 def example_value(s, scope, report):
     """The value of the Terraform example, or None when the API gives no value to show."""
-    secrets = s.get("secret_fields") or []
     default, per_type = default_value(s, scope)
     candidates = [s.get("most_chosen")]
     candidates += [c.get("value") for c in s.get("common_values") or []]
     candidates += [c.get("value") for c in s.get("choices") or []]
     candidates.append(next((v for v in default.values() if v is not None), None) if per_type else default)
-    lowest = min_as_value(s)
-    usable = [plain(v) for v in candidates + [lowest] if v is not None and fits(s, plain(v))]
+    usable = [plain(v) for v in candidates if v is not None and fits(s, plain(v))]
     preferred = [v for v in usable if not has_own_meaning(s, v)]
     if preferred:
-        if lowest is not None and preferred[0] == plain(lowest) and all(plain(v) != preferred[0] for v in candidates if v is not None):
-            report.add(f"example uses the minimum (no other value in the API): {scope} {s['key']} = {format_value(preferred[0])}")
-        return mask_secrets(preferred[0], secrets)
+        return mask_secrets(preferred[0], s.get("secret_fields") or [])
     if usable:
         report.add(f"example skips a value with its own meaning: {scope} {s['key']} = {format_value(usable[0])}")
-    stored = s.get("stored_as")
-    if stored in ("NUMBER", "NUMBER_LIST"):
-        return None
-    report.add(f"example placeholder: {scope} {s['key']}")
-    entry = {"<key>": "<value>", **{f: secret_file(f) for f in secrets}}
-    return {"BOOLEAN": True, "TEXT_LIST": ["<value>"], "MAP": entry, "OBJECT": entry, "OBJECT_LIST": [entry]}.get(stored, "<value>")
+    return None
+
+
+def placeholder(s):
+    """The shape of the value, for the commented line of a setting the API gives no value for."""
+    entry = {"<key>": "<value>", **{f: secret_file(f) for f in s.get("secret_fields") or []}}
+    shapes = {"BOOLEAN": Hcl("<true or false>"), "NUMBER": Hcl("<number>"), "NUMBER_LIST": [Hcl("<number>")],
+              "TEXT_LIST": ["<value>"], "MAP": entry, "OBJECT": entry, "OBJECT_LIST": [entry]}
+    return hcl_value(shapes.get(s.get("stored_as"), "<value>"))
 
 
 def terraform_example(s, scope, report):
@@ -429,8 +420,7 @@ def terraform_example(s, scope, report):
     attribute = key[len(BUILD_PREFIX):] if build else hcl_string(key)
     if value is None:
         report.add(f"example commented out (no value in the API): {scope} {key}")
-        number = "[<number>]" if s.get("stored_as") == "NUMBER_LIST" else "<number>"
-        line = f"    # {attribute} = {number}  (no example in the API)"
+        line = f"    # {attribute} = {placeholder(s)}  (no example in the API)"
     else:
         line = f"    {attribute} = {hcl_value(value)}"
     if build:

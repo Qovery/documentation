@@ -588,8 +588,8 @@ class ServiceTests(unittest.TestCase):
         self.assertIn('"fix.timeout_seconds" = 60', gen.render_setting({**timeout, "common_values": []}, "cluster"))
         report = gen.Report()
         lowest = gen.render_setting({**timeout, "common_values": [], "default": None, "min": 5}, "cluster", report)
-        self.assertIn('"fix.timeout_seconds" = 5', lowest)
-        self.assertIn("example uses the minimum (no other value in the API): cluster fix.timeout_seconds = 5", report.lines)
+        self.assertIn('    # "fix.timeout_seconds" = <number>  (no example in the API)', lowest)
+        self.assertIn("example commented out (no value in the API): cluster fix.timeout_seconds", report.lines)
         report = gen.Report()
         helm = gen.render_setting(self.settings["fix.svc.helm_only"], "service", report)
         self.assertIn('  advanced_settings_json = jsonencode({\n    # "fix.svc.helm_only" = <number>  (no example in the API)\n  })', helm)
@@ -597,24 +597,42 @@ class ServiceTests(unittest.TestCase):
         build = {**self.settings["build.timeout_max_sec"], "default": None, "default_by_type": {}, "min": None}
         self.assertIn("    # timeout_max_sec = <number>  (no example in the API)", gen.render_setting(build, "service"))
 
-    def test_a_common_value_beats_the_minimum(self):
+    def test_example_is_never_the_minimum(self):
         hops = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": None}, "min": 0,
                 "common_values": [{"value": None, "explanation": "No proxy"}, {"value": 1, "explanation": "One CDN"}]}
-        report = gen.Report()
-        self.assertIn('"fix.svc.timeout" = 1', gen.render_setting(hops, "service", report))
-        self.assertFalse([line for line in report.lines if "minimum" in line])
-        codes = {**hops, "stored_as": "COMMA_TEXT", "kind": "STATUS_CODES", "min": 100, "common_values": [{"value": "502,503", "explanation": ""}]}
-        self.assertIn('"fix.svc.timeout" = "502,503"', gen.render_setting(codes, "service"))
+        self.assertIn('"fix.svc.timeout" = 1', gen.render_setting(hops, "service"))
+        cases = {
+            "NUMBER": ({"min": 100}, "<number>"),
+            "NUMBER_LIST": ({"min": 100, "kind": "STATUS_CODES"}, "[<number>]"),
+            "COMMA_TEXT": ({"min": 100, "kind": "STATUS_CODES"}, '"<value>"'),
+            "TEXT_LIST": ({"min": 1}, '["<value>"]'),
+        }
+        for stored, (extra, shown) in cases.items():
+            with self.subTest(stored=stored):
+                bare = {**hops, **extra, "stored_as": stored, "common_values": []}
+                rendered = gen.render_setting(bare, "service")
+                self.assertIn(f'    # "fix.svc.timeout" = {shown}  (no example in the API)', rendered)
+                self.assertNotIn("= 100", rendered)
+                self.assertNotIn('"100"', rendered)
+        for scope in gen.SCOPES:
+            for s in gen.load_snapshot(scope)["settings"]:
+                value = gen.example_value(s, scope, gen.Report())
+                api_values = [s.get("most_chosen"), s.get("default")] + [c.get("value") for c in s["common_values"] + s["choices"]]
+                api_values += list((s.get("default_by_type") or {}).values())
+                if value is not None and not s.get("secret_fields"):
+                    self.assertIn(value, [gen.plain(v) for v in api_values], f"{scope} {s['key']}")
 
     def test_example_has_the_setting_shape(self):
         codes = {**self.settings["fix.svc.timeout"], "kind": "STATUS_CODES", "stored_as": "COMMA_TEXT", "min": 100, "max": 599,
                  "default_by_type": {"APPLICATION": None}, "common_values": [], "most_chosen": None}
-        self.assertIn('"fix.svc.timeout" = "100"', gen.render_setting(codes, "service"))
-        self.assertIn('"fix.svc.timeout" = [100]', gen.render_setting({**codes, "stored_as": "NUMBER_LIST"}, "service"))
-        wrong = {**codes, "most_chosen": 503, "common_values": [{"value": 502, "explanation": ""}]}
-        self.assertIn('"fix.svc.timeout" = "100"', gen.render_setting(wrong, "service"))
+        wrong = {**codes, "most_chosen": 503, "common_values": [{"value": 502, "explanation": ""}, {"value": "502,503", "explanation": ""}]}
+        self.assertIn('"fix.svc.timeout" = "502,503"', gen.render_setting(wrong, "service"))
+        listed = {**wrong, "stored_as": "NUMBER_LIST", "most_chosen": "503", "common_values": [{"value": 502, "explanation": ""}, {"value": [502, 503], "explanation": ""}]}
+        self.assertIn('"fix.svc.timeout" = [502, 503]', gen.render_setting(listed, "service"))
+        only_wrong = {**codes, "most_chosen": 503}
+        self.assertIn('# "fix.svc.timeout" = "<value>"  (no example in the API)', gen.render_setting(only_wrong, "service"))
         toggle = {**self.settings["fix.svc.container_first"], "default": None, "default_by_type": {}, "most_chosen": "yes"}
-        self.assertIn('"fix.svc.container_first" = true', gen.render_setting(toggle, "service"))
+        self.assertIn('# "fix.svc.container_first" = <true or false>  (no example in the API)', gen.render_setting(toggle, "service"))
         for scope in gen.SCOPES:
             for s in gen.load_snapshot(scope)["settings"]:
                 value = gen.example_value(s, scope, gen.Report())
@@ -623,18 +641,19 @@ class ServiceTests(unittest.TestCase):
 
     def test_example_skips_a_value_with_its_own_meaning(self):
         ttl = {**self.settings["fix.svc.timeout"], "default_by_type": {"APPLICATION": None}, "min": 0, "when_zero": "Deleted at once",
-               "common_values": [{"value": None, "explanation": "Keep it"}, {"value": 3600, "explanation": "An hour"}]}
+               "common_values": [{"value": 0, "explanation": "At once"}, {"value": 3600, "explanation": "An hour"}]}
         self.assertIn('"fix.svc.timeout" = 3600', gen.render_setting(ttl, "service"))
         report = gen.Report()
-        only_zero = {**ttl, "common_values": []}
+        only_zero = {**ttl, "common_values": [{"value": 0, "explanation": "At once"}]}
         self.assertIn('# "fix.svc.timeout" = <number>  (no example in the API)', gen.render_setting(only_zero, "service", report))
         self.assertIn("example skips a value with its own meaning: service fix.svc.timeout = 0", report.lines)
-        special = {**ttl, "when_zero": "", "min": -1, "special_values": [{"value": -1, "meaning": "No limit"}]}
+        special = {**ttl, "when_zero": "", "special_values": [{"value": -1, "meaning": "No limit"}],
+                   "common_values": [{"value": -1, "explanation": "No limit"}, {"value": 3600, "explanation": "An hour"}]}
         self.assertIn('"fix.svc.timeout" = 3600', gen.render_setting(special, "service"))
         empty = {**self.settings["fix.svc.terraform"], "when_empty": "Nothing is added.", "common_values": [{"value": ["a"], "explanation": ""}]}
         self.assertIn('"fix.svc.terraform" = ["a"]', gen.render_setting(empty, "service"))
-        self.assertIn('"fix.svc.terraform" = ["<value>"]', gen.render_setting({**empty, "common_values": []}, "service"))
-        kept = {**ttl, "when_zero": "", "common_values": []}
+        self.assertIn('# "fix.svc.terraform" = ["<value>"]  (no example in the API)', gen.render_setting({**empty, "common_values": []}, "service"))
+        kept = {**only_zero, "when_zero": ""}
         self.assertIn('"fix.svc.timeout" = 0', gen.render_setting(kept, "service"))
 
     def test_examples_hold_no_bare_placeholder(self):

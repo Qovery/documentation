@@ -240,7 +240,7 @@ Use your own certificate.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "fix.cert" = { "<key>" = "<value>", "tls_key" = file("tls.key") }
+    # "fix.cert" = { "<key>" = "<value>", "tls_key" = file("tls.key") }  (no example in the API)
   })
 }
 ```
@@ -287,7 +287,7 @@ How many NGINX copies run.
 resource "qovery_cluster" "my_cluster" {
   # ...
   advanced_settings_json = jsonencode({
-    "fix.nginx.replicas" = 1
+    # "fix.nginx.replicas" = <number>  (no example in the API)
   })
 }
 ```

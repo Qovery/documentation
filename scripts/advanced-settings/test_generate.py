@@ -8,12 +8,16 @@ Tests on pages run on the fixture page and on each real page that carries the ge
 import contextlib
 import importlib.util
 import io
+import json
+import os
 import re
 import shutil
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -86,7 +90,7 @@ def pages_under_test():
     inbound = read_anchor_list(HERE / "inbound-anchors.txt")
     for scope in gen.SCOPES:
         text = gen.PAGES[scope]["path"].read_text()
-        if gen.is_generated(text, scope):
+        if gen.is_generated(text):
             out.append((scope, scope, text, gen.load_snapshot(scope), inbound))
     return out
 
@@ -154,6 +158,22 @@ class PageTests(unittest.TestCase):
             self.assertNotEqual(page.read_text(), edited)
             self.assertEqual(run_quietly(gen.generate, **check)[0], 0)
 
+    def check_fixture_copy(self, edit):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "cluster.mdx"
+            page.write_text(edit(FIXTURE_PAGE.read_text()))
+            return run_quietly(gen.generate, True, FIXTURES, {"cluster": page}, FIXTURE_ALIASES)
+
+    def test_check_fails_on_a_line_above_the_header(self):
+        code, out = self.check_fixture_copy(lambda p: p.replace("---\n\n{/* Generated", "---\n\nHand-written line.\n\n{/* Generated", 1))
+        self.assertEqual(code, 1)
+        self.assertIn("the generator's header must be the first line after the frontmatter", out)
+
+    def test_check_fails_on_a_changed_header(self):
+        code, out = self.check_fixture_copy(lambda p: p.replace("Edit only between human markers", "Edit only between human marker", 1))
+        self.assertEqual(code, 1)
+        self.assertIn("differs: cluster.mdx, first at line 6", out)
+
     def test_page_without_header_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "cluster.mdx"
@@ -163,6 +183,55 @@ class PageTests(unittest.TestCase):
             self.assertIn("skipped", out)
             self.assertEqual(run_quietly(gen.generate, False, FIXTURES, {"cluster": page}, FIXTURE_ALIASES)[0], 0)
             self.assertEqual(page.read_text(), "---\ntitle: \"x\"\n---\n\n## Hand-written\n")
+
+
+class RefreshTests(unittest.TestCase):
+    def test_refresh_from_dir(self):
+        with tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as target:
+            for scope in gen.SCOPES:
+                data = json.loads((FIXTURES / f"definitions-{scope}.json").read_text())
+                (Path(source) / f"{scope}.json").write_text(json.dumps(data, separators=(",", ":")))
+                (Path(source) / f"{scope}.etag").write_text(f'"etag-{scope}"\n')
+            run_quietly(gen.refresh, source, "q-core test", target)
+            for scope in gen.SCOPES:
+                written = (Path(target) / f"definitions-{scope}.json").read_text()
+                data = json.loads(written)
+                self.assertEqual(written, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+                self.assertEqual(list(data), ["categories", "common_needs", "settings"])
+                self.assertEqual(data, json.loads((FIXTURES / f"definitions-{scope}.json").read_text()))
+            self.assertEqual(json.loads((Path(target) / "definitions-source.json").read_text()), {
+                "cluster": {"etag": '"etag-cluster"', "source": "q-core test"},
+                "service": {"etag": '"etag-service"', "source": "q-core test"},
+            })
+            with self.assertRaisesRegex(gen.GeneratorError, "--from .*: No such file or directory"):
+                gen.refresh(target, "q-core test", target)
+
+    def test_refresh_reports_an_http_error_without_the_token(self):
+        def refuse(req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
+        with tempfile.TemporaryDirectory() as target, \
+                mock.patch.dict(os.environ, {"QOVERY_API_TOKEN": "secret-token-value"}), \
+                mock.patch.object(gen.urllib.request, "urlopen", refuse):
+            with self.assertRaises(gen.GeneratorError) as raised:
+                gen.refresh(None, "api.qovery.com", target)
+            self.assertEqual(str(raised.exception), f"GET {gen.API.format(scope='cluster')}: HTTP 401 Unauthorized; check QOVERY_API_TOKEN")
+            self.assertEqual(os.listdir(target), [])
+
+    def test_refresh_reports_a_network_error(self):
+        def unreachable(req, timeout):
+            raise urllib.error.URLError("Name or service not known")
+        with tempfile.TemporaryDirectory() as target, \
+                mock.patch.dict(os.environ, {"QOVERY_API_TOKEN": "x"}), \
+                mock.patch.object(gen.urllib.request, "urlopen", unreachable):
+            with self.assertRaises(gen.GeneratorError) as raised:
+                gen.refresh(None, "api.qovery.com", target)
+            self.assertEqual(str(raised.exception), f"GET {gen.API.format(scope='cluster')}: Name or service not known")
+
+    def test_main_exits_1_on_a_refresh_error(self):
+        with mock.patch.dict(os.environ, {"QOVERY_API_TOKEN": ""}):
+            code, out = run_quietly(gen.main, ["--refresh"])
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "set QOVERY_API_TOKEN, or use --from <dir>\n")
 
 
 class EscapeTests(unittest.TestCase):

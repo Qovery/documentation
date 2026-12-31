@@ -1,0 +1,328 @@
+"""Tests of the advanced settings generator, stdlib only.
+
+    python3 -m unittest discover -s scripts/advanced-settings -p 'test_*.py'
+    python3 scripts/advanced-settings/test_generate.py --update-fixture   # after a change to the output
+
+Tests on pages run on the fixture page and on each real page that carries the generator's header.
+"""
+import contextlib
+import importlib.util
+import io
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FIXTURES = HERE / "fixtures"
+FIXTURE_PAGE = FIXTURES / "page-cluster.mdx"
+FIXTURE_ALIASES = {
+    "cluster": {
+        "category:traffic": ["network-gateway-api"],
+        "topic:nginx_legacy.nginx_legacy": ["nginx-ingress"],
+        "fix.flag": ["fix-flag_old"],
+    },
+    "service": {"category:build": ["build-settings"]},
+}
+
+spec = importlib.util.spec_from_file_location("advanced_settings_generate", HERE / "generate.py")
+gen = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gen)
+sys.path.insert(0, str(HERE.parent / "lib"))
+from mdx import mdx_escape  # noqa: E402
+
+
+def fixture_snapshot(scope):
+    return gen.load_snapshot(scope, FIXTURES)
+
+
+def render_fixture(page_text, scope="cluster", report=None):
+    return gen.render_page(scope, fixture_snapshot(scope), gen.read_human_blocks(page_text), report, FIXTURE_ALIASES[scope])
+
+
+def without_human_blocks_and_fences(page_text):
+    page_text = gen.HUMAN_RE.sub("", page_text)
+    return re.sub(r"^(`{3,})[^\n]*\n.*?^\1\s*$", "", page_text, flags=re.M | re.S)
+
+
+def headings(page_text):
+    return [(m.group(1), m.group(2)) for m in re.finditer(r"^(#{2,4}) (.+)$", without_human_blocks_and_fences(page_text), re.M)]
+
+
+def expected_headings(snapshot, blocks):
+    out = []
+    for c in snapshot["categories"]:
+        out.append(("##", c["title"]))
+        for t in c["topics"]:
+            if t["title"] != c["title"]:
+                out.append(("###", t["title"]))
+            members = sorted((s for s in snapshot["settings"] if s["category"] == c["id"] and s["topic"] == t["id"]), key=lambda s: s["position"])
+            out += [("####", s["key"]) for s in members if s["summary"].strip() or f"entry:{s['key']}" in blocks]
+    return out
+
+
+def slug(heading):
+    heading = re.sub(r"[`*]", "", heading).strip().lower()
+    return re.sub(r"\s+", "-", re.sub(r"[^a-z0-9 _-]", "", heading))
+
+
+def page_ids(page_text):
+    ids = re.findall(r'<a id="([^"]+)"></a>', page_text)
+    for block in gen.read_human_blocks(page_text).values():
+        ids += [slug(h) for h in re.findall(r"^#{2,6} (.+)$", block, re.M)]
+    return ids
+
+
+def read_anchor_list(path):
+    return [line.strip() for line in path.read_text().splitlines() if line.strip() and not line.startswith("#")]
+
+
+def pages_under_test():
+    """(name, scope, page text, snapshot, inbound anchors) for the fixture and each generated real page."""
+    fixture_inbound = read_anchor_list(FIXTURES / "inbound-anchors.txt")
+    out = [("fixture", "cluster", FIXTURE_PAGE.read_text(), fixture_snapshot("cluster"), fixture_inbound)]
+    inbound = read_anchor_list(HERE / "inbound-anchors.txt")
+    for scope in gen.SCOPES:
+        text = gen.PAGES[scope]["path"].read_text()
+        if gen.is_generated(text, scope):
+            out.append((scope, scope, text, gen.load_snapshot(scope), inbound))
+    return out
+
+
+def run_quietly(fn, *args, **kwargs):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        result = fn(*args, **kwargs)
+    return result, out.getvalue()
+
+
+class PageTests(unittest.TestCase):
+    def test_fixture_page_is_generated_output(self):
+        page = FIXTURE_PAGE.read_text()
+        self.assertEqual(render_fixture(page), page, "run: python3 scripts/advanced-settings/test_generate.py --update-fixture")
+
+    def test_headings_follow_snapshot(self):
+        for name, _, page, snapshot, _ in pages_under_test():
+            with self.subTest(page=name):
+                self.assertEqual(headings(page), expected_headings(snapshot, gen.read_human_blocks(page)))
+
+    def test_every_key_has_console_anchor(self):
+        for name, _, page, snapshot, _ in pages_under_test():
+            with self.subTest(page=name):
+                ids = re.findall(r'<a id="([^"]+)"></a>', page)
+                blocks = gen.read_human_blocks(page)
+                for s in snapshot["settings"]:
+                    on_page = bool(s["summary"].strip()) or f"entry:{s['key']}" in blocks
+                    self.assertEqual(ids.count(gen.anchor(s["key"])), 1 if on_page else 0, s["key"])
+                self.assertEqual(len(ids), len(set(ids)), "an id is used twice")
+                self.assertEqual(gen.anchor("envoy.gateway_api.http_request_timeout_seconds"), "envoy-gateway-api-http-request-timeout-seconds")
+
+    def test_inbound_anchors_exist(self):
+        for name, scope, page, _, inbound in pages_under_test():
+            with self.subTest(page=name):
+                ids = set(page_ids(page))
+                wanted = [line.split("#", 1)[1] for line in inbound if line.startswith(f"{scope}#")]
+                self.assertTrue(wanted)
+                self.assertEqual([a for a in wanted if a not in ids], [])
+
+    def test_idempotent(self):
+        for name, scope, page, snapshot, _ in pages_under_test():
+            with self.subTest(page=name):
+                aliases = FIXTURE_ALIASES[scope] if name == "fixture" else None
+                once = gen.render_page(scope, snapshot, gen.read_human_blocks(page), None, aliases)
+                twice = gen.render_page(scope, snapshot, gen.read_human_blocks(once), None, aliases)
+                self.assertEqual(once, twice)
+                self.assertTrue(once.endswith("\n") and not once.endswith("\n\n"))
+                self.assertNotIn("\r", once)
+
+    def test_check_flags_an_edit_outside_human_blocks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for scope in gen.SCOPES:
+                shutil.copy(FIXTURES / f"definitions-{scope}.json", tmp)
+            page = Path(tmp) / "cluster.mdx"
+            page.write_text(FIXTURE_PAGE.read_text())
+            check = {"check": True, "snapshot_dir": tmp, "pages": {"cluster": page}, "aliases": FIXTURE_ALIASES}
+            self.assertEqual(run_quietly(gen.generate, **check)[0], 0)
+            page.write_text(page.read_text().replace("How long the gateway waits for your", "How long the gateway waits for you"))
+            code, out = run_quietly(gen.generate, **check)
+            self.assertEqual(code, 1)
+            self.assertIn("differs: cluster.mdx", out)
+            edited = page.read_text()
+            self.assertEqual(run_quietly(gen.generate, **{**check, "check": False})[0], 0)
+            self.assertNotEqual(page.read_text(), edited)
+            self.assertEqual(run_quietly(gen.generate, **check)[0], 0)
+
+    def test_page_without_header_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "cluster.mdx"
+            page.write_text("---\ntitle: \"x\"\n---\n\n## Hand-written\n")
+            code, out = run_quietly(gen.generate, True, FIXTURES, {"cluster": page}, FIXTURE_ALIASES)
+            self.assertEqual(code, 0)
+            self.assertIn("skipped", out)
+            self.assertEqual(run_quietly(gen.generate, False, FIXTURES, {"cluster": page}, FIXTURE_ALIASES)[0], 0)
+            self.assertEqual(page.read_text(), "---\ntitle: \"x\"\n---\n\n## Hand-written\n")
+
+
+class EscapeTests(unittest.TestCase):
+    def setUp(self):
+        self.entry = gen.render_setting(next(s for s in fixture_snapshot("cluster")["settings"] if s["key"] == "fix.template"), "cluster")
+
+    def test_escape_fixture(self):
+        self.assertIn("**Template &lt;b&gt;**", self.entry)
+        self.assertIn(r"Writes \{\{ .Values.x \}\} and %REQ(X-HEADER)% with &lt;b&gt;, a lone \{ and `code {x}`.", self.entry)
+        self.assertIn("```yaml\nkey: {{ .Values.x }}\n```", self.entry)
+        self.assertIn("| Default | `` {{ .Values.x }} %REQ(X-HEADER)% <b> { a`b `` |", self.entry)
+        self.assertIn("- **Template \\{x\\}** (`` {{ .Values.x }} %REQ(X-HEADER)% <b> { a`b ``): Uses &lt;b&gt; and %REQ(X-HEADER)%.", self.entry)
+        self.assertIn("| Empty | Nothing \\| is written. |", self.entry)
+        self.assertIn('"fix.template" = "{{ .Values.x }} %REQ(X-HEADER)% <b> { a`b"', self.entry)
+
+    def test_long_default_goes_in_a_block(self):
+        entry = gen.render_setting(next(s for s in fixture_snapshot("cluster")["settings"] if s["key"] == "fix.log_format"), "cluster")
+        self.assertIn("| Default | Shown below the table |", entry)
+        self.assertIn('```text\n{"start_time":"%START_TIME%","method":"%REQ(:METHOD)%"', entry)
+
+    def test_mdx_escape_unchanged(self):
+        known = {
+            "a {b} <c>": r"a \{b\} &lt;c&gt;",
+            "> quote <x>": "> quote &lt;x&gt;",
+            "see <https://qovery.com/a>": "see [https://qovery.com/a](https://qovery.com/a)",
+            "keep `{x} <y>` here {z}": r"keep `{x} <y>` here \{z\}",
+            "```\n{raw} <tag>\n```\nafter {x}": "```\n{raw} <tag>\n```\nafter \\{x\\}",
+            "  > nested": "  > nested",
+            "~~~\n<a>\n~~~": "~~~\n<a>\n~~~",
+            "": "",
+        }
+        for given, want in known.items():
+            self.assertEqual(mdx_escape(given), want, given)
+        self.assertIs(gen.mdx_escape, mdx_escape)
+
+
+class ValueTests(unittest.TestCase):
+    def test_hcl_value(self):
+        self.assertEqual(gen.hcl_value("${var} %{if} \"q\" back\\slash\nline"), r'"$${var} %%{if} \"q\" back\\slash\nline"')
+        self.assertEqual(gen.hcl_value(["a", 1, True]), '["a", 1, true]')
+        self.assertEqual(gen.hcl_value({"k": "v", "n": {"x": False}}), '{ "k" = "v", "n" = { "x" = false } }')
+        self.assertEqual(gen.hcl_value({}), "{}")
+        self.assertEqual(gen.hcl_value(60.0), "60")
+        self.assertEqual(gen.hcl_value(0.8), "0.8")
+        self.assertEqual(gen.hcl_value(None), "null")
+        self.assertEqual(gen.hcl_value(gen.Hcl('file("tls.key")')), 'file("tls.key")')
+
+    def test_format_value(self):
+        self.assertEqual(gen.format_value(60.0), "60")
+        self.assertEqual(gen.format_value("single_binary"), "single_binary")
+        self.assertEqual(gen.format_value(""), '""')
+        self.assertEqual(gen.format_value(["0.0.0.0/0"]), '["0.0.0.0/0"]')
+        self.assertEqual(gen.code("a`b"), "`` a`b ``")
+
+    def test_type_text(self):
+        settings = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
+        self.assertEqual(gen.type_text(settings["fix.timeout_seconds"]), "Duration in seconds (number)")
+        self.assertEqual(gen.type_text(settings["fix.flag"]), 'On or off, written `"true"` or `"false"`')
+        self.assertEqual(gen.type_text({"kind": "TEXT_LIST", "stored_as": "COMMA_TEXT"}), "List of texts, written as comma-separated text")
+        self.assertEqual(gen.type_text({"kind": "KEY_VALUE", "stored_as": "MAP"}), "Key-value pairs (object)")
+
+    def test_cluster_default_rows(self):
+        settings = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
+        nginx = gen.render_setting(settings["fix.nginx.replicas"], "cluster")
+        self.assertIn("| Default | 2 on a production cluster, 1 otherwise. |", nginx)
+        self.assertNotIn("| Not set |", nginx)
+        self.assertIn("| Special values | `-1`: No limit |", nginx)
+        retry = gen.render_setting(settings["fix.retry_on"], "cluster")
+        self.assertIn("| Default | `connect-failure` |", retry)
+        self.assertIn("| Not set | Envoy's default applies. |", retry)
+        self.assertIn("| Limits | Pattern `^[a-z-]+$` |", retry)
+        self.assertIn('<span class="badge-aws">AWS</span> <span class="badge-gcp">GCP</span>', retry)
+        self.assertIn("| Cluster kinds | `EKS`, `GKE` |", retry)
+        self.assertIn("| Requires | [`fix.flag`](#fix-flag) set to `true` |", retry)
+        self.assertIn("| Conflicts with | [`fix.timeout_seconds`](#fix-timeout-seconds) |", retry)
+        self.assertIn("<Warning>\nOpen connections are closed.\n</Warning>", retry)
+        self.assertIn("- **Connection failures** (`connect-failure`): Retries when the service can't be reached. When to use: Most services.", retry)
+        self.assertIn("- **Server errors** (`5xx`): Retries on any 5xx answer. Caution: A request can run twice.", retry)
+        self.assertIn("Other values are accepted.", retry)
+        timeout = gen.render_setting(settings["fix.timeout_seconds"], "cluster")
+        self.assertIn("| Limits | Minimum `0` · Maximum `99999` |", timeout)
+        self.assertIn("<Info>\nRedeploy your services.\n</Info>", timeout)
+        self.assertIn("First paragraph.\n\nSecond paragraph.", timeout)
+        self.assertIn("**When to use it:** Raise it for long exports.", timeout)
+        self.assertIn("| Locked | Fixed once the cluster exists. |", gen.render_setting(settings["fix.template"], "cluster"))
+
+
+class LeaveOutTests(unittest.TestCase):
+    def test_leave_out(self):
+        page = FIXTURE_PAGE.read_text()
+        report = gen.Report()
+        out = render_fixture(page, report=report)
+        self.assertNotIn("fix.no_text", out)
+        self.assertIn("left out (no API text): cluster fix.no_text", report.lines)
+        self.assertIn("left out (no API text): cluster fix.pod_access (kept as human entry)", report.lines)
+        position = [line for line in out.splitlines() if line.startswith("#### ")]
+        self.assertEqual(position.index("#### fix.pod_access"), position.index("#### fix.cert") + 1)
+        self.assertIn('<a id="fix-pod-access"></a>\n\n#### fix.pod_access\n\n{/* human:entry:fix.pod_access */}', out)
+        stale = page.replace("human:entry:fix.pod_access", "human:entry:fix.cert")
+        with self.assertRaisesRegex(gen.GeneratorError, "the API now has a text for fix.cert: remove entry:fix.cert"):
+            render_fixture(stale)
+
+    def test_orphan_human_block_fails(self):
+        page = FIXTURE_PAGE.read_text() + "\n{/* human:fix.gone */}\nOld text.\n{/* /human:fix.gone */}\n"
+        for orphan, page_text in [("fix.gone", page),
+                                  ("topic:traffic.gone", page.replace("fix.gone", "topic:traffic.gone")),
+                                  ("fix.no_text", page.replace("fix.gone", "fix.no_text"))]:
+            with self.assertRaisesRegex(gen.GeneratorError, f"human block {re.escape(orphan)} has no home"):
+                render_fixture(page_text)
+        with self.assertRaisesRegex(gen.GeneratorError, "a human marker has no match"):
+            gen.read_human_blocks("{/* human:intro */}\nno end\n")
+        with self.assertRaisesRegex(gen.GeneratorError, "anchor alias target topic:traffic.gone"):
+            gen.render_page("cluster", fixture_snapshot("cluster"), {}, None, {"topic:traffic.gone": ["x"]})
+
+
+class ServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = {s["key"]: s for s in fixture_snapshot("service")["settings"]}
+
+    def render(self, key):
+        return gen.render_setting(self.settings[key], "service")
+
+    def test_service_default_by_type(self):
+        self.assertIn("| Default | Application: `60` · Container: `60` · Cronjob: `30` · Job: `30` |", self.render("fix.svc.timeout"))
+        self.assertIn("| Default | `1800` |", self.render("build.timeout_max_sec"))
+        self.assertIn("| Default | Qovery picks it for each cluster. |", self.render("fix.svc.helm_only"))
+        self.assertIn("| Default | `[]` |", self.render("fix.svc.terraform"))
+        self.assertIn("| Inherits from | [`fix.timeout_seconds`](/configuration/cluster-advanced-settings#fix-timeout-seconds) |", self.render("fix.svc.timeout"))
+        self.assertIn("| Requires | [`fix.flag`](/configuration/cluster-advanced-settings#fix-flag) set to `true` |", self.render("fix.svc.container_first"))
+        self.assertIn("| In the Console | Set on the service's **Build settings** page |", self.render("build.timeout_max_sec"))
+        self.assertIn('<span class="badge-terraform">Terraform</span>', self.render("fix.svc.terraform"))
+
+    def test_terraform_resource(self):
+        self.assertIn('resource "qovery_application" "my_application" {', self.render("fix.svc.timeout"))
+        self.assertIn('"fix.svc.timeout" = 60', self.render("fix.svc.timeout"))
+        self.assertIn('resource "qovery_container" "my_container" {', self.render("fix.svc.container_first"))
+        self.assertIn('resource "qovery_helm" "my_helm" {', self.render("fix.svc.helm_only"))
+        self.assertIn('resource "qovery_terraform_service" "my_terraform_service" {', self.render("fix.svc.terraform"))
+        self.assertIn('resource "qovery_job" "my_job" {', gen.render_setting({**self.settings["fix.svc.timeout"], "service_types": ["CRON_JOB"]}, "service"))
+        build = self.render("build.timeout_max_sec")
+        self.assertIn("  build_settings = {\n    timeout_max_sec = 1800\n  }", build)
+        self.assertNotIn("advanced_settings_json", build)
+        cluster = {s["key"]: s for s in fixture_snapshot("cluster")["settings"]}
+        cert = gen.render_setting(cluster["fix.cert"], "cluster")
+        self.assertIn('"fix.cert" = { "tls_crt" = file("tls.crt"), "tls_key" = file("tls.key") }', cert)
+        secret = {**self.settings["fix.svc.container_first"], "kind": "KEY_VALUE", "most_chosen": {"user": "me", "password": "x"}, "secret_fields": ["password"]}
+        self.assertIn('{ "user" = "me", "password" = file("password") }', gen.render_setting(secret, "service"))
+        self.assertIn('resource "qovery_cluster" "my_cluster" {', cert)
+        report = gen.Report()
+        gen.render_setting({**self.settings["fix.svc.helm_only"]}, "service", report)
+        self.assertIn("example placeholder: service fix.svc.helm_only", report.lines)
+
+
+def update_fixture():
+    FIXTURE_PAGE.write_text(render_fixture(FIXTURE_PAGE.read_text()))
+    print(f"wrote {FIXTURE_PAGE}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--update-fixture"]:
+        update_fixture()
+    else:
+        unittest.main()

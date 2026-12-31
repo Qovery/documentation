@@ -160,14 +160,18 @@ When a log message is a valid JSON object, the Console displays it formatted ove
 
 You can filter logs using:
 - **Search by keyword**: Locate specific messages
-- **Filter by time range**: Isolate specific periods
+- **Filter by time range**: Isolate specific periods (requires [Qovery Observe](/configuration/integrations/observability/qovery-observe))
 - **Filter by log level**: Prioritize by severity
 - **Filter by pod**: View logs from specific instances
 - **Filter by deployment ID**: Isolate logs from a specific deployment
 
+Without Observe, Service Logs shows live logs only: the Timeframe filter is locked, and links to past logs show how to turn Observe on.
+
 #### Filter by Deployment ID
 
 When troubleshooting a failed deployment, you can filter logs using the `deployment_id` to see only the logs produced during that specific deployment. This removes noise from other deployments and helps you get to the root cause faster.
+
+A past deployment's logs are log history: without [Qovery Observe](/configuration/integrations/observability/qovery-observe), this filter works on live logs only.
 
 To use this feature:
 1. Navigate to the deployment history and find the deployment ID you want to investigate
@@ -189,7 +193,7 @@ Log retention depends on whether you have an observability package enabled:
 
 | Feature | With Observability Package | Without Package |
 |---------|---------------------------|-----------------|
-| **History** | 12 weeks complete | 24 hours maximum |
+| **History** | 12 weeks complete | Live logs only |
 | **Volume** | Unlimited lines | Latest 1000 lines per service |
 | **Capabilities** | Advanced filtering & metrics | Real-time only |
 

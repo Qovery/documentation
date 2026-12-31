@@ -38225,7 +38225,7 @@ Some Helm charts require cluster-wide permissions to deploy Custom Resource Defi
 
 Access logs for your Helm service:
 - Real-time log streaming
-- Historical logs by time range
+- Historical logs by time range (with [Qovery Observe](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe))
 - Pod-specific logs
 - Log filtering and search
 
@@ -52113,14 +52113,18 @@ When a log message is a valid JSON object, the Console displays it formatted ove
 
 You can filter logs using:
 - **Search by keyword**: Locate specific messages
-- **Filter by time range**: Isolate specific periods
+- **Filter by time range**: Isolate specific periods (requires [Qovery Observe](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe))
 - **Filter by log level**: Prioritize by severity
 - **Filter by pod**: View logs from specific instances
 - **Filter by deployment ID**: Isolate logs from a specific deployment
 
+Without Observe, Service Logs shows live logs only: the Timeframe filter is locked, and links to past logs show how to turn Observe on.
+
 #### Filter by Deployment ID
 
 When troubleshooting a failed deployment, you can filter logs using the `deployment_id` to see only the logs produced during that specific deployment. This removes noise from other deployments and helps you get to the root cause faster.
+
+A past deployment's logs are log history: without [Qovery Observe](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe), this filter works on live logs only.
 
 To use this feature:
 1. Navigate to the deployment history and find the deployment ID you want to investigate
@@ -52142,7 +52146,7 @@ Log retention depends on whether you have an observability package enabled:
 
 | Feature | With Observability Package | Without Package |
 |---------|---------------------------|-----------------|
-| **History** | 12 weeks complete | 24 hours maximum |
+| **History** | 12 weeks complete | Live logs only |
 | **Volume** | Unlimited lines | Latest 1000 lines per service |
 | **Capabilities** | Advanced filtering & metrics | Real-time only |
 
@@ -55323,7 +55327,7 @@ Access logs via the **Logs** tab or the Monitoring tab.
 Qovery collects and stores logs using **Loki + Promtail** with:
 
 - **12 weeks retention** when observability is enabled
-- **24 hours retention** without observability
+- **Live logs only** without Observe: log history and the time range filter need Observe
 - **Automatic error detection**: Error-level logs are counted and highlighted
 - **Log enrichment**: Service ID, environment ID, and pod information
 
@@ -80812,10 +80816,11 @@ Source: https://www.qovery.com/docs/api-reference/git-repositories/detect-build-
 POST /organization/{organizationId}/detectBuildSettingsFromGitRepository
 
 Read the repository's `package.json` and Dockerfile with the organization's Git connection
-and return the settings derived from them: the frontend framework, and the folder of the
-final image that holds the static files. A setting that isn't detected has a `status` that
-says why.
-`package.json` is read next to the Dockerfile, else in `root_path`.
+and return the settings derived from them: the build preset that builds the application,
+the UI framework it is written with, and the folder of the final image that holds the
+static files. A setting that isn't detected has a `status` that says why.
+`package.json` is read next to the Dockerfile, else in `root_path`. The build preset and
+the framework both come from that one `package.json`.
 The response holds only derived settings, never file contents. Nothing is saved.
 
 A 400 means that the input is invalid, or that the host of `url` isn't the Git connection's.

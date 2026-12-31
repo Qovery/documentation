@@ -7734,7 +7734,7 @@ A refusal comes before the first byte of the file. A refusal with a `code` (`UNK
 | `503` | `EXPORT_CAPACITY` | Too many exports are running. | `retry_after_seconds`, and the `Retry-After` header |
 | `503` | `AUDIT_UNAVAILABLE` | The export could not be recorded in the audit log, so nothing was exported. Try again later. | |
 
-`earliest_from` and `suggested_from` are RFC 3339 timestamps. An export from `suggested_from`, with the same filters and the same end, holds at most `limit` events. Convert it to a `fromTimestamp` with nanosecond precision, without rounding it down, and send the same `toTimestamp`: without one, a later request ends later. New codes can appear: handle a `code` you don't know as a refusal.
+`earliest_from` and `suggested_from` are RFC 3339 timestamps. An export from `suggested_from`, with the same filters and the same end, holds at most `limit` events. Convert it to a `fromTimestamp` with nanosecond precision, without rounding it down, and send the same `toTimestamp`: without one, a later request ends later. To keep the end fixed, send a `toTimestamp` with the first request too. New codes can appear: handle a `code` you don't know as a refusal.
 
 ### Example
 

@@ -311,7 +311,9 @@ An instance type counts for what it has left once the node has kept its own shar
 Later changes follow the same rules. Qovery refuses these when its components would no longer fit the stable list:
 
 - A larger size for the [Envoy proxies](/configuration/cluster-advanced-settings#envoy-proxies), [NGINX](/configuration/cluster-advanced-settings#nginx-vcpu-request-in-milli-cpu) or [Loki](/configuration/cluster-advanced-settings#loki-single-binary-cpu-request-m).
+- Turning on [metrics](/configuration/integrations/observability/qovery-observe), which adds Prometheus and other metrics components to the stable node pool.
 - A higher metrics [resource profile](/configuration/integrations/observability/qovery-observe#resource-profiles).
+- Turning off metrics redundancy (`metrics_parameters.configuration.high_availability` in the API), which moves the Thanos query and store gateway to the stable node pool.
 - Turning off the cronjob node pool, which moves the Thanos compactor to the stable node pool.
 
 While a stable list is set, a service that no longer fits the node pool it runs on is also refused at deployment, before anything reaches the cluster. The error lists the fixes, and the running version keeps serving.

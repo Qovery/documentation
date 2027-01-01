@@ -41,6 +41,8 @@ The Qovery Operator installation is in Preview. Run `qovery cluster preflight` w
 
   <Step title="Install the Qovery Operator">
     Download the Helm values file and run the Helm command shown in the Console, with a kubeconfig pointing to your cluster. The values file contains the cluster credential, so keep it private and delete it once the Operator is installed. Keep the page open, and the Console opens the cluster profile once the Operator connects.
+
+    If the default Pod Security level of your cluster is `restricted`, label the `qovery` namespace before you run the Helm command, as [Pod Security](/configuration/integrations/kubernetes/byok#pod-security) shows.
   </Step>
 
   <Step title="Deploy the platform profile">

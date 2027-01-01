@@ -46,6 +46,15 @@ This installation is available on every Qovery plan, including Free.
 <Check>kubectl access with cluster-admin permissions</Check>
 <Check>LoadBalancer support (cloud or MetalLB for on-premise)</Check>
 <Check>Storage class for persistent volumes</Check>
+<Check>On a cluster that enforces Pod Security, the `qovery` namespace labelled `privileged` before you run `qovery cluster install`. Talos Linux, for example, enforces `baseline` by default.</Check>
+
+The log collector (Alloy) and the application builds in the `qovery` namespace need the `privileged` level, and this installation does not set it. On a cluster that enforces Pod Security, have a cluster admin run this command once, before `qovery cluster install`. Use a kubectl version within one minor version of the cluster's Kubernetes version (see [Connect to your cluster](/configuration/connect-to-cluster)).
+
+```bash
+kubectl create namespace qovery --dry-run=client -o yaml | kubectl label --local -f - pod-security.kubernetes.io/enforce=privileged -o yaml | kubectl apply --server-side --field-manager=qovery -f -
+```
+
+The command is for a namespace with no level: check the level first with `kubectl get namespace qovery -L pod-security.kubernetes.io/enforce`. It creates the namespace if it does not exist, and sets the level on a namespace that has none. If another tool or person already set a different level, it stops with a conflict and changes nothing. To set `privileged` anyway, run `kubectl label namespace qovery pod-security.kubernetes.io/enforce=privileged --overwrite`, or exempt the `qovery` namespace in the Pod Security admission configuration of the cluster.
 
 ## Quick Start
 

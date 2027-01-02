@@ -1,6 +1,6 @@
 ---
 title: "Bring Your Own Kubernetes (BYOK)"
-description: "Connect an EKS, GKE or Kapsule cluster with the Qovery Operator, or try it on local k3s with qovery demo up. Other clusters you run use the Qovery CLI."
+description: "Connect a cluster you run to Qovery with the Qovery Operator: EKS, GKE, Kapsule, OVHcloud, Hetzner or on-premise. Or try it on local k3s."
 tag: "PREVIEW"
 ---
 import SignupCta from "/snippets/signup-cta.mdx";
@@ -8,11 +8,11 @@ import SignupCta from "/snippets/signup-cta.mdx";
 The Qovery Operator connects a Kubernetes cluster you already run to Qovery. You create the cluster in the Qovery Console, install the Operator once with Helm, and Qovery then installs and updates the Qovery stack on the cluster from a platform profile.
 
 <Info>
-The Qovery Operator installation is in Preview and available on every Qovery plan, including Free. [Current limitations](#current-limitations) lists what the Preview does not cover yet. It supports EKS, GKE and Scaleway Kapsule. Every other cluster you run, such as Azure AKS, k3s or an on-premise cluster, uses the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy). See [Which installation to use](/configuration/integrations/kubernetes/byok-supported-setups#which-installation-to-use).
+The Qovery Operator installation is in Preview and available on every Qovery plan, including Free. [Current limitations](#current-limitations) lists what the Preview does not cover yet. It supports EKS, GKE, Scaleway Kapsule, and clusters on OVHcloud, Hetzner, Civo, Oracle Cloud, IBM Cloud or your own servers. Azure AKS and DigitalOcean Kubernetes use the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy). See [Which installation to use](/configuration/integrations/kubernetes/byok-supported-setups#which-installation-to-use).
 </Info>
 
 <Tip>
-Want to try Qovery before you connect a real cluster? Run `qovery demo up`. It creates a local k3s cluster with Docker and installs the Qovery Operator on it in a few minutes. This local demo is the only k3s setup that uses the Operator. See [Local cluster for development](/configuration/integrations/kubernetes/docker).
+Want to try Qovery before you connect a real cluster? Run `qovery demo up`. It creates a local k3s cluster with Docker and installs the Qovery Operator on it in a few minutes. See [Local cluster for development](/configuration/integrations/kubernetes/docker).
 </Tip>
 
 ## How it works
@@ -24,28 +24,31 @@ Want to try Qovery before you connect a real cluster? Run `qovery demo up`. It c
   - **Log infra**: Loki and Alloy, for application logs.
   - **Gateway API**: Envoy Gateway, which exposes your applications.
   - **DNS and certificates**: cert-manager and ExternalDNS, for the Qovery-provided domain and its TLS certificates.
-- Application images are built inside your cluster and pushed to a registry Qovery creates from your cloud credential: Amazon ECR on AWS, Artifact Registry on GCP, Scaleway Container Registry on Scaleway.
+- Application images are built inside your cluster and pushed to a registry Qovery creates from your cloud credential: Amazon ECR on AWS, Artifact Registry on GCP, Scaleway Container Registry on Scaleway. On any other cluster, they are pushed to the container registry you provide.
 
 ## Prerequisites
 
 <Check>A Qovery organization, on any plan including Free</Check>
-<Check>A running Kubernetes cluster on AWS (EKS), GCP (GKE) or Scaleway (Kapsule), with Kubernetes 1.31 or later</Check>
+<Check>A running Kubernetes cluster, with Kubernetes 1.31 or later: EKS, GKE, Scaleway Kapsule, or a cluster on OVHcloud, Hetzner, Civo, Oracle Cloud, IBM Cloud or your own servers</Check>
 <Check>`kubectl` access to the cluster with `cluster-admin` rights and `helm` on your machine, only to install the Operator once. Later Operator updates go through Qovery.</Check>
 <Check>At least one node with 4 vCPU and 8 GiB of memory free, for example an 8 vCPU node. Each build runs in a builder pod that requests the CPU and RAM of the service [build settings](/configuration/service-advanced-settings#build-settings), 4000m and 8 GiB by default, so a 4 vCPU node cannot host it.</Check>
 <Check>A cluster that does not already run cert-manager, ExternalDNS or Envoy Gateway</Check>
 <Check>A default StorageClass (`kubectl get storageclass`), unless Loki stores logs in object storage. Since EKS 1.30, EKS creates `gp2` without marking it as the default.</Check>
-<Check>On EKS, the Amazon EBS CSI driver add-on with its IAM role. The Loki `pvc` storage, container databases and service storage all use it. GKE and Kapsule include their CSI driver.</Check>
-<Check>The cluster can create a public load balancer for a Service of type `LoadBalancer`, which Envoy Gateway uses to expose your applications. On EKS, the public subnets must carry the `kubernetes.io/role/elb=1` tag.</Check>
-<Check>For services with autoscaling, metrics-server (`kubectl get apiservice v1beta1.metrics.k8s.io`). GKE and Kapsule include it. On EKS, add the `metrics-server` add-on.</Check>
+<Check>On EKS, the Amazon EBS CSI driver add-on with its IAM role. The Loki `pvc` storage, container databases and service storage all use it. GKE and Kapsule include their CSI driver. On your own servers, install a storage provisioner.</Check>
+<Check>The cluster can create a public load balancer for a Service of type `LoadBalancer`, which Envoy Gateway uses to expose your applications. On EKS, the public subnets must carry the `kubernetes.io/role/elb=1` tag. On your own servers, install a load balancer such as MetalLB, with an IP address your users can reach.</Check>
+<Check>For services with autoscaling, metrics-server (`kubectl get apiservice v1beta1.metrics.k8s.io`). GKE and Kapsule include it. On EKS, add the `metrics-server` add-on. On other clusters, install it if it is missing.</Check>
 <Check>A working cluster DNS (CoreDNS) that resolves public names</Check>
 <Check>Outbound internet access from the cluster to Qovery and to public container registries</Check>
-<Check>A Qovery cloud credential for the provider of the cluster. You can create it during the installation.</Check>
+<Check>On EKS, GKE and Kapsule, a Qovery cloud credential for the provider of the cluster. You can create it during the installation.</Check>
+<Check>On any other cluster, a container registry with an account that can push and pull images: a registry of your own, GitHub Container Registry or Docker Hub. The nodes of the cluster must be able to reach it.</Check>
 
-Before you install, run `qovery cluster preflight` with your kubeconfig pointing to the cluster. It checks most of these prerequisites and the components that must not already run on the cluster, changes nothing, and tells you how to fix each problem. If Loki will store logs in object storage (`s3`, `gcs` or `s3Compatible`), add `--loki-object-storage`, since the default check expects a default StorageClass for the `pvc` storage. See [Supported cluster setups](/configuration/integrations/kubernetes/byok-supported-setups).
+Before you install, run `qovery cluster preflight` with your kubeconfig pointing to the cluster. It checks most of these prerequisites and the components that must not already run on the cluster, changes nothing, and tells you how to fix each problem. On a cluster other than EKS, GKE or Kapsule, add `--install-path operator`, and ignore the warning that the Operator does not support the provider. If Loki will store logs in object storage (`s3`, `gcs` or `s3Compatible`), add `--loki-object-storage`, since the default check expects a default StorageClass for the `pvc` storage. See [Supported cluster setups](/configuration/integrations/kubernetes/byok-supported-setups).
 
 The [preflight checks](#preflight-checks) verify several of these prerequisites again at each deployment of the cluster.
 
 ### Credential permissions
+
+This section applies to EKS, GKE and Kapsule. On any other cluster, Qovery needs no cloud credential: it uses the container registry you provide.
 
 The cloud credential lets Qovery create the cluster registry, push the images it builds and clean them up. It does not need access to the Kubernetes cluster itself.
 
@@ -258,7 +261,9 @@ Create the bucket and its identity **before you deploy the profile**, then fill 
 
 <Steps>
   <Step title="Open the cluster creation page">
-    In the Qovery Console, go to **Clusters** and create a new cluster. Under **Connect existing cluster (BYOK)**, select **AWS**, **GCP** or **Scaleway**.
+    In the Qovery Console, go to **Clusters** and create a new cluster. Under **Connect existing cluster (BYOK)**, select the provider of the cluster: **AWS**, **GCP**, **Scaleway**, **OVH Cloud**, **Hetzner**, **CIVO**, **Oracle Cloud Infrastructure** or **IBM Cloud**. For an on-premise cluster or any other provider, select **Other Kubernetes**.
+
+    **Microsoft Azure** and **Digital Ocean** open the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy).
 
     <Frame>
       <img src="/images/byok-operator/add-cluster.png" alt="Add cluster page with the Connect existing cluster (BYOK) section" />
@@ -268,8 +273,15 @@ Create the bucket and its identity **before you deploy the profile**, then fill 
   <Step title="Fill in the general information">
     - **Cluster name**: the name of the cluster in Qovery.
     - **Production cluster**: off by default. Turn it on for a production cluster.
-    - **Credentials**: select a cloud credential of the provider, or create one.
-    - **Region**: the region of your cluster. On Scaleway, the list shows zones. Select a zone of the cluster region, for example `fr-par-1` for a cluster in `fr-par`.
+    - **Credentials** (AWS, GCP and Scaleway): select a cloud credential of the provider, or create one.
+    - **Region** (AWS, GCP and Scaleway): the region of your cluster. On Scaleway, the list shows zones. Select a zone of the cluster region, for example `fr-par-1` for a cluster in `fr-par`.
+    - **Container registry** (every other provider): the registry that stores the images Qovery builds and mirrors the container images deployed on this cluster. Select its **Type**, then fill in:
+
+      | Registry | What to fill in |
+      | --- | --- |
+      | Generic registry | The registry URL, for example `https://registry.example.com` or `https://registry.example.com:5000`, and its login |
+      | GitHub Container Registry | The container registry prefix, for example `qovery` in `ghcr.io/qovery/my-app`, and a personal access token that can push packages |
+      | Docker Hub | Your username and password |
 
     Click **Continue**.
 
@@ -287,10 +299,11 @@ Create the bucket and its identity **before you deploy the profile**, then fill 
     | EKS with Karpenter | `karpenter.sh/nodepool` |
     | GKE | `cloud.google.com/gke-nodepool` |
     | Scaleway Kapsule | `k8s.scaleway.com/pool-name` |
+    | Any other cluster | A label you set on the nodes |
 
     If those nodes are tainted, add their taints under **Node group taints to tolerate**. These settings place only the Operator and its Jobs, not the platform components. You cannot use `kubernetes.io/arch` as a key, because Qovery sets the architecture of each build itself.
 
-    Click **Continue** and Qovery creates the cluster. It creates the registry repositories in your cloud account at the first deployment that needs them.
+    Click **Continue** and Qovery creates the cluster. On EKS, GKE and Kapsule, it creates the registry repositories in your cloud account at the first deployment that needs them.
 
     <Frame>
       <img src="/images/byok-operator/configure-operator.png" alt="Configure Qovery Operator step" />
@@ -298,7 +311,7 @@ Create the bucket and its identity **before you deploy the profile**, then fill 
   </Step>
 
   <Step title="Install the Qovery Operator">
-    1. With a kubeconfig pointing to your cluster, run `qovery cluster preflight` and fix the failed checks. See [Check your cluster before you install](/configuration/integrations/kubernetes/byok-supported-setups#check-your-cluster-before-you-install).
+    1. With a kubeconfig pointing to your cluster, run `qovery cluster preflight` and fix the failed checks. On a cluster other than EKS, GKE or Kapsule, add `--install-path operator`. See [Check your cluster before you install](/configuration/integrations/kubernetes/byok-supported-setups#check-your-cluster-before-you-install).
     2. Download the Helm values file `values.yaml`. It contains the credential of the cluster, so keep it private and delete it once the Operator is installed.
     3. From the folder of the values file, with a kubeconfig pointing to your cluster, run the Helm command shown in the Console.
 

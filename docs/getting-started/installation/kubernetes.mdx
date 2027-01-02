@@ -1,17 +1,17 @@
 ---
 title: "BYOK (Bring Your Own Kubernetes)"
-description: "Connect a Kubernetes cluster you already run: EKS, GKE and Scaleway Kapsule with the Qovery Operator, and any other cluster with the Qovery CLI."
+description: "Connect a Kubernetes cluster you already run: EKS, GKE, Scaleway Kapsule and on-premise with the Qovery Operator, AKS with the Qovery CLI."
 tag: "PREVIEW"
 ---
 
 Connect a Kubernetes cluster you already run to Qovery by installing the Qovery Operator. Qovery then installs and updates the Qovery stack on the cluster.
 
 <Frame caption="Pick the install path that matches your cluster. To let Qovery create and manage the cluster instead, see Create Your Cluster.">
-  <img src="/images/diagrams/own-cluster-install-paths.svg" alt="Install paths: EKS, GKE and Scaleway Kapsule use the Qovery Operator; AKS, k3s, on-premise and other clusters use qovery cluster install; with no cluster, qovery demo up runs a local k3s cluster" />
+  <img src="/images/diagrams/own-cluster-install-paths.svg" alt="Install paths: EKS, GKE, Scaleway Kapsule, on-premise and other clusters use the Qovery Operator; AKS and DigitalOcean use qovery cluster install; with no cluster, qovery demo up runs a local k3s cluster" />
 </Frame>
 
 <Note>
-This page covers EKS, GKE and Scaleway Kapsule. For any other cluster, such as Azure AKS, k3s or an on-premise cluster, follow the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy). See [Which installation to use](/configuration/integrations/kubernetes/byok-supported-setups#which-installation-to-use).
+This page covers EKS, GKE, Scaleway Kapsule, and clusters on OVHcloud, Hetzner, Civo, Oracle Cloud, IBM Cloud or your own servers. For Azure AKS and DigitalOcean Kubernetes, follow the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy). See [Which installation to use](/configuration/integrations/kubernetes/byok-supported-setups#which-installation-to-use).
 
 No cluster yet? Run `qovery demo up` to try Qovery on a local k3s cluster with Docker. See [Test & Learn Locally](/getting-started/quickstart/docker).
 </Note>
@@ -23,9 +23,9 @@ Want Qovery to provision and manage the cluster for you instead? See [Create You
 ## Prerequisites
 
 <Check>A Qovery organization, on any plan including Free</Check>
-<Check>A running Kubernetes cluster on AWS (EKS), GCP (GKE) or Scaleway (Kapsule), with Kubernetes 1.31 or later and at least one node that can host a build, with 4 vCPU and 8 GiB of memory free, for example an 8 vCPU node. A 4 vCPU node is not enough.</Check>
+<Check>A running Kubernetes cluster, in the cloud or on-premise, with Kubernetes 1.31 or later and at least one node that can host a build, with 4 vCPU and 8 GiB of memory free, for example an 8 vCPU node. A 4 vCPU node is not enough.</Check>
 <Check>`kubectl` access to the cluster with `cluster-admin` rights and `helm`, only to install the Operator once</Check>
-<Check>A cloud credential for the provider of the cluster, with the [required permissions](/configuration/integrations/kubernetes/byok#credential-permissions)</Check>
+<Check>On EKS, GKE and Kapsule, a cloud credential for the provider of the cluster, with the [required permissions](/configuration/integrations/kubernetes/byok#credential-permissions). On any other cluster, a container registry with an account that can push and pull images.</Check>
 <Check>Active Qovery account - [Sign up here](https://start.qovery.com)</Check>
 
 <Warning>
@@ -36,7 +36,7 @@ The Qovery Operator installation is in Preview. Run `qovery cluster preflight` w
 
 <Steps>
   <Step title="Create the cluster in the Console">
-    Go to **Clusters**, add a cluster and, under **Connect existing cluster (BYOK)**, select **AWS**, **GCP** or **Scaleway**. Fill in the cluster name, the credential and the region. On **Configure Qovery Operator**, keep the defaults and click **Continue**. Qovery adds the cluster to your organization.
+    Go to **Clusters**, add a cluster and, under **Connect existing cluster (BYOK)**, select the provider of the cluster, or **Other Kubernetes** for an on-premise cluster. Fill in the cluster name, then the credential and the region, or the container registry on providers other than AWS, GCP and Scaleway. On **Configure Qovery Operator**, keep the defaults and click **Continue**. Qovery adds the cluster to your organization.
   </Step>
 
   <Step title="Install the Qovery Operator">

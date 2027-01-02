@@ -52,7 +52,7 @@
 
 ##### Installation (continued)
 
-- [BYOK (Bring Your Own Kubernetes)](https://www.qovery.com/docs/getting-started/installation/kubernetes.md): Connect a Kubernetes cluster you already run: EKS, GKE and Scaleway Kapsule with the Qovery Operator, and any other cluster with the Qovery CLI.
+- [BYOK (Bring Your Own Kubernetes)](https://www.qovery.com/docs/getting-started/installation/kubernetes.md): Connect a Kubernetes cluster you already run: EKS, GKE, Scaleway Kapsule and on-premise with the Qovery Operator, AKS with the Qovery CLI.
 
 #### Platform Capabilities
 
@@ -231,9 +231,9 @@
 
 ##### Other Kubernetes
 
-- [Bring Your Own Kubernetes (BYOK)](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok.md): Connect an EKS, GKE or Kapsule cluster with the Qovery Operator, or try it on local k3s with qovery demo up. Other clusters you run use the Qovery CLI.
-- [Supported cluster setups for your own cluster](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok-supported-setups.md): Qovery runs on any Kubernetes cluster: the Qovery Operator for EKS, GKE and Kapsule, the Qovery CLI for others. Check version, prerequisites and conflicts.
-- [Install Qovery on other Kubernetes clusters with the CLI](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok-legacy.md): Install Qovery with qovery cluster install on any Kubernetes cluster other than EKS, GKE and Kapsule, such as AKS, k3s, OpenShift or an on-premise cluster.
+- [Bring Your Own Kubernetes (BYOK)](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok.md): Connect a cluster you run to Qovery with the Qovery Operator: EKS, GKE, Kapsule, OVHcloud, Hetzner or on-premise. Or try it on local k3s.
+- [Supported cluster setups for your own cluster](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok-supported-setups.md): Qovery runs on any Kubernetes cluster: the Qovery Operator for EKS, GKE, Kapsule and on-premise, the Qovery CLI for AKS. Check version, prerequisites and conflicts.
+- [Install Qovery on other Kubernetes clusters with the CLI](https://www.qovery.com/docs/configuration/integrations/kubernetes/byok-legacy.md): Install Qovery with qovery cluster install on Azure AKS, DigitalOcean Kubernetes, or another cluster where you do not use the Qovery Operator.
 - [Local Cluster for Development](https://www.qovery.com/docs/configuration/integrations/kubernetes/docker.md): Run Qovery on your machine with Docker and a local k3s cluster for development and testing: prerequisites, installation, usage, limitations, and cleanup.
 
 #### Source Control

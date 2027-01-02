@@ -1,20 +1,21 @@
 ---
 title: "Supported cluster setups for your own cluster"
-description: "Qovery runs on any Kubernetes cluster: the Qovery Operator for EKS, GKE and Kapsule, the Qovery CLI for others. Check version, prerequisites and conflicts."
+description: "Qovery runs on any Kubernetes cluster: the Qovery Operator for EKS, GKE, Kapsule and on-premise, the Qovery CLI for AKS. Check version, prerequisites and conflicts."
 ---
 
 import InstallQoveryCLI from '/snippets/install-qovery-cli.mdx';
 
 Qovery runs on any Kubernetes cluster. There are two ways to install it on a cluster you already run, and the provider of your cluster decides which one to use. Both are available on every Qovery plan, including Free.
 
-To try Qovery before you connect a real cluster, run `qovery demo up`. It creates a local k3s cluster with Docker and installs the Qovery Operator on it. The table below applies to clusters you run yourself: the local demo is the only k3s setup that uses the Operator. See [Local cluster for development](/configuration/integrations/kubernetes/docker).
+To try Qovery before you connect a real cluster, run `qovery demo up`. It creates a local k3s cluster with Docker and installs the Qovery Operator on it. The table below applies to clusters you run yourself. See [Local cluster for development](/configuration/integrations/kubernetes/docker).
 
 ## Which installation to use
 
 | Your cluster | Installation | How it works |
 | --- | --- | --- |
 | Amazon EKS (AWS), Google GKE (GCP) or Scaleway Kapsule | [Qovery Operator installation](/configuration/integrations/kubernetes/byok) (Preview) | You create the cluster in the Qovery Console and install the Operator once with Helm. Qovery then installs and updates its stack on the cluster. |
-| Any other cluster: Azure AKS, k3s, OpenShift, Rancher, on-premise or another provider | [Installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy) | You run `qovery cluster install` with your kubeconfig pointing to the cluster. |
+| A cluster on OVHcloud, Hetzner, Civo, Oracle Cloud, IBM Cloud or your own servers | [Qovery Operator installation](/configuration/integrations/kubernetes/byok) (Preview) | Same installation, with a container registry you provide instead of a cloud credential and a region. |
+| Azure AKS or DigitalOcean Kubernetes | [Installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy) | You run `qovery cluster install` with your kubeconfig pointing to the cluster. |
 
 Both installations need **Kubernetes 1.31 or later**.
 
@@ -43,6 +44,8 @@ The preflight reads your cluster with your current kubeconfig context and report
     ```bash
     qovery cluster preflight
     ```
+
+    On a cluster other than EKS, GKE or Kapsule, run `qovery cluster preflight --install-path operator` to run the checks of the Operator installation. The preflight then warns that the Operator supports only EKS, GKE and Kapsule. You can ignore this warning, unless the cluster runs on Azure AKS or DigitalOcean Kubernetes.
 
     If Loki will store logs in object storage (`s3`, `gcs` or `s3Compatible`) instead of the default `pvc` storage, add `--loki-object-storage`. Add `--json` for a machine-readable report.
   </Step>
@@ -74,13 +77,13 @@ The preflight only sends read requests and one permission review to the Kubernet
 | LoadBalancer Services | | A LoadBalancer Service has no address |
 | metrics-server | | The `metrics.k8s.io` API is not available |
 
-The table describes the checks for the Qovery Operator installation. When the preflight picks the installation with the Qovery CLI (any cluster other than EKS, GKE or Kapsule, or `--install-path cli`):
+The table describes the checks for the Qovery Operator installation. On a cluster other than EKS, GKE or Kapsule, the preflight runs the checks of the installation with the Qovery CLI, unless you pass `--install-path operator`. With the CLI checks:
 
 - An existing cert-manager, ExternalDNS or Envoy Gateway is a warning, not a failure. `qovery cluster install` installs these components too: turn off the Qovery copy in the Helm values file it generates, or remove the existing one.
 - An existing Helm release `qovery` is your CLI installation, so it passes.
 - The cloud provider result tells you which installation to use and never fails.
 
-The preflight also reports the provider of your nodes and the installation to use. This result is informational and never fails the preflight: on EKS, GKE or Kapsule it confirms the Qovery Operator installation, and on any other cluster it recommends the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy).
+The preflight also reports the provider of your nodes and the installation to use. This result is informational and never fails the preflight: on EKS, GKE or Kapsule it confirms the Qovery Operator installation, and on any other cluster it still recommends the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy), even where the Operator is available. Use [the table above](#which-installation-to-use) to choose.
 
 ### What the preflight does not check
 
@@ -102,15 +105,15 @@ Once the Operator is installed, Qovery runs more checks before each deployment o
 
 | | Supported |
 | --- | --- |
-| Providers | Amazon EKS (AWS), Google GKE (GCP), Scaleway Kapsule |
+| Providers | Amazon EKS (AWS), Google GKE (GCP), Scaleway Kapsule, OVHcloud, Hetzner, Civo, Oracle Cloud, IBM Cloud, and on-premise or other Kubernetes clusters |
 | Kubernetes versions | 1.31 or later |
 | Node operating system | Linux |
 | Node CPU architectures | `amd64` and `arm64` |
-| Node autoscaling | Managed node groups, node pools and Karpenter. See the node label keys in [Create the cluster](/configuration/integrations/kubernetes/byok#create-the-cluster). |
+| Node autoscaling | Managed node groups, node pools and Karpenter. On your own servers, the nodes you add. See the node label keys in [Create the cluster](/configuration/integrations/kubernetes/byok#create-the-cluster). |
 
 Kubernetes 1.30 can reject part of the Gateway API CRDs that Qovery installs, and older versions lack an API they use. The preflight fails below 1.30 and warns on 1.30.
 
-For any other cluster, such as Azure AKS, k3s or an on-premise cluster, use the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy).
+For Azure AKS and DigitalOcean Kubernetes, use the [installation with the Qovery CLI](/configuration/integrations/kubernetes/byok-legacy).
 
 ## Operator installation: prerequisites
 
@@ -119,7 +122,8 @@ The full list, with the cloud credential permissions, is in [Prerequisites](/con
 - `kubectl` access with `cluster-admin` rights and `helm` on your machine, only to install the Operator once.
 - At least one Linux node with 4 vCPU and 8 GiB of memory free, for the builder pods.
 - A default StorageClass, unless Loki stores logs in object storage. On EKS, the Amazon EBS CSI driver add-on with its IAM role.
-- The ability to create a public load balancer for a Service of type `LoadBalancer`. On EKS, the public subnets must carry the `kubernetes.io/role/elb=1` tag.
+- The ability to create a public load balancer for a Service of type `LoadBalancer`. On EKS, the public subnets must carry the `kubernetes.io/role/elb=1` tag. On your own servers, install a load balancer such as MetalLB.
+- On a cluster other than EKS, GKE or Kapsule, a container registry that Qovery can push to and the nodes can pull from.
 - A working cluster DNS (CoreDNS) that resolves public names.
 - Outbound internet access to Qovery and to public container registries.
 - metrics-server, for services with autoscaling.

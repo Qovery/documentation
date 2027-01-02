@@ -78,7 +78,8 @@
 
 ##### Security & Compliance (continued)
 
-- [Audit Logs](https://www.qovery.com/docs/getting-started/security-and-compliance/audit-logs.md): Track who did what, where, and when in your Qovery organization with audit logs: open them in the Console, filter events, and check event retention.
+- [Audit Logs](https://www.qovery.com/docs/getting-started/security-and-compliance/audit-logs.md): Track who did what, where, and when in your Qovery organization with audit logs: open them in the Console, filter and export events, and check retention.
+- [Audit Log Export Format](https://www.qovery.com/docs/getting-started/security-and-compliance/audit-log-export-format.md): Version 1 of the audit log export format: the fields of the CSV and JSON lines files, their order, CSV rules, removed values, refusals and failed downloads.
 - [SOC2](https://www.qovery.com/docs/getting-started/security-and-compliance/soc2.md): Cluster advanced settings to apply for SOC 2, such as CloudWatch log retention, VPC flow logs, database and Kubernetes API access, and image retention.
 - [GDPR](https://www.qovery.com/docs/getting-started/security-and-compliance/gdpr.md): How Qovery handles personal data under GDPR: data protection by design, the Data Protection Officer, consent, individual rights and data retention.
 - [DORA Compliance](https://www.qovery.com/docs/getting-started/security-and-compliance/dora.md): See how Qovery helps financial entities meet EU DORA requirements for ICT risk management, incident reporting, resilience testing, and third-party risk.

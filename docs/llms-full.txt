@@ -33185,7 +33185,7 @@ Additional optional node pools can be enabled:
 
 #### Settings for nodepools:
 
-- **Instance types**: Define the list of instance types that can be used. (Shared for Stable and Default nodepools)
+- **Instance types**: Define the list of instance types that can be used. The stable, default and cronjob node pools share this list, unless the stable node pool has [its own list](#stable-node-pool-instance-types).
 - **Spot instances**: Enable or disable spot instances, per node pool. Enabling it on the stable node pool is discouraged: it hosts single-instance workloads that don't tolerate interruptions.
 - **Node disk size (GB)**: Specify the disk capacity allocated per worker node, determining the amount of data each node can store. (Shared for Stable and Default nodepools)
 - **Consolidation schedule** _(Stable and Cronjob nodepools only)_: Optimizes resource usage by consolidating workloads onto fewer nodes. This feature is not available for the default nodepool, as consolidation can happen at any time. We recommend enabling this option; otherwise, nodes will never be consolidated, leading to unnecessary infrastructure costs.
@@ -33202,6 +33202,96 @@ Instance type selection from your Qovery Console has direct consequences on your
 For an overview of the instance types each cloud provider offers, see **What instance types are available?** in the [Clusters FAQ](https://www.qovery.com/docs/configuration/clusters#faq).
 
 </Warning>
+
+#### Stable node pool instance types
+
+The stable node pool uses the shared list of instance types until you give it its own, for example to run it on smaller instances than the default node pool.
+
+**What runs on the stable node pool**
+
+- Qovery's own components: the Envoy proxies, ingress-nginx, Prometheus, Thanos when it runs on this node pool, Loki, kube-state-metrics and prometheus-adapter.
+- Applications and containers with one minimum instance or with storage, unless they are pinned to another node pool.
+- Container databases.
+- Any service pinned to `stable`, jobs and Terraform services included.
+
+**Set the list**
+
+You set the list through the API: the Console and the Terraform provider don't manage it yet. In [Edit a cluster](https://www.qovery.com/docs/api-reference/clusters/edit-a-cluster), the field is `qovery_node_pools.stable_override.requirements`, in the value of the Karpenter feature. It has the same format as the shared list, `qovery_node_pools.requirements`.
+
+This example gives the stable node pool smaller instances than the other node pools. It shows only the `qovery_node_pools` part of the cluster's Karpenter settings: send the rest as it is, the other settings of the stable node pool included, because a request that drops them can change them.
+
+```json
+{
+  "qovery_node_pools": {
+    "requirements": [
+      { "key": "InstanceFamily", "operator": "In", "values": ["m6i", "m7i"] },
+      { "key": "InstanceSize", "operator": "In", "values": ["2xlarge", "4xlarge"] },
+      { "key": "Arch", "operator": "In", "values": ["AMD64"] }
+    ],
+    "stable_override": {
+      "requirements": [
+        { "key": "InstanceFamily", "operator": "In", "values": ["m6i", "m7i"] },
+        { "key": "InstanceSize", "operator": "In", "values": ["large", "xlarge"] },
+        { "key": "Arch", "operator": "In", "values": ["AMD64"] }
+      ]
+    }
+  }
+}
+```
+
+- **Send both lists in one request** to make the stable node pool small and the default one large. Changing the shared list alone first replaces the stable nodes twice: once to follow the shared list, then again when you set the stable list.
+- **To keep the saved list** on an update, leave the field out or send `null`.
+- **To clear it**, send an empty list (`[]`). The stable node pool goes back to the shared list.
+
+**Rules**
+
+Qovery refuses a stable list that breaks one of these rules, and the error says what to change:
+
+- It has every requirement key: `InstanceFamily`, `InstanceSize` and `Arch`.
+- It covers every architecture of the shared list.
+- It meets the same minimum resources as the shared list.
+- It has an instance type large enough for each of Qovery's components on the stable node pool, and for each service that runs there.
+
+An instance type counts for what it has left once the node has kept its own share: the kubelet reserve, the eviction threshold and the node agents. A service that requests 8 GiB of memory doesn't fit an instance type with 8 GiB.
+
+Later changes follow the same rules. Qovery refuses these when its components would no longer fit the stable list:
+
+- A larger size for the [Envoy proxies](https://www.qovery.com/docs/configuration/cluster-advanced-settings#envoy-proxies), [NGINX](https://www.qovery.com/docs/configuration/cluster-advanced-settings#nginx-vcpu-request-in-milli-cpu) or [Loki](https://www.qovery.com/docs/configuration/cluster-advanced-settings#loki-single-binary-cpu-request-m).
+- Turning on [metrics](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe), which adds Prometheus and other metrics components to the stable node pool.
+- A higher metrics [resource profile](https://www.qovery.com/docs/configuration/integrations/observability/qovery-observe#resource-profiles).
+- Turning off metrics redundancy (`metrics_parameters.configuration.high_availability` in the API), which moves the Thanos query and store gateway to the stable node pool.
+- Turning off the cronjob node pool, which moves the Thanos compactor to the stable node pool.
+
+While a stable list is set, a service that no longer fits the node pool it runs on is also refused at deployment, before anything reaches the cluster. The error lists the fixes, and the running version keeps serving.
+
+**Keep a large service on the default node pool**
+
+A large service with one minimum instance runs on the stable node pool, so the stable list must have an instance type that fits it. To run it on the default node pool instead, do one of the following:
+
+- Pin it: set the service's `node_pool` field to `default` through the API. This is the `karpenter.sh/nodepool` entry of the [`deployment.affinity.node.required`](https://www.qovery.com/docs/configuration/service-advanced-settings#deployment-affinity-node-required) advanced setting, so setting that to `{"karpenter.sh/nodepool": "default"}` does the same. Write node pool names in lowercase.
+- Run it with 2 minimum instances, if it has no storage.
+
+Container databases always run on the stable node pool.
+
+**Choose the instance types**
+
+- List at least two families or sizes. A single instance type exposes the stable node pool to capacity shortages, and to zones that don't offer that type.
+- Plan for more IP addresses: smaller nodes mean more nodes, which use more IP addresses of your VPC.
+- If Qovery turned on local NVMe storage on your cluster, avoid instance types with local disks (a `d` in the family name, such as `m6id`) on the stable node pool.
+
+**When the change applies**
+
+The list applies at the next [cluster update](https://www.qovery.com/docs/configuration/clusters#updating-a-cluster). Karpenter then replaces the stable nodes whose instance type is no longer listed, a few at a time (10% disruption budget). Each replacement restarts the single-instance services and container databases of the node. A list that keeps the instance types your stable nodes use today replaces nothing.
+
+The cluster deployment reports success before the replacement ends. Update the cluster at a quiet hour, or turn on **Block node drift** so that no drifted node is replaced during the window you choose.
+
+To lower costs, also turn on the **Consolidation schedule** of the stable node pool. By default, underutilized stable nodes are never consolidated.
+
+**Limitations**
+
+- **Helm charts are not checked.** If a chart targets the stable node pool with its own [node selector, affinity or toleration](#change-the-node-pool-of-your-service-when-using-helm), check yourself that it fits the stable list.
+- **Terraform.** The Qovery Terraform provider doesn't manage the stable list yet, and applying your configuration keeps the list you set through the API. Once the provider manages it, your Terraform configuration owns the list: leaving it out of the configuration clears it.
+- **Clusters that run their own engine.** Qovery accepts the list once the engine version it sets for the cluster supports it, and doesn't read the version your own engine runs. If your engine is older, the stable node pool keeps using the shared list, and the [cluster logs](https://www.qovery.com/docs/configuration/clusters#logs) say that the stable list isn't applied. Update your engine, then deploy the cluster again.
 
 ### Mirroring registry
 
@@ -33243,7 +33333,9 @@ For example, to assign a service to the t3a.xlarge instance type, manually set t
 
 <Info>
   The specified instance type must be included in the list of instance types
-  defined in the [NodePool configuration](#resources).
+  defined in the [NodePool configuration](#resources). For a service that runs on
+  the stable node pool, use the [stable list](#stable-node-pool-instance-types)
+  when one is set.
 </Info>
 
 ### Change the node pool of your service when using Helm

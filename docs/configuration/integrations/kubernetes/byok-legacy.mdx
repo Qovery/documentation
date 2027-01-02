@@ -1,16 +1,16 @@
 ---
 title: "Install Qovery on other Kubernetes clusters with the CLI"
-description: "Install Qovery with qovery cluster install on any Kubernetes cluster other than EKS, GKE and Kapsule, such as AKS, k3s, OpenShift or an on-premise cluster."
+description: "Install Qovery with qovery cluster install on Azure AKS, DigitalOcean Kubernetes, or another cluster where you do not use the Qovery Operator."
 ---
 
 import InstallQoveryCLI from '/snippets/install-qovery-cli.mdx';
 
 ## Overview
 
-Qovery runs on any Kubernetes cluster. The `qovery cluster install` command of the Qovery CLI installs Qovery on a cluster you already run, such as Azure AKS, k3s, OpenShift or an on-premise cluster. You keep control of your cluster infrastructure, and Qovery manages application deployments on it.
+Qovery runs on any Kubernetes cluster. The `qovery cluster install` command of the Qovery CLI installs Qovery on a cluster you already run, such as Azure AKS or DigitalOcean Kubernetes. You keep control of your cluster infrastructure, and Qovery manages application deployments on it.
 
 <Info>
-Use this installation for any cluster other than Amazon EKS, Google GKE and Scaleway Kapsule, for example Azure AKS, k3s or an on-premise cluster. For an EKS, GKE or Kapsule cluster, use the [Qovery Operator installation](/configuration/integrations/kubernetes/byok). See [Which installation to use](/configuration/integrations/kubernetes/byok-supported-setups#which-installation-to-use).
+Use this installation for Azure AKS and DigitalOcean Kubernetes. For EKS, GKE, Scaleway Kapsule, on-premise and other clusters, use the [Qovery Operator installation](/configuration/integrations/kubernetes/byok), in Preview. `qovery cluster install` still works on those other clusters if you prefer not to use a Preview feature. See [Which installation to use](/configuration/integrations/kubernetes/byok-supported-setups#which-installation-to-use).
 
 This installation is available on every Qovery plan, including Free.
 </Info>
